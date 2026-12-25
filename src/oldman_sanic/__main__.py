@@ -25,6 +25,8 @@ BACKGROUND = (
 
 
 def make_parser() -> argparse.ArgumentParser:
+    """The options, under the names and with the defaults that Sanic's have in
+    the namespace: a factory gets it."""
     parser = argparse.ArgumentParser(
         prog="sanic",
         description="Run an application written for Sanic on oldman-server.",
@@ -57,26 +59,28 @@ def make_parser() -> argparse.ArgumentParser:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-w", "--workers", type=int, default=1)
     group.add_argument("--fast", action="store_true", help="a worker per CPU")
-    group.add_argument("--single-process", action="store_true")
+    group.add_argument("--single-process", dest="single", action="store_true")
     switch("--access-logs", dest="access_log", default=None)
     add("--debug", action="store_true")
     add("-r", "--reload", "--auto-reload", dest="auto_reload", action="store_true")
-    add("-R", "--reload-dir", action="append", help="watch this one as well")
+    add("-R", "--reload-dir", dest="path", action="append", help="watch this one as well")
     add("-d", "--dev", action="store_true", help="--debug and --auto-reload")
     add("-v", "--verbosity", action="count", default=0)
     switch("--noisy-exceptions", default=None)
     # Without an effect here.
     ignored = {"default": None, "help": argparse.SUPPRESS}
-    for name in ("--motd", "--coffee", "--repl"):
-        switch(name, **ignored)
+    for name, default in (("--motd", True), ("--coffee", False), ("--repl", False)):
+        switch(name, default=default, help=argparse.SUPPRESS)
     # Refused, with the reason.
     add("-1", dest="http", action="append_const", const=1, **ignored)
     add("-3", dest="http", action="append_const", const=3, **ignored)
     add("--http", dest="http", action="append", type=int, **ignored)
-    for name in ("--cert", "--key", "--tls", "--pidfile"):
+    for name in ("--cert", "--key", "--tls", "--pidfile", "--logfile"):
         add(name, **ignored)
-    for name in ("--auto-tls", "--tls-strict-host"):
-        add(name, action="store_true", help=argparse.SUPPRESS)
+    for name in ("user", "group"):
+        add(f"--{name}", dest=f"daemon_{name}", **ignored)
+    add("--auto-tls", action="store_true", help=argparse.SUPPRESS)
+    add("--tls-strict-host", dest="tlshost", action="store_true", help=argparse.SUPPRESS)
     add("-D", "--daemon", action="store_true", help=argparse.SUPPRESS)
     add("-s", "--simple", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -93,13 +97,23 @@ def refused_command(first: str = "", second: str = "", *_) -> str | None:
 
 
 def refused_options(args: argparse.Namespace) -> str | None:
-    if args.cert or args.key or args.tls or args.auto_tls or args.tls_strict_host:
+    if args.cert or args.key or args.tls or args.auto_tls or args.tlshost:
         return TLS
     if set(args.http or ()) - {1}:
         return f"oldman-server serves HTTP/1.1: {PROXY} for HTTP/3"
-    if args.daemon or args.pidfile:
+    if (
+        args.daemon
+        or args.pidfile
+        or args.logfile
+        or args.daemon_user
+        or args.daemon_group
+    ):
         return BACKGROUND
-    if args.simple or os.path.isdir(args.target):
+    # `sanic package` is a module, also where a directory has that name.
+    if args.simple or (
+        os.path.isdir(args.target)
+        and ("/" in args.target or "\\" in args.target)
+    ):
         return (
             "oldman-server has no command that serves a directory: "
             "`python -m http.server --directory DIRECTORY` does"
@@ -125,7 +139,9 @@ def load(args: argparse.Namespace):
             )
         raise
     except ValueError as error:
-        sys.exit(f"Failed to run app: {error}")
+        # The loader's own, or of the program's code: only the traceback tells.
+        error_logger.exception(f"Failed to run app: {error}")
+        sys.exit(1)
     if not isinstance(app, OldmanServer):
         sys.exit(
             f"{args.target} is a {type(app).__name__}, not an application "
@@ -137,9 +153,7 @@ def load(args: argparse.Namespace):
 def execute(app, arguments: list[str]) -> None:
     """A function of app.command(), its parameters given as --name value."""
     parser = argparse.ArgumentParser(prog="sanic ... exec")
-    commands = parser.add_subparsers(
-        dest="command", required=True, metavar="NAME"
-    )
+    commands = parser.add_subparsers(dest="command", metavar="NAME")
     functions = {}
     for command in sorted(app._future_commands, key=lambda each: each.name):
         functions[command.name] = command.func
@@ -154,7 +168,10 @@ def execute(app, arguments: list[str]) -> None:
                 ).replace("%", "%%")
             sub.add_argument(f"--{parameter.name}", **options)
     values = vars(parser.parse_args(arguments))
-    asyncio.run(functions[values.pop("command")](**values))
+    if (name := values.pop("command")) is None:
+        parser.print_help()
+    else:
+        asyncio.run(functions[name](**values))
 
 
 def serve(app, loader: AppLoader, args: argparse.Namespace) -> None:
@@ -162,7 +179,7 @@ def serve(app, loader: AppLoader, args: argparse.Namespace) -> None:
         "workers": args.workers,
         "fast": args.fast,
         "dev": args.dev,
-        "auto_reload": args.auto_reload or bool(args.reload_dir) or None,
+        "auto_reload": args.auto_reload or bool(args.path) or None,
     }
     options = {
         **layout,
@@ -170,13 +187,13 @@ def serve(app, loader: AppLoader, args: argparse.Namespace) -> None:
         "port": args.port,
         "unix": getattr(args, "unix", None) or None,
         "debug": args.debug,
-        "single_process": args.single_process,
-        "reload_dir": args.reload_dir,
+        "single_process": args.single,
+        "reload_dir": args.path,
         "access_log": args.access_log,
         "noisy_exceptions": args.noisy_exceptions,
         "verbosity": args.verbosity,
     }
-    if args.single_process or app.native_single_process(**layout):
+    if args.single or app.native_single_process(**layout):
         app.run(**options)
     else:
         # As run(), with what the worker processes load the application by.
@@ -194,6 +211,8 @@ def main(arguments: list[str] | None = None) -> None:
         arguments, command = arguments[:2], arguments[2:]
     if arguments == ["-v"]:
         arguments = ["--version"]
+    if arguments[:1] == ["help"]:
+        arguments = ["--help"]
     args, unknown = parser.parse_known_args(arguments)
     if unknown:
         if args.factory:  # the factory's own: it gets the namespace

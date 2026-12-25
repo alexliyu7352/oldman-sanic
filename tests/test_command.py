@@ -30,6 +30,10 @@ def create_app(args=None):
     app.get("/")(lambda request: text("from a factory"))
     return app
 
+def show(args):
+    print(args.target, args.path, args.single, args.motd)
+    raise SystemExit
+
 number = 1
 """
 
@@ -39,6 +43,9 @@ def sanic(tmp_path):
     (tmp_path / "server.py").write_text(SOURCE)
     (tmp_path / "package").mkdir()
     (tmp_path / "package" / "server.py").write_text(SOURCE)
+    (tmp_path / "whole").mkdir()
+    (tmp_path / "whole" / "__init__.py").write_text(SOURCE)
+    (tmp_path / "bad.py").write_text("import json\njson.loads('{x')\n")
 
     def sanic(*arguments):
         return subprocess.run(
@@ -73,8 +80,26 @@ def test_it_serves(serve, command, answer):
         assert manager == ("2" in command or "--dev" in command)
 
 
-def test_it_loads_the_app_of_a_module_in_a_package(sanic):
-    assert sanic("package.server", "exec", "greet").stdout == "hello you\n"
+@pytest.mark.parametrize("target", ["whole", "package.server"])
+def test_it_loads_the_app_of_a_module_in_a_package(sanic, target):
+    # `whole` is a directory here as well.
+    assert sanic(target, "exec", "greet").stdout == "hello you\n"
+
+
+def test_a_factory_gets_sanics_names(sanic):
+    result = sanic("server:show", "-R", "watched", "--single-process")
+    assert result.stdout == "server:show ['watched'] True True\n", result.stderr
+
+
+def test_an_error_while_loading_shows_where(sanic):
+    result = sanic("bad:app")
+    assert result.returncode == 1
+    assert "Failed to run app: Expecting property name" in result.stderr
+    assert "bad.py" in result.stderr
+
+
+def test_help(sanic):
+    assert "--workers" in sanic("help").stdout
 
 
 def test_exec(sanic):
@@ -83,6 +108,7 @@ def test_exec(sanic):
     assert named.stdout == "hello Ann\n"
     added = sanic("server", "exec", "add-user", "--user", "ann")
     assert added.stdout == "added ann\n"
+    assert "Say hello." in sanic("server:app", "exec").stdout
     unknown = sanic("server:app", "exec", "nothing")
     assert unknown.returncode == 2 and "greet" in unknown.stderr
 
@@ -93,11 +119,13 @@ def test_exec(sanic):
         ("server:app --cert c.pem --key k.pem", "does not serve TLS"),
         ("server:app --http 3", "HTTP/1.1"),
         ("server:app -3", "HTTP/1.1"),
-        ("server:app --daemon", "no background mode"),
+        ("server:app --daemon --logfile x", "no background mode"),
+        ("server:app --user www", "no background mode"),
         ("server:app status", "no background mode"),
         ("stop --pid 1", "no background mode"),
         ("inspect reload", "no inspector"),
         (". --simple", "serves a directory"),
+        ("./package", "serves a directory"),
         ("server:number", "is a int, not an application"),
         ("nothing:app", "No module named nothing"),
         ("server:app --no-such-option", "unrecognized arguments"),
