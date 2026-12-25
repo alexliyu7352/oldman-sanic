@@ -59,6 +59,30 @@ def sanic(tmp_path):
     return sanic
 
 
+def test_a_logger_from_before_the_import_is_heard(serve):
+    # The command's worker has the server loaded before the application.
+    source = """
+import logging
+early = logging.getLogger("sanic.root")
+from sanic import Sanic
+from sanic.log import logger
+from sanic.response import text
+
+app = Sanic("Early")
+
+@app.get("/")
+async def index(request):
+    early.info("from the first one")
+    early.setLevel("ERROR")
+    logger.info("not this one")
+    return text("x")
+"""
+    with serve(source, *"-m sanic server:app -p $PORT".split()) as server:
+        server.get()
+        assert "from the first one" in server.output()
+        assert "not this one" not in server.output()
+
+
 @pytest.mark.parametrize(
     "command, answer",
     [

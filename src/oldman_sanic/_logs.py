@@ -41,6 +41,9 @@ def rename() -> None:
             logger.setLevel(early.level)
             logger.propagate = early.propagate
             logger.disabled = early.disabled
+            # One logger with two objects, for the program's modules hold this
+            # one, and oldman-server's the other.
+            early.__dict__ = logger.__dict__
         known[logger.name] = logger
         # As getLogger() does for a new one: below the logger "sanic", now or
         # once the program asks for it.
