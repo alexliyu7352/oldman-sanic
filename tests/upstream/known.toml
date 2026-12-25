@@ -49,16 +49,9 @@ tests = [
 [[known]]
 reason = "ASGI, which oldman-server does not have"
 tests = [
-    "tests/test_cookies.py::test_cookies_asgi",
-    "tests/test_logging.py::test_logger",
     "tests/test_request.py::test_request_scope_*",
-    "tests/test_request_cancel.py::test_*request_cancel_when_conn*_lost",
-    "tests/test_request_stream.py::test_request_stream_app_asgi",
     "tests/test_requests.py::*_asgi*",
-    "tests/test_requests.py::test_request_args_no_query_string_await",
     "tests/test_response.py::*_asgi",
-    "tests/test_routes.py::test_added_callable_route_ctx_kwargs",
-    "tests/test_routes.py::test_websocket_route_asgi*",
 ]
 
 [[known]]
@@ -109,7 +102,6 @@ modes = ["shards", "same-thread"]
 tests = [
     "tests/test_app.py::test_app_websocket_parameters",
     "tests/test_request.py::test_protocol_attribute",
-    "tests/worker/test_multiplexer.py::test_has_multiplexer_default",
 ]
 
 [[known]]
