@@ -12,7 +12,7 @@ English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/
 | Support | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
 | Stats | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
 
-oldman-sanic runs applications written for [Sanic](https://github.com/sanic-org/sanic), a **Python 3.12+** web server and web framework with `async`/`await` handlers. An existing project installs it and starts as before: `from sanic import Sanic`, the `sanic` command, the settings and the extensions stay as they are.
+oldman-sanic is a **Python 3.12+** web server and web framework with `async`/`await` handlers. It runs applications written for [Sanic](https://github.com/sanic-org/sanic). An existing project installs it and starts as before: `from sanic import Sanic`, the `sanic` command, the settings and the extensions stay as they are.
 
 It is maintained continuously, and problems that are still open in Sanic are fixed here.
 
@@ -29,12 +29,15 @@ It is maintained continuously, and problems that are still open in Sanic are fix
 | Scenario | Workers | oldman-server RPS | Sanic 25.12.1 RPS | Ratio |
 |---|---:|---:|---:|---:|
 | Small JSON | 1 | 54,023 | 13,607 | **3.97** |
+| Small JSON | 2 | 107,512 | 27,531 | **3.91** |
 | Small JSON | 18 | 834,561 | 245,323 | **3.40** |
 | Small JSON | 36 | 1,287,701 | 406,630 | **3.17** |
 | Echo of a 1 KiB body | 1 | 55,771 | 12,418 | **4.49** |
+| Echo of a 1 KiB body | 2 | 112,095 | 25,611 | **4.38** |
 | Echo of a 1 KiB body | 18 | 855,444 | 226,202 | **3.78** |
 | Echo of a 1 KiB body | 36 | 1,247,443 | 367,880 | **3.39** |
 | A different URL in every request | 1 | 55,941 | 13,325 | **4.20** |
+| A different URL in every request | 2 | 112,966 | 27,112 | **4.17** |
 | A different URL in every request | 18 | 869,089 | 240,643 | **3.61** |
 | A different URL in every request | 36 | 1,270,356 | 392,569 | **3.24** |
 
