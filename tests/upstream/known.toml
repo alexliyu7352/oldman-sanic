@@ -37,7 +37,6 @@ tests = [
     "tests/test_app.py::test_create_server_no_startup",
     "tests/test_app.py::test_multiple_uvloop_configs_display_warning",
     "tests/test_app.py::test_uvloop_cannot_never_called_with_create_server",
-    "tests/test_response_file.py::test_guess_content_type[test.js-text/javascript; charset=utf-8]",
     "tests/test_routes.py::test_websocket_route_with_subprotocols[None-None]",
     "tests/test_routes.py::test_websocket_route_with_subprotocols[subprotocols2-None]",
     "tests/test_server_events.py::test_create_server_trigger_events",

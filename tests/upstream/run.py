@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import tomllib
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -113,6 +114,9 @@ def main() -> int:
         )
         skipped = [] if args.stock else known["skip"]["files"]
         files = [name for name in files if name not in skipped]
+        # test_timeout_logic.py has connections from the clock's 0, which is
+        # the machine's start, time out after 120 seconds.
+        time.sleep(max(0, 125 - time.monotonic()))
         with ThreadPoolExecutor(args.jobs) as pool:
             runs = pool.map(
                 lambda name: run_file(tree, name, env, out.resolve()), files

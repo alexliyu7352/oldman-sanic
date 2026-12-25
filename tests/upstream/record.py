@@ -3,6 +3,7 @@ go to the tests' own processes only (Sanic's tests of its worker manager use
 made-up process ids)."""
 
 import json
+import mimetypes
 import os
 
 RESULTS = os.environ["UPSTREAM_RESULTS"]
@@ -32,6 +33,7 @@ def killpg(group, sig):
 
 
 os.kill, os.killpg = kill, killpg
+mimetypes.add_type("text/javascript", ".js")  # not so in an older /etc/mime.types
 
 
 def _write(test, outcome, message=""):
