@@ -155,7 +155,6 @@ assert not {"CORS_ORIGINS", "PRELOAD", "TRUSTED_PROXIES"} & {*DEFAULT_CONFIG, *C
 app = Sanic("Apart", config=Mine({"TRUSTED_PROXIES": ["proxy.internal"]}))
 app.config.CORS_ORIGINS = "http://a.example/"
 app.get("/")(lambda request: text(str(dict(request.forwarded))))
-app.prepare()
 for config in (app.config, copy.deepcopy(app.config)):
     assert config.PRELOAD is True and config.CORS_MAX_AGE == 7
     assert config.AUTO_EXTEND is False
