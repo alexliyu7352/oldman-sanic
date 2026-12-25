@@ -112,7 +112,7 @@ Connection: keep-alive
 - `sanic`、`sanic_routing`、`sanic_testing` 三个模块，名称同 Sanic，例如 `SanicException` 与 `SanicTestClient`。
 - `sanic` 命令中用于运行应用的选项，以及执行 `@app.command` 函数的 `exec`。
 - 从 `SANIC_*` 环境变量读取设置；使用 Sanic 日志名称（`sanic.root`、`sanic.access` 等）的日志配置继续有效。
-- Sanic Extensions（同 Sanic 一样自动加载），以及 sanic-cors、sanic-jwt 和 Sentry 的集成。
+- Sanic Extensions（同 Sanic 一样自动加载），以及 sanic-cors、sanic-jwt 和 Sentry 的集成。（sanic-ext 25.12.0 需要 `pydantic`，但不会自动安装它。没有它时，应用同在 Sanic 上一样不加载扩展，照常运行，并记录一条警告。）
 - 与 Sanic 相同的进程结构：主进程、每个 worker 一个进程，以及用 `app.manager.manage()` 启动的进程。
 - `json()` 与 `request.json`：使用 orjson，不使用 Sanic 的 ujson。只有 orjson 不支持的内容才交给 ujson：超过 64 位的整数、具名元组、`__json__()`、`indent=`。
 - `app.test_client`、用于异步测试的 `app.asgi_client`，以及应用自己的测试里的 `mock.patch("sanic....")`。

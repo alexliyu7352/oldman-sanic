@@ -203,6 +203,51 @@ async def index(request):
 
 
 @needs("sanic_ext")
+@pytest.mark.parametrize("workers", ["1", "2"])
+def test_extensions_without_a_package_that_they_import(serve, env, workers):
+    # sanic-ext does not require pydantic. Sanic runs without extensions then.
+    source = """
+import os, sys
+sys.modules["pydantic"] = None
+from sanic import Sanic
+from sanic.response import text
+
+app = Sanic("Without")
+
+@app.get("/")
+async def index(request):
+    try:
+        return text(str(request.app.ext))
+    except RuntimeError as error:
+        return text(str(error))
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), workers=int(os.environ["WORKERS"]))
+"""
+    message = "Sanic Extensions is installed but cannot be used: import of pydantic"
+    with serve(source, env={**env, "WORKERS": workers}) as server:
+        assert server.get().startswith(message)
+        assert server.get().startswith(message)
+    assert server.output().count(message) == 1
+
+
+@needs("sanic_ext")
+def test_extensions_that_import_what_the_server_does_not_have(run):
+    source = """
+import sys, types
+from sanic import Sanic
+app = Sanic("Lacking")
+sys.modules.pop("sanic_ext", None)
+class Finder:
+    def find_spec(name, path=None, target=None):
+        if name == "sanic_ext": import sanic.asgi
+sys.meta_path.insert(0, Finder)
+app.test_client.get("/")
+"""
+    assert "oldman-server has no ASGI interface" in run(source).stderr
+
+
+@needs("sanic_ext")
 def test_injection_into_a_command(tmp_path):
     (tmp_path / "server.py").write_text(EXT)
     result = subprocess.run(

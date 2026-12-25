@@ -112,7 +112,7 @@ Connection: keep-alive
 - The modules `sanic`, `sanic_routing` and `sanic_testing` with Sanic's names, such as `SanicException` and `SanicTestClient`.
 - The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
 - Settings from `SANIC_*` variables, and logging configurations that name Sanic's loggers (`sanic.root`, `sanic.access`, ...).
-- Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration.
+- Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration. (sanic-ext 25.12.0 needs `pydantic` and does not install it. Without it the application runs without the extensions, as on Sanic, and a warning is logged.)
 - The processes of Sanic: the main process, one for each worker, and those started with `app.manager.manage()`.
 - `json()` and `request.json`, with orjson in place of Sanic's ujson. ujson is used only for what orjson does not take: integers beyond 64 bits, named tuples, `__json__()`, `indent=`.
 - `app.test_client`, `app.asgi_client` for async tests, and `mock.patch("sanic....")` in the tests of an application.

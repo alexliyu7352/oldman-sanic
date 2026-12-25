@@ -3,7 +3,8 @@ interface that these do not have. None of the methods on the request path is
 overridden here, so the native host serves the application as fast as one
 written for oldman-server."""
 
-from functools import partial, wraps
+import os
+from functools import cache, partial, wraps
 from importlib import import_module
 from inspect import isawaitable
 
@@ -25,6 +26,7 @@ from oldman_sanic._removed import (
     TLS,
     FutureCommand,
 )
+from oldman_sanic._startup import ROOTS
 
 
 # sanic.config.DEFAULT_CONFIG
@@ -105,19 +107,34 @@ def _check_directory_view(directory_view: bool) -> None:
         )
 
 
+@cache
+def _warn_once(message: str) -> None:
+    error_logger.warning(message)
+
+
 def setup_ext(app, *, fail=False, **kwargs):
-    """Extend the application with sanic-ext, if that is installed."""
+    """Extend the application with sanic-ext, if that is installed. Without a
+    package that it imports, such as pydantic, which it does not require, the
+    application runs without it, as on Sanic."""
     if not app.config.AUTO_EXTEND:
         return None
     try:
         sanic_ext = import_module("sanic_ext")
     except ModuleNotFoundError as error:
-        if error.name != "sanic_ext":
-            raise  # it is installed, and does not work here
+        missing = error.name or ""
+        if missing.partition(".")[0] in ROOTS:
+            raise  # Sanic has this module, and oldman-server does not
+        if missing == "sanic_ext":
+            if fail:
+                raise RuntimeError(
+                    "Sanic Extensions is not installed: pip install sanic-ext"
+                ) from None
+            return None
+        message = f"Sanic Extensions is installed but cannot be used: {error}"
         if fail:
-            raise RuntimeError(
-                "Sanic Extensions is not installed: pip install sanic-ext"
-            ) from None
+            raise RuntimeError(message) from error
+        if "SANIC_WORKER_NAME" not in os.environ:
+            _warn_once(message)
         return None
     if getattr(app, "_ext", None) is None:
         app._ext = sanic_ext.Extend(app, **kwargs)
