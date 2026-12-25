@@ -16,7 +16,7 @@ classifiers = [
 ]
 # oldman-server: the versions this one is tested with; it relies on more than
 # the public interface (oldman_sanic/_logs.py, _app.py).
-dependencies = ["oldman-server>=0.1.4.dev0,<0.2", "ujson>=5.10"]
+dependencies = ["oldman-server>=0.1.4,<0.2", "ujson>=5.10"]
 
 [project.scripts]
 oldman-sanic = "oldman_sanic._tool:main"
@@ -27,6 +27,37 @@ sanic = "sanic.__main__:main"
 
 [project.urls]
 Repository = "https://github.com/alexliyu7352/oldman-sanic"
+
+[dependency-groups]
+test = ["pytest==9.2.0", "pytest-xdist==3.9.0", "httpx==0.29.0"]
+# Extensions of Sanic's, which require Sanic itself; what sanic-cors (packaging)
+# and sanic-ext (pydantic) import without requiring it; and jinja2, for the
+# templates of sanic-ext.
+extensions = [
+    {include-group = "test"},
+    "jinja2==3.1.6",
+    "packaging==26.3",
+    "pydantic==2.14.4",
+    "sanic==25.12.1",
+    "sanic-cors==2.2.0",
+    "sanic-ext==25.12.0",
+    "sanic-jwt==1.8.0",
+    "sentry-sdk==3.1.0",
+]
+# Sanic's own tests (tests/upstream), as pinned there or in known.toml.
+upstream = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-benchmark==5.3.1",
+    "beautifulsoup4==4.15.0",
+    "chardet==3.0.4",
+    "docutils==0.23.2",
+    "httpx==0.29.0",
+    "multidict==6.9.1",
+    "uvicorn==0.58.0",
+    "uvloop==0.22.1",
+    "websockets==17.4",
+]
 
 [build-system]
 requires = ["hatchling==1.31.0"]

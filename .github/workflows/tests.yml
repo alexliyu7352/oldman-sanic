@@ -1,0 +1,122 @@
+name: Tests
+
+# Builds this package and runs its tests, and Sanic's own, on one oldman-server:
+# the released one, which users get, or the latest code of its repository, built
+# as for a release. Called by ci.yml and release.yml; the package is uploaded as
+# the artifact dist-<server>, and release.yml publishes the one tested here.
+
+on:
+  workflow_call:
+    inputs:
+      server:
+        description: released or latest
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  dist:
+    name: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.14"
+      - run: |
+          python -m pip install --quiet "uv==0.9.18"
+          uv build --out-dir dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: dist-${{ inputs.server }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  server:
+    name: build oldman-server
+    if: inputs.server == 'latest'
+    runs-on: ubuntu-24.04
+    container:
+      # The image of its own release (.github/workflows/wheels.yml there).
+      image: quay.io/pypa/manylinux_2_28_x86_64:2026.10.22-0@sha256:076b19ef6e698f28649fa817c49d14443201e01da85240e8e52f93e8daa49bff
+      options: --security-opt seccomp=unconfined
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: alexliyu7352/oldman-server
+      - run: scripts/build_wheels.sh dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: oldman-server
+          path: dist/*.whl
+          if-no-files-found: error
+
+  package:
+    name: Python ${{ matrix.python }}, ${{ matrix.with }}
+    needs: [dist, server]
+    # Without the job "server" for the released one.
+    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.server.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+        # Alone, or with extensions, and so with Sanic's own package too.
+        with: [test, extensions]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps: &package
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          path: built
+      - run: bash scripts/ci_install.sh ${{ inputs.server }} ${{ matrix.with }}
+      - run: python -m pytest -q -n 4 -p no:cacheprovider tests
+
+  # Where the server in Python serves; its latest code is built for Linux only.
+  elsewhere:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    needs: dist
+    if: inputs.server == 'released'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, windows-2022]
+        python: ["3.12"]
+        with: [test]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps: *package
+
+  upstream:
+    name: Sanic's tests (${{ matrix.mode }})
+    needs: [dist, server]
+    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.server.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [asyncio, shards, same-thread]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          path: built
+      - run: bash scripts/ci_install.sh ${{ inputs.server }} upstream
+      - run: python tests/upstream/run.py --mode ${{ matrix.mode }} --out upstream
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: upstream-${{ inputs.server }}-${{ matrix.mode }}
+          path: upstream

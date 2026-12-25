@@ -1,0 +1,84 @@
+name: Release
+
+# Triggered by a tag "v<version>", where <version> is __version__ in
+# src/oldman_sanic/__init__.py (for example v0.1.0 or v0.2.0rc1). Builds the
+# package and tests it on the released oldman-server, publishes it to PyPI
+# through trusted publishing (OIDC, no stored token; the PyPI project trusts
+# this workflow and the environment "pypi", which accepts only deployments from
+# v* tags), then attaches it to a GitHub release. A version that needs a newer
+# oldman-server is released after that one. Actions are pinned to commits.
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - id: version
+        run: |
+          version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/oldman_sanic/__init__.py)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match __version__ ($version)"
+            exit 1
+          fi
+          # A pre-release (PEP 440 a, b, rc or dev; not a post-release).
+          if [[ "$version" =~ [0-9](a|b|rc)[0-9]*$|\.dev[0-9]*$ ]]; then prerelease=true; else prerelease=false; fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/tests.yml
+    with:
+      server: released
+
+  publish-pypi:
+    name: publish to PyPI
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: dist-released
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          packages-dir: dist
+          print-hash: true
+
+  github-release:
+    name: GitHub release
+    needs: [version, publish-pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: dist-released
+          path: dist
+      - run: cd dist && sha256sum ./* > SHA256SUMS && cat SHA256SUMS
+      # The runner's own gh, not a third-party action, in this job that can write.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=(--generate-notes --verify-tag)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
