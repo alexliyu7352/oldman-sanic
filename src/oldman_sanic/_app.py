@@ -9,6 +9,7 @@ from inspect import isawaitable
 
 import oldman_server
 from oldman_server import OldmanServer
+from oldman_server.app import config_type, ctx_type
 from oldman_server.exceptions import OldmanServerException
 from oldman_server.log import error_logger
 from oldman_server.native import native_server
@@ -149,7 +150,7 @@ class _Meta(type(OldmanServer)):
             super().__delattr__(name)
 
 
-class Sanic(OldmanServer, metaclass=_Meta):
+class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
     __doc__ = OldmanServer.__doc__
     __slots__ = ("_ext", "_future_commands")
 

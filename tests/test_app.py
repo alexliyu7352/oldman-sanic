@@ -181,6 +181,34 @@ for origin in ("http://a.example", "http://ours.example"):
     assert answers == ["200 None", "200 http://ours.example"], result.stderr
 
 
+def test_an_application_and_its_types(run):
+    result = run(
+        """
+from sanic import Request, Sanic
+from sanic.config import Config
+from sanic.response import text
+
+class Settings(Config):
+    pass
+
+class Context:
+    name = "typed"
+
+app: Sanic[Settings, Context] = Sanic("Typed", config=Settings(), ctx=Context())
+
+class Typed(Sanic[Settings, Context]):
+    pass
+
+@app.get("/")
+async def index(request: Request[Sanic[Settings, Context], Context]):
+    return text(request.app.ctx.name)
+
+print(app.test_client.get("/")[1].text, isinstance(Typed("Other"), Sanic))
+"""
+    )
+    assert result.stdout.endswith("typed True\n"), result.stderr
+
+
 def test_a_changed_default_applies_to_later_applications(run):
     result = run(
         "import sanic.config\n"
