@@ -392,6 +392,23 @@ def test_a_protocol_of_ones_own_is_used(serve, how):
         assert "asyncio server" in server.output()
 
 
+def test_a_worker_has_its_name_before_the_import(serve):
+    source = """
+import os
+name = os.environ.get("SANIC_WORKER_NAME")
+from sanic import Sanic
+from sanic.response import text
+
+app = Sanic("Name")
+app.get("/")(lambda request: text(str(name)))
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]))
+"""
+    with serve(source) as server:
+        assert server.get() == "Sanic-Server-0-0"
+
+
 def test_a_process_beside_a_single_worker(serve):
     source = """
 import os, time

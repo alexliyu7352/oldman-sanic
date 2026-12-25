@@ -103,5 +103,10 @@ class Finder:
 def register() -> None:
     if os.environ.get("OLDMAN_SANIC", "").lower() in ("0", "off", "false", "no"):
         return
+    if "OLDMAN_SERVER_WORKER_NAME" in os.environ:
+        # A worker process: its program may read the name before it imports Sanic.
+        from oldman_sanic._environment import in_worker
+
+        in_worker()
     if Finder not in sys.meta_path:
         sys.meta_path.insert(0, Finder)
