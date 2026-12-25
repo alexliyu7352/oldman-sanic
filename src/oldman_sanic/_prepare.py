@@ -2,11 +2,19 @@
 body of a module for the import system to see to that: whichever threads ask
 for it, and once more if it failed."""
 
+import logging
 from functools import wraps
 
 from oldman_sanic import _environment
 
 _environment.before_import()
+
+# The loggers that the program has got already, under oldman-server's names:
+# its modules then hold the same ones, not others that take their place.
+known = logging.Logger.manager.loggerDict
+for name, logger in [*known.items()]:
+    if name.startswith("sanic.") and isinstance(logger, logging.Logger):
+        known.setdefault(name.replace("sanic.", "oldman_server.", 1), logger)
 
 from oldman_sanic import _logs  # noqa: E402
 from oldman_server.exceptions import OldmanServerException  # noqa: E402

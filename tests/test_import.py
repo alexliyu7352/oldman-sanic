@@ -126,6 +126,20 @@ def test_the_loggers_have_sanics_names(run):
     ], result.stderr
 
 
+def test_a_logger_from_before_the_import_is_the_one_in_use(run):
+    result = run(
+        "import logging\n"
+        "early = logging.getLogger('sanic.root')\n"
+        "from sanic import Sanic\n"
+        "from sanic.log import logger\n"
+        "app = Sanic('x')\n"
+        "print(early is logger is logging.getLogger('sanic.root'))\n"
+        "early.info('heard')\n"
+    )
+    first, second = result.stdout.splitlines()
+    assert first == "True" and second.endswith("heard"), result.stderr
+
+
 def test_the_switch_and_the_explicit_start(run):
     source = (
         "import sys\n"

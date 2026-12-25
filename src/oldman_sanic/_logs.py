@@ -34,7 +34,8 @@ def rename() -> None:
             continue  # a placeholder: there is no such logger
         logger.name = name.replace(OURS, SANICS)
         early = known.get(logger.name)
-        if isinstance(early, logging.Logger):  # configured by the program
+        if early is not logger and isinstance(early, logging.Logger):
+            # The program imported oldman-server first (else: _prepare).
             logger.handlers[:] = early.handlers
             logger.filters[:] = early.filters
             logger.setLevel(early.level)
