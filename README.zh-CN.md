@@ -2,12 +2,12 @@
 
 # oldman-sanic
 
-**兼容 Sanic 25.12：导入方式相同，API 相同，应用代码不用修改。**
+**兼容 Sanic 25.12，吞吐接近它的 4 倍。导入方式相同，API 相同，应用代码不用修改。**
 
 | | |
 |---|---|
 | 构建 | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
-| 文档 | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md) |
+| 文档 | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/benchmarks.md) |
 | 安装包 | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
 | 支持 | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
 | 统计 | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
@@ -17,6 +17,30 @@ oldman-sanic 用来运行为 [Sanic](https://github.com/sanic-org/sanic) 编写�
 本项目持续维护，并修复 Sanic 中尚未解决的问题。
 
 [源代码](https://github.com/alexliyu7352/oldman-sanic) | [Sanic 用户指南](https://sanic.dev/) | [问题反馈](https://github.com/alexliyu7352/oldman-sanic/issues) | [版本发布](https://github.com/alexliyu7352/oldman-sanic/releases)
+
+## 性能
+
+- **吞吐接近 Sanic 的 4 倍**：在相同的 CPU 核上，两颗 Intel Xeon Gold 6138 的服务器实测 12 种情况，平均 3.8 倍，最低 3.2 倍，最高 4.5 倍。
+- **每秒超过一百万个请求**：18 核上运行 36 个 worker，每秒回答 129 万个小 JSON 请求，Sanic 为 41 万。
+- **低延迟**：满载时 p99 延迟为 1.0 至 1.8 毫秒，Sanic 为 4.7 至 10.3 毫秒。
+- **C++ 核心**：网络 I/O、HTTP 解析、路由查找、multipart 表单解析和文件读取都由 C++ 完成。Sanic 的 HTTP 解析与路由查找在 Python 中执行。
+- **支持 epoll 与 io_uring**：默认使用 epoll，设置环境变量 `OLDMAN_SERVER_NATIVE_REACTOR_BACKEND=io_uring` 改用 io_uring。系统不允许使用 io_uring 时改用 epoll，并记录一条警告。
+
+| 场景 | worker 数 | oldman-server RPS | Sanic 25.12.1 RPS | 倍数 |
+|---|---:|---:|---:|---:|
+| 小 JSON | 1 | 54,023 | 13,607 | **3.97** |
+| 小 JSON | 18 | 834,561 | 245,323 | **3.40** |
+| 小 JSON | 36 | 1,287,701 | 406,630 | **3.17** |
+| 原样返回 1 KiB 请求体 | 1 | 55,771 | 12,418 | **4.49** |
+| 原样返回 1 KiB 请求体 | 18 | 855,444 | 226,202 | **3.78** |
+| 原样返回 1 KiB 请求体 | 36 | 1,247,443 | 367,880 | **3.39** |
+| 每个请求的网址都不同 | 1 | 55,941 | 13,325 | **4.20** |
+| 每个请求的网址都不同 | 18 | 869,089 | 240,643 | **3.61** |
+| 每个请求的网址都不同 | 36 | 1,270,356 | 392,569 | **3.24** |
+
+以上数字用 oldman-server 0.1.3（本项目底层的服务器）测得。处理这几类请求时，本项目使服务器执行的指令增加不到 3%；请求体也是 JSON 时增加约 10%。应用自身代码花费的时间不变，这部分占比越大，倍数越低：handler 计算 25 微秒时为 1.6 倍。测试方法、其他场景和 io_uring 的结果见[性能测试](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/benchmarks.md)。
+
+C++ 服务器在 Linux 上运行，其他系统见[安装](#安装)。
 
 ## 与 Sanic 的关系
 

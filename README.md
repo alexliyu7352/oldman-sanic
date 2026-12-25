@@ -2,12 +2,12 @@ English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/
 
 # oldman-sanic
 
-**Compatible with Sanic 25.12. The same imports, the same API, no code changes.**
+**Compatible with Sanic 25.12, at nearly 4 times the throughput. The same imports, the same API, no code changes.**
 
 | | |
 |---|---|
 | Build | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
-| Docs | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) |
+| Docs | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md) |
 | Package | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
 | Support | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
 | Stats | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
@@ -17,6 +17,30 @@ oldman-sanic runs applications written for [Sanic](https://github.com/sanic-org/
 It is maintained continuously, and problems that are still open in Sanic are fixed here.
 
 [Source code](https://github.com/alexliyu7352/oldman-sanic) | [Sanic's user guide](https://sanic.dev/) | [Issues](https://github.com/alexliyu7352/oldman-sanic/issues) | [Releases](https://github.com/alexliyu7352/oldman-sanic/releases)
+
+## Performance
+
+- **Nearly 4 times the throughput of Sanic**: on the same CPU cores, 3.8 times on average over the 12 cases measured on a server with two Intel Xeon Gold 6138, from 3.2 to 4.5 times.
+- **More than a million requests per second**: 36 workers on 18 cores answer 1.29 million small JSON requests per second, against 0.41 million for Sanic.
+- **Low latency**: at full load the p99 latency is 1.0 to 1.8 ms, against 4.7 to 10.3 ms for Sanic.
+- **C++ core**: network I/O, HTTP parsing, route lookup, multipart form parsing and file reads are done in C++. In Sanic, HTTP parsing and route lookup run in Python.
+- **epoll and io_uring**: epoll is the default. `OLDMAN_SERVER_NATIVE_REACTOR_BACKEND=io_uring` in the environment selects io_uring. Where the system does not allow it, epoll is used and a warning is logged.
+
+| Scenario | Workers | oldman-server RPS | Sanic 25.12.1 RPS | Ratio |
+|---|---:|---:|---:|---:|
+| Small JSON | 1 | 54,023 | 13,607 | **3.97** |
+| Small JSON | 18 | 834,561 | 245,323 | **3.40** |
+| Small JSON | 36 | 1,287,701 | 406,630 | **3.17** |
+| Echo of a 1 KiB body | 1 | 55,771 | 12,418 | **4.49** |
+| Echo of a 1 KiB body | 18 | 855,444 | 226,202 | **3.78** |
+| Echo of a 1 KiB body | 36 | 1,247,443 | 367,880 | **3.39** |
+| A different URL in every request | 1 | 55,941 | 13,325 | **4.20** |
+| A different URL in every request | 18 | 869,089 | 240,643 | **3.61** |
+| A different URL in every request | 36 | 1,270,356 | 392,569 | **3.24** |
+
+The numbers were measured with oldman-server 0.1.3, the server under this package. For these requests the package adds less than 3% to the instructions the server runs, and about 10% when the body of the request is JSON as well. The time an application spends in its own code stays the same, so the ratio is lower where that is the larger part: 1.6 with a handler that computes for 25 µs. The method, the other scenarios and the results with io_uring are in [Benchmarks](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md).
+
+The server in C++ runs on Linux; see [Installation](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#installation) for other systems.
 
 ## Relation to Sanic
 
