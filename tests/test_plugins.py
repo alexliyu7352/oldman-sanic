@@ -173,6 +173,36 @@ def test_cors_is_the_applications(serve, env, source):
 
 
 @needs("sanic_ext")
+def test_an_extension_that_creates_a_queue(serve, env):
+    """At its start, in the main process: with the start method that the
+    workers have."""
+    source = """
+import multiprocessing, os
+from sanic import Sanic
+from sanic.response import text
+from sanic_ext import Extend, Extension
+
+class Jobs(Extension):
+    name = "jobs"
+
+    def startup(self, bootstrap):
+        self.app.ctx.jobs = multiprocessing.Queue()
+
+    def label(self):
+        return ""
+
+Extend.register(Jobs)
+app = Sanic("Queue")
+
+@app.get("/")
+async def index(request):
+    return text(type(request.app.ctx.jobs).__name__)
+"""
+    with serve(source + END, env=env) as server:
+        assert server.get() == "Queue"
+
+
+@needs("sanic_ext")
 def test_injection_into_a_command(tmp_path):
     (tmp_path / "server.py").write_text(EXT)
     result = subprocess.run(

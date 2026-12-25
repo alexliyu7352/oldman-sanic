@@ -363,6 +363,13 @@ if __name__ == "__main__":
             assert server.get() == "Made"
 
 
+def test_a_factory_of_an_application_that_is_not_prepared(run):
+    result = run(
+        "from sanic import Sanic\nSanic.serve(factory=lambda: Sanic('x'))\n",
+    )
+    assert "No server information found for x" in result.stderr
+
+
 def test_warnings_of_the_native_host_use_sanics_logger():
     from oldman_server.native import engine
 

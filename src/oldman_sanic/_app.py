@@ -11,6 +11,7 @@ import oldman_server
 from oldman_server import OldmanServer
 from oldman_server.exceptions import OldmanServerException
 from oldman_server.log import error_logger
+from oldman_server.worker.loader import AppLoader
 
 from oldman_sanic import _environment, _logs
 from oldman_sanic._removed import (
@@ -106,13 +107,6 @@ def setup_ext(app, *, fail=False, **kwargs):
     if getattr(app, "_ext", None) is None:
         app._ext = sanic_ext.Extend(app, **kwargs)
     return app._ext
-
-
-def _extended(factory):
-    """What `factory` makes, extended; picklable, for the worker processes."""
-    app = factory()
-    setup_ext(app)
-    return app
 
 
 # Switches on the class, which oldman-server reads from its own, and what they
@@ -273,16 +267,18 @@ class Sanic(OldmanServer, metaclass=_Meta):
 
     @classmethod
     def serve(cls, primary=None, *, app_loader=None, factory=None):
-        """Extensions add listeners of the main process: they are set up before
-        it starts."""
+        """Extensions add listeners of the main process, and may create queues
+        and locks for the workers: they are set up before it starts."""
+        cls._set_startup_method()
         if factory:
-            factory = partial(_extended, factory)
-        else:
-            if primary is None and app_loader:
-                primary = app_loader.load()
-            primary = primary or next(iter(cls._app_registry.values()), None)
-            if isinstance(primary, Sanic) and primary.state.server_info:
-                setup_ext(primary)
+            primary = factory()
+            app_loader = app_loader or AppLoader(factory=factory)
+            factory = partial(cls.get_app, primary.name)
+        elif primary is None and app_loader:
+            primary = app_loader.load()
+        primary = primary or next(iter(cls._app_registry.values()), None)
+        if isinstance(primary, Sanic) and primary.state.server_info:
+            setup_ext(primary)
         super().serve(primary, app_loader=app_loader, factory=factory)
 
     def run(self, *args, **kwargs):
