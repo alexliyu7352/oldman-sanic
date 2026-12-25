@@ -98,8 +98,14 @@ class Alias(ModuleType):
     def __getattr__(self, name):
         # Not there yet while the import system fills in the module.
         real = self.__dict__.get("_real")
-        if name == "__all__" and hasattr(real, "__all__"):
-            return [_sanic_name(each) for each in real.__all__]
+        if name == "__all__" and real is not None:
+            # Always there: `import *` would look into this module's own
+            # dictionary, which has only what is replaced.
+            names = getattr(real, "__all__", None) or [
+                *(each for each in vars(real) if not each.startswith("_")),
+                *(each for each in vars(self) if not each.startswith("_")),
+            ]
+            return list(dict.fromkeys(map(_sanic_name, names)))
         if name.startswith("__") or real is None:
             raise AttributeError(name)
         own = _own_name(name)

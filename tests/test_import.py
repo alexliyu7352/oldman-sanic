@@ -37,6 +37,20 @@ def test_star_imports_give_sanics_names(module):
     assert not [name for name in names if "OldmanServer" in name]
 
 
+def test_star_imports_of_modules_without_a_list_of_names():
+    names = {}
+    exec(
+        "from sanic.exceptions import *\n"
+        "from sanic.views import *\n"
+        "from sanic.config import *\n",
+        names,
+    )
+    assert names["NotFound"] is sanic.exceptions.NotFound
+    assert names["SanicException"] is sanic.exceptions.SanicException
+    assert names["HTTPMethodView"] is sanic.views.HTTPMethodView
+    assert names["Config"] is sanic.Config and "SANIC_PREFIX" in names
+
+
 def test_the_settings_only_sanic_has_are_defaults():
     from sanic.config import DEFAULT_CONFIG
 
