@@ -2,9 +2,28 @@ English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/
 
 # oldman-sanic
 
-Runs applications written for [Sanic](https://github.com/sanic-org/sanic) on [oldman-server](https://github.com/alexliyu7352/oldman-server), a Python server with a C++ network layer. The application is not changed: `from sanic import Sanic` gives oldman-server's framework, which is derived from Sanic 25.12.1.
+**Compatible with Sanic 25.12. The same imports, the same API, no code changes.**
 
-oldman-sanic is a separate project and is not affiliated with the Sanic Community Organization.
+| | |
+|---|---|
+| Build | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
+| Docs | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) |
+| Package | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
+| Support | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
+| Stats | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
+
+oldman-sanic runs applications written for [Sanic](https://github.com/sanic-org/sanic), a **Python 3.12+** web server and web framework with `async`/`await` handlers. An existing project installs it and starts as before: `from sanic import Sanic`, the `sanic` command, the settings and the extensions stay as they are.
+
+It is maintained continuously, and problems that are still open in Sanic are fixed here.
+
+[Source code](https://github.com/alexliyu7352/oldman-sanic) | [Sanic's user guide](https://sanic.dev/) | [Issues](https://github.com/alexliyu7352/oldman-sanic/issues) | [Releases](https://github.com/alexliyu7352/oldman-sanic/releases)
+
+## Relation to Sanic
+
+- **Derived from Sanic.** The framework is a fork of Sanic 25.12.1 under the same MIT license: the application, routes, blueprints, middleware, signals, listeners, requests and responses are Sanic's code, developed further. The HTTP server under it is another one, [oldman-server](https://github.com/alexliyu7352/oldman-server), written in C++.
+- **Compatible with the official version.** The reference is the public interface of Sanic 25.12.1, which is also what `sanic.__version__` returns. Every change is tested with Sanic's own test suite: more than 1,400 of its tests pass, and those that do not are listed with the reason in [known.toml](https://github.com/alexliyu7352/oldman-sanic/blob/main/tests/upstream/known.toml).
+- **Maintained on its own.** The issues and pull requests that are open in Sanic's repository are worked through step by step, and what applies is fixed in new versions of this package. See [Fixed problems of Sanic](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#fixed-problems-of-sanic).
+- **Not an official project.** oldman-sanic is independent of the Sanic Community Organization and is not endorsed by it. Please report problems found with this package here, not to Sanic.
 
 ## Installation
 
@@ -12,38 +31,64 @@ oldman-sanic is a separate project and is not affiliated with the Sanic Communit
 pip install oldman-sanic
 ```
 
-Requires Python 3.12 or later. The native host runs on Linux (x86_64 and aarch64, glibc 2.28 or later); elsewhere the server in Python is used.
+Python 3.12, 3.13 and 3.14 are supported. The server in C++ runs on Linux (x86_64 and aarch64, glibc 2.28 or later). On macOS, Windows and other Linux systems a server in Python is used.
 
-The application then starts as before:
+Sanic's own package may stay installed; it is not used while oldman-sanic is there. Extensions such as sanic-ext require it, and type checkers and `importlib.metadata.version("sanic")` look at it.
 
-```sh
-python server.py
-sanic server:app --workers 4
+## Hello World Example
+
+```python
+from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("my-hello-world-app")
+
+
+@app.route("/")
+async def test(request):
+    return json({"hello": "world"})
 ```
 
-The first line of the log shows which server runs: `oldman-server 0.1.4: MyApp on http://127.0.0.1:8000`.
+Saved as `hello.py`, it is run with `sanic hello.app`:
 
-Sanic's own package may stay installed. Extensions such as sanic-ext require it, and it is not used while oldman-sanic is there. Type checkers and `importlib.metadata.version("sanic")` look at the installed package, so they need it too.
-
-## Checking a project
-
-```sh
-oldman-sanic check path/to/project
+```
+Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.4: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
+Srv 0 2026-12-25 12:45:19 -0800 INFO: Starting native worker [1436284]
 ```
 
-reads the Python files, Dockerfiles, units and requirements of a project and lists what has to be changed and what behaves differently, each with its file and line. It runs and changes nothing. The exit status is 1 if something has to be changed; `--json` prints the list for other programs.
+`curl localhost:8000 -i` shows the response:
+
+```
+HTTP/1.1 200 OK
+content-type: application/json
+Content-Length: 17
+Connection: keep-alive
+
+{"hello":"world"}
+```
+
+## Migrating an existing project
+
+1. Check the project. The command reads its Python files, Dockerfiles, systemd units and requirements, and lists what has to be changed and what behaves differently, each with its file and line. It runs and changes nothing.
+
+   ```sh
+   pip install oldman-sanic
+   oldman-sanic check path/to/project
+   ```
+
+   The exit status is 1 if something has to be changed. `--json` prints the list for other programs.
+2. Add `oldman-sanic` to the project's requirements and start it as before, with `python server.py` or `sanic server:app --workers 4`. The first line of the log names the server: `oldman-server 0.1.4: ...`.
+3. To go back, run `pip uninstall oldman-sanic`, then `pip install --force-reinstall --no-deps sanic==<version>` if Sanic is installed: both packages have a `sanic` command under the same name, and uninstalling one removes it. To compare without uninstalling, set `OLDMAN_SANIC=off` in the environment: the program then runs on Sanic's own package.
 
 ## What works
 
-- The modules `sanic`, `sanic_routing` and `sanic_testing`, with Sanic's names (`SanicException`, `SanicTestClient`) and version (25.12.1).
-- Settings from `SANIC_*` variables. The settings that only oldman-server has are read from `OLDMAN_SERVER_*` too. `CORS_*`, `PRELOAD` and `TRUSTED_PROXIES` in the application's configuration belong to the application and its extensions; oldman-server's settings of these names are read from `OLDMAN_SERVER_*` only.
-- Loggers under Sanic's names (`sanic.root`, `sanic.access`, ...), so an existing logging configuration applies.
-- `json()` and `request.json` with everything ujson takes: integers beyond 64 bits, named tuples, `__json__()`, `indent=`. The text of a response may differ where its meaning does not: characters outside ASCII are sent as UTF-8, not as `\u` escapes. Two values are written differently: NaN and infinity become `null`, and a member of an Enum becomes its value even if the Enum has a `__json__()`.
+- The modules `sanic`, `sanic_routing` and `sanic_testing` with Sanic's names, such as `SanicException` and `SanicTestClient`.
+- The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
+- Settings from `SANIC_*` variables, and logging configurations that name Sanic's loggers (`sanic.root`, `sanic.access`, ...).
 - Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration.
 - The processes of Sanic: the main process, one for each worker, and those started with `app.manager.manage()`.
-- The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
-- `app.test_client`, and `app.asgi_client` for async tests. The latter sends its requests to a server over a socket.
-- `mock.patch("sanic....")` in the tests of an application.
+- `json()` and `request.json` with everything ujson takes: integers beyond 64 bits, named tuples, `__json__()`, `indent=`.
+- `app.test_client`, `app.asgi_client` for async tests, and `mock.patch("sanic....")` in the tests of an application.
 
 ## What does not
 
@@ -55,33 +100,51 @@ reads the Python files, Dockerfiles, units and requirements of a project and lis
 | The inspector, `--daemon`, `sanic app status` | systemd or another process manager |
 | The startup banner, the interactive shell | |
 
-TLS, HTTP/3 (`--http 3`, `version=3`), ASGI, directory listings and the background mode are refused with a message that says why. The inspector's settings and the options of the banner and the shell have no effect. `oldman-sanic check` lists where a project's Python files use any of these.
+TLS, HTTP/3, ASGI, directory listings and the background mode are refused with a message that says why. The settings of the inspector and the options of the banner and the shell are accepted and have no effect.
 
-Some things behave differently on purpose, such as `HEAD` and `OPTIONS`, which every route answers. They are listed in [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md). Those most likely to be noticed:
+Some things behave differently on purpose. The complete list is in [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md). Those most likely to be noticed:
 
+- Every route answers `HEAD` and `OPTIONS`.
 - An error in response middleware is answered with status 500. Sanic logs it and sends the response as it was.
-- An application that passes its own `protocol=` class is served by the asyncio server, which is slower than the native host. If two applications in one process both pass one, only that of the first is used.
-- `request.transport` and `request.protocol` stand in for a connection that belongs to the native host.
+- In JSON, characters outside ASCII are sent as UTF-8, not as `\u` escapes. NaN and infinity become `null`, and a member of an Enum becomes its value even if the Enum has a `__json__()`.
+- An application that passes its own `protocol=` class is served by the server in Python. If two applications in one process both pass one, only that of the first is used.
+- `request.transport` and `request.protocol` stand in for a connection that belongs to the server in C++.
+- `CORS_*`, `PRELOAD` and `TRUSTED_PROXIES` in the application's configuration belong to the application and its extensions. The server has settings of the same names, which are read from `OLDMAN_SERVER_*` variables only.
+
+## Fixed problems of Sanic
+
+Some of the problems of Sanic 25.12.1 that are fixed here:
+
+- A task of `app.add_task()` without a name could disappear while it waited, collected by Python's garbage collector.
+- `HEAD` for a file of `app.static()` was answered with `Content-Length: 0`.
+- `file_stream()` with a `Range` could send more bytes than the `Content-Range` declared.
+- `unquote=True` of one route also decoded the parameters of other routes.
+- `priority=` raised a `TypeError` with every listener decorator but `before_server_start`.
+
+If a problem in Sanic affects you, open an [issue](https://github.com/alexliyu7352/oldman-sanic/issues) with a link to the one in Sanic's repository.
 
 ## How it is switched on and off
 
-The package installs a `.pth` file, which registers an import hook whenever Python starts. The hook does nothing until a program imports Sanic.
+The package installs a `.pth` file, which registers an import hook whenever Python starts. The hook does nothing until a program imports Sanic, and nothing at all with `OLDMAN_SANIC=off`.
 
-- `OLDMAN_SANIC=off` in the environment turns it off: the program runs on Sanic itself, if that is installed.
-- Python reads `.pth` files in its `site-packages` only. In a directory made by `pip install --target` or named in `PYTHONPATH`, and where Python starts without its `site` module (`python -S`, some bundlers), two lines at the top of the program turn it on:
+Python reads `.pth` files in its `site-packages` only. In a directory made by `pip install --target` or named in `PYTHONPATH`, and where Python starts without its `site` module (`python -S`, some bundlers), two lines at the top of the program turn it on:
 
-  ```python
-  import oldman_sanic
+```python
+import oldman_sanic
 
-  oldman_sanic.install()
-  ```
+oldman_sanic.install()
+```
 
-- Both packages install a `sanic` command under the same name, so uninstalling either removes it. `pip install --force-reinstall` with the name of the remaining one brings it back.
+## Documentation
 
-## Moving on without it
+[Sanic's user guide](https://sanic.dev/) applies, apart from the points above. The settings that only the server under it has, such as the number of its threads, are described in [Configuration](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md) and are read from `OLDMAN_SERVER_*` variables.
 
-An application that is to stay on oldman-server can drop this package: replace `sanic` by `oldman_server` in the imports, `Sanic` by `OldmanServer`, and `SANIC_` by `OLDMAN_SERVER_` in the environment, and see [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) for the rest, JSON above all.
+## Questions and contribution
+
+Questions, problem reports and pull requests are welcome in the [issues](https://github.com/alexliyu7352/oldman-sanic/issues). An application that runs on Sanic and does not run here is a bug; a short program that shows it helps most.
+
+The tests are run with `pytest tests`, and Sanic's own with `python tests/upstream/run.py`.
 
 ## License
 
-MIT
+[MIT](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE), as Sanic.

@@ -2,9 +2,28 @@
 
 # oldman-sanic
 
-让为 [Sanic](https://github.com/sanic-org/sanic) 编写的应用运行在 [oldman-server](https://github.com/alexliyu7352/oldman-server) 上。oldman-server 是网络层用 C++ 编写的 Python 服务器。应用代码不用修改：`from sanic import Sanic` 得到的是 oldman-server 的框架，它源自 Sanic 25.12.1。
+**兼容 Sanic 25.12：导入方式相同，API 相同，应用代码不用修改。**
 
-oldman-sanic 是独立的项目，与 Sanic Community Organization 没有关系。
+| | |
+|---|---|
+| 构建 | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
+| 文档 | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md) |
+| 安装包 | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
+| 支持 | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
+| 统计 | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
+
+oldman-sanic 用来运行为 [Sanic](https://github.com/sanic-org/sanic) 编写的应用。它是 **Python 3.12+** 的 Web 服务器与 Web 框架，handler 使用 `async`/`await`。现有项目安装之后照原来的方式启动，`from sanic import Sanic`、`sanic` 命令、设置和扩展都保持不变。
+
+本项目持续维护，并修复 Sanic 中尚未解决的问题。
+
+[源代码](https://github.com/alexliyu7352/oldman-sanic) | [Sanic 用户指南](https://sanic.dev/) | [问题反馈](https://github.com/alexliyu7352/oldman-sanic/issues) | [版本发布](https://github.com/alexliyu7352/oldman-sanic/releases)
+
+## 与 Sanic 的关系
+
+- **源自 Sanic。** 框架部分是 Sanic 25.12.1 的 fork，同样采用 MIT 许可证。应用、路由、蓝图、中间件、信号、监听器、请求和响应都是在 Sanic 的代码上继续开发的。底层的 HTTP 服务器换成了用 C++ 编写的 [oldman-server](https://github.com/alexliyu7352/oldman-server)。
+- **兼容官方版本。** 以 Sanic 25.12.1 的公开接口为准，`sanic.__version__` 返回的也是这个版本号。每次改动都用 Sanic 自己的测试集检验：其中 1,400 多项通过，没有通过的连同原因列在 [known.toml](https://github.com/alexliyu7352/oldman-sanic/blob/main/tests/upstream/known.toml)。
+- **独立维护。** Sanic 仓库里尚未处理的 issue 和 pull request 会逐步整理，适用的部分在本项目的新版本中修复。见[已修复的 Sanic 问题](#已修复的-sanic-问题)。
+- **不是官方项目。** oldman-sanic 独立于 Sanic Community Organization，也没有得到它的认可。使用本项目时遇到的问题请在这里反馈，不要提交给 Sanic。
 
 ## 安装
 
@@ -12,38 +31,64 @@ oldman-sanic 是独立的项目，与 Sanic Community Organization 没有关系�
 pip install oldman-sanic
 ```
 
-需要 Python 3.12 或更高版本。原生主机支持 Linux（x86_64 与 aarch64，glibc 2.28 或更高版本），其他平台使用 Python 实现的服务器。
+支持 Python 3.12、3.13 和 3.14。C++ 服务器支持 Linux（x86_64 与 aarch64，glibc 2.28 或更高版本）；macOS、Windows 和其他 Linux 系统使用 Python 实现的服务器。
 
-之后照原来的方式启动应用：
+环境里可以保留原版 Sanic，装有 oldman-sanic 时不会用到它。sanic-ext 等扩展依赖原版的安装包，类型检查工具和 `importlib.metadata.version("sanic")` 查看的也是它。
 
-```sh
-python server.py
-sanic server:app --workers 4
+## Hello World 示例
+
+```python
+from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("my-hello-world-app")
+
+
+@app.route("/")
+async def test(request):
+    return json({"hello": "world"})
 ```
 
-日志第一行显示当前由哪个服务器运行：`oldman-server 0.1.4: MyApp on http://127.0.0.1:8000`。
+保存为 `hello.py`，用 `sanic hello.app` 运行：
 
-环境里可以保留原版 Sanic。sanic-ext 等扩展依赖它，装有 oldman-sanic 时不会用到它。类型检查工具和 `importlib.metadata.version("sanic")` 查看的是已安装的包，因此也需要保留它。
-
-## 检查项目
-
-```sh
-oldman-sanic check path/to/project
+```
+Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.4: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
+Srv 0 2026-12-25 12:45:19 -0800 INFO: Starting native worker [1436284]
 ```
 
-读取项目的 Python 文件、Dockerfile、systemd 单元和依赖声明，列出必须修改的地方和行为不同的地方，并给出文件与行号。它不运行也不修改任何内容。有必须修改的地方时退出码为 1；`--json` 输出供其他程序读取的列表。
+用 `curl localhost:8000 -i` 查看响应：
+
+```
+HTTP/1.1 200 OK
+content-type: application/json
+Content-Length: 17
+Connection: keep-alive
+
+{"hello":"world"}
+```
+
+## 迁移现有项目
+
+1. 检查项目。这个命令读取项目的 Python 文件、Dockerfile、systemd 单元和依赖声明，列出必须修改的地方和行为不同的地方，并给出文件与行号。它不运行也不修改任何内容。
+
+   ```sh
+   pip install oldman-sanic
+   oldman-sanic check path/to/project
+   ```
+
+   有必须修改的地方时退出码为 1。`--json` 输出供其他程序读取的列表。
+2. 把 `oldman-sanic` 加入项目的依赖，照原来的方式启动：`python server.py` 或 `sanic server:app --workers 4`。日志第一行显示当前的服务器：`oldman-server 0.1.4: ...`。
+3. 需要换回原版时，执行 `pip uninstall oldman-sanic`；如果环境里装有 Sanic，再执行 `pip install --force-reinstall --no-deps sanic==<版本>`，因为两个包的 `sanic` 命令同名，卸载其中一个会删除它。只想对比而不卸载时，设置环境变量 `OLDMAN_SANIC=off`，程序就在原版 Sanic 上运行。
 
 ## 支持的功能
 
-- `sanic`、`sanic_routing`、`sanic_testing` 三个模块，名称（`SanicException`、`SanicTestClient`）与版本号（25.12.1）同 Sanic。
-- 从 `SANIC_*` 环境变量读取设置；oldman-server 独有的设置也从 `OLDMAN_SERVER_*` 读取。应用配置里的 `CORS_*`、`PRELOAD`、`TRUSTED_PROXIES` 属于应用和它的扩展；oldman-server 自己的同名设置只从 `OLDMAN_SERVER_*` 读取。
-- 日志名称同 Sanic（`sanic.root`、`sanic.access` 等），已有的日志配置继续有效。
-- `json()` 与 `request.json` 接受 ujson 接受的全部内容：超过 64 位的整数、具名元组、`__json__()`、`indent=`。ASCII 以外的字符以 UTF-8 发送，不写成 `\u` 转义，含义相同而字节不同。有两种值的输出不同：NaN 与无穷大输出为 `null`；枚举成员输出为它的值，即使枚举定义了 `__json__()`。
+- `sanic`、`sanic_routing`、`sanic_testing` 三个模块，名称同 Sanic，例如 `SanicException` 与 `SanicTestClient`。
+- `sanic` 命令中用于运行应用的选项，以及执行 `@app.command` 函数的 `exec`。
+- 从 `SANIC_*` 环境变量读取设置；使用 Sanic 日志名称（`sanic.root`、`sanic.access` 等）的日志配置继续有效。
 - Sanic Extensions（同 Sanic 一样自动加载），以及 sanic-cors、sanic-jwt 和 Sentry 的集成。
 - 与 Sanic 相同的进程结构：主进程、每个 worker 一个进程，以及用 `app.manager.manage()` 启动的进程。
-- `sanic` 命令中用于运行应用的选项，以及执行 `@app.command` 函数的 `exec`。
-- `app.test_client`，以及用于异步测试的 `app.asgi_client`。后者通过套接字向服务器发送请求。
-- 应用自己的测试里的 `mock.patch("sanic....")`。
+- `json()` 与 `request.json` 接受 ujson 接受的全部内容：超过 64 位的整数、具名元组、`__json__()`、`indent=`。
+- `app.test_client`、用于异步测试的 `app.asgi_client`，以及应用自己的测试里的 `mock.patch("sanic....")`。
 
 ## 不支持的功能
 
@@ -55,33 +100,51 @@ oldman-sanic check path/to/project
 | inspector、`--daemon`、`sanic app status` | systemd 或其他进程管理器 |
 | 启动横幅、交互式 shell | |
 
-使用 TLS、HTTP/3（`--http 3`、`version=3`）、ASGI、目录列表和后台模式时会报错并说明原因。inspector 的设置、横幅与交互式 shell 的选项可以保留，没有效果。`oldman-sanic check` 会列出项目的 Python 文件中用到这些功能的地方。
+使用 TLS、HTTP/3、ASGI、目录列表和后台模式时会报错并说明原因。inspector 的设置、横幅与交互式 shell 的选项可以保留，没有效果。
 
-有些行为是刻意不同的，例如每个路由都会回答 `HEAD` 与 `OPTIONS`，完整列表见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md)。其中较容易遇到的有：
+有些行为是刻意不同的，完整列表见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md)。其中较容易遇到的有：
 
+- 每个路由都会回答 `HEAD` 与 `OPTIONS`。
 - 响应中间件出错时回答 500；Sanic 只记录日志，并照原样发送响应。
-- 应用传入自己的 `protocol=` 类时，由 asyncio 服务器提供服务，速度低于原生主机。同一进程里有两个应用都传入时，只有第一个应用的类生效。
-- 连接属于原生主机，`request.transport` 与 `request.protocol` 是它的替代对象。
+- JSON 中 ASCII 以外的字符以 UTF-8 发送，不写成 `\u` 转义。NaN 与无穷大输出为 `null`；枚举成员输出为它的值，即使枚举定义了 `__json__()`。
+- 应用传入自己的 `protocol=` 类时，由 Python 实现的服务器提供服务。同一进程里有两个应用都传入时，只有第一个应用的类生效。
+- 连接属于 C++ 服务器，`request.transport` 与 `request.protocol` 是它的替代对象。
+- 应用配置里的 `CORS_*`、`PRELOAD`、`TRUSTED_PROXIES` 属于应用和它的扩展。服务器有同名的设置，只从 `OLDMAN_SERVER_*` 环境变量读取。
+
+## 已修复的 Sanic 问题
+
+Sanic 25.12.1 的下列问题在本项目中已经修复（部分列举）：
+
+- 用 `app.add_task()` 添加的没有名称的任务，可能在等待时被 Python 的垃圾回收收走，就此消失。
+- 对 `app.static()` 的文件发 `HEAD` 请求，得到的是 `Content-Length: 0`。
+- `file_stream()` 处理 `Range` 时，发送的字节数可能超过 `Content-Range` 声明的范围。
+- 一个路由设置的 `unquote=True` 会让其他路由的参数也被解码。
+- 除 `before_server_start` 以外，监听器装饰器使用 `priority=` 时抛出 `TypeError`。
+
+如果 Sanic 的某个问题影响到你，请提交 [issue](https://github.com/alexliyu7352/oldman-sanic/issues)，并附上 Sanic 仓库中对应 issue 的链接。
 
 ## 启用与停用
 
-安装包带有一个 `.pth` 文件，Python 每次启动时登记一个导入钩子。程序导入 Sanic 之前，钩子不做任何事。
+安装包带有一个 `.pth` 文件，Python 每次启动时登记一个导入钩子。程序导入 Sanic 之前，钩子不做任何事；设置了 `OLDMAN_SANIC=off` 时完全不起作用。
 
-- 设置环境变量 `OLDMAN_SANIC=off` 可以停用：装有原版 Sanic 时，程序在原版上运行。
-- Python 只读取 `site-packages` 里的 `.pth` 文件。安装在 `pip install --target` 或 `PYTHONPATH` 指定的目录中，或者 Python 启动时不加载 `site` 模块（`python -S`、部分打包工具）时，在程序最前面加两行来启用：
+Python 只读取 `site-packages` 里的 `.pth` 文件。安装在 `pip install --target` 或 `PYTHONPATH` 指定的目录中，或者 Python 启动时不加载 `site` 模块（`python -S`、部分打包工具）时，在程序最前面加两行来启用：
 
-  ```python
-  import oldman_sanic
+```python
+import oldman_sanic
 
-  oldman_sanic.install()
-  ```
+oldman_sanic.install()
+```
 
-- 两个包安装的 `sanic` 命令同名，卸载其中任何一个都会删除它。对留下的那个包执行 `pip install --force-reinstall` 可以恢复。
+## 文档
 
-## 去掉本包
+除上述几点以外，[Sanic 用户指南](https://sanic.dev/)同样适用。底层服务器独有的设置（例如线程数）见[配置](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md)，从 `OLDMAN_SERVER_*` 环境变量读取。
 
-打算长期使用 oldman-server 的应用可以去掉本包：导入中的 `sanic` 改为 `oldman_server`，`Sanic` 改为 `OldmanServer`，环境变量前缀 `SANIC_` 改为 `OLDMAN_SERVER_`，其余见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md)，主要是 JSON 部分。
+## 提问与贡献
+
+欢迎在 [issues](https://github.com/alexliyu7352/oldman-sanic/issues) 提问、反馈问题，也欢迎提交 pull request。能在 Sanic 上运行、在这里却不能运行的应用，都算作本项目的错误；附上一小段能重现问题的程序最有帮助。
+
+运行测试用 `pytest tests`，运行 Sanic 自己的测试用 `python tests/upstream/run.py`。
 
 ## 许可证
 
-MIT
+与 Sanic 相同，采用 [MIT](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) 许可证。

@@ -1,7 +1,7 @@
 [project]
 name = "oldman-sanic"
 dynamic = ["version"]
-description = "Run applications written for Sanic on oldman-server, without changing them"
+description = "Compatible with Sanic 25.12: the same imports, the same API, no code changes"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -27,6 +27,7 @@ sanic = "sanic.__main__:main"
 
 [project.urls]
 Repository = "https://github.com/alexliyu7352/oldman-sanic"
+Issues = "https://github.com/alexliyu7352/oldman-sanic/issues"
 
 [dependency-groups]
 test = ["pytest==9.2.0", "pytest-xdist==3.9.0", "httpx==0.29.0"]
