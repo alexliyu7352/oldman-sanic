@@ -60,7 +60,7 @@ oldman-sanic check path/to/project
 有些行为是刻意不同的，例如每个路由都会回答 `HEAD` 与 `OPTIONS`，完整列表见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md)。其中较容易遇到的有：
 
 - 响应中间件出错时回答 500；Sanic 只记录日志，并照原样发送响应。
-- 应用传入自己的 `protocol=` 类时，由 asyncio 服务器提供服务，速度低于原生主机。
+- 应用传入自己的 `protocol=` 类时，由 asyncio 服务器提供服务，速度低于原生主机。同一进程里有两个应用都传入时，只有第一个应用的类生效。
 - 连接属于原生主机，`request.transport` 与 `request.protocol` 是它的替代对象。
 
 ## 启用与停用

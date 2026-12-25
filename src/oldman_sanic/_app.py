@@ -82,8 +82,9 @@ def _checked(app, options: dict) -> dict:
     """The arguments of run(), prepare() and create_server(), without those
     that oldman-server does not know."""
     protocol = options.get("protocol")
-    # (Of several applications in one process, only the first is served so by
-    # the workers: _native_worker_config() has no part in the others.)
+    # (If two applications in one process both have one, the workers use that
+    # of the first only: the setting of the other one does not reach them, and
+    # the native host, which serves one application of a process, is free.)
     if protocol not in (None, HttpProtocol, WebSocketProtocol):
         if native_server(app.config):
             error_logger.warning(

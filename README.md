@@ -60,7 +60,7 @@ TLS, HTTP/3 (`--http 3`, `version=3`), ASGI, directory listings and the backgrou
 Some things behave differently on purpose, such as `HEAD` and `OPTIONS`, which every route answers. They are listed in [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md). Those most likely to be noticed:
 
 - An error in response middleware is answered with status 500. Sanic logs it and sends the response as it was.
-- An application that passes its own `protocol=` class is served by the asyncio server, which is slower than the native host.
+- An application that passes its own `protocol=` class is served by the asyncio server, which is slower than the native host. If two applications in one process both pass one, only that of the first is used.
 - `request.transport` and `request.protocol` stand in for a connection that belongs to the native host.
 
 ## How it is switched on and off
