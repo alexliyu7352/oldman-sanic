@@ -110,10 +110,7 @@ class Alias(ModuleType):
                 f"{self.__name__}.{name} does not exist on oldman-server, "
                 "which runs this application (oldman-sanic)"
             ) from None
-        if (
-            isinstance(value, ModuleType)
-            and value.__name__ == f"{real.__name__}.{own}"
-        ):
+        if isinstance(value, ModuleType) and value.__name__ == f"{real.__name__}.{own}":
             return importlib.import_module(f"{self.__name__}.{name}")
         return value
 
@@ -205,9 +202,7 @@ class Finder(MetaPathFinder, Loader):
         return Alias(spec.name)
 
     def exec_module(self, module):
-        module.__dict__["_real"] = importlib.import_module(
-            module.__spec__.loader_state
-        )
+        module.__dict__["_real"] = importlib.import_module(module.__spec__.loader_state)
         module.__dict__.update(_replaced(module.__name__))
 
 

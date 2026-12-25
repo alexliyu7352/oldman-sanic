@@ -70,6 +70,7 @@ oldman-sanic check path/to/project
 
   ```python
   import oldman_sanic
+
   oldman_sanic.install()
   ```
 

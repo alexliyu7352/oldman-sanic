@@ -109,8 +109,7 @@ def main() -> int:
         out.mkdir(parents=True)
         unpack(args.source, tree, {} if args.stock else known["edits"])
         files = args.files or sorted(
-            str(file.relative_to(tree))
-            for file in (tree / "tests").rglob("test_*.py")
+            str(file.relative_to(tree)) for file in (tree / "tests").rglob("test_*.py")
         )
         skipped = [] if args.stock else known["skip"]["files"]
         files = [name for name in files if name not in skipped]
@@ -132,16 +131,13 @@ def main() -> int:
     failed = {t: m for t, (o, m) in outcomes.items() if o == "failed"}
     passed = sum(outcome == "passed" for outcome, _ in outcomes.values())
     label = "stock" if args.stock else args.mode
-    print(f"{label}: {passed} passed, {len(failed)} failed, "
-          f"{len(files)} files")
+    print(f"{label}: {passed} passed, {len(failed)} failed, {len(files)} files")
     if args.stock:
         for test, message in sorted(failed.items()):
             print(f"  {test}: {message[:160]}")
         return 0
     groups = [
-        group
-        for group in known["known"]
-        if args.mode in group.get("modes", MODES)
+        group for group in known["known"] if args.mode in group.get("modes", MODES)
     ]
     patterns = [pattern for group in groups for pattern in group["tests"]]
     always = [

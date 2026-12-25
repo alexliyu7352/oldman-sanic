@@ -59,9 +59,7 @@ def test_a_replaced_attribute_reaches_the_server():
     real = oldman_server.worker.process
     before = real.os
     with mock.patch("sanic.worker.process.os") as replaced:
-        assert real.os is replaced is importlib.import_module(
-            "sanic.worker.process"
-        ).os
+        assert real.os is replaced is importlib.import_module("sanic.worker.process").os
     assert real.os is before
     patch = pytest.MonkeyPatch()
     patch.setattr("sanic.worker.process.os", 1)
@@ -106,7 +104,11 @@ def test_the_loggers_have_sanics_names(run):
         "      error_logger.parent is root, access_logger.parent is root)\n"
     )
     assert result.stdout.split() == [
-        "sanic.access", str(logging.ERROR), "True", "True", "True",
+        "sanic.access",
+        str(logging.ERROR),
+        "True",
+        "True",
+        "True",
     ], result.stderr
 
 
@@ -134,7 +136,6 @@ def test_the_switch_and_the_explicit_start(run):
 
 def test_a_program_without_sanic_loads_nothing_of_it(run):
     result = run(
-        "import sys\n"
-        "print([m for m in sys.modules if m.startswith('oldman')])\n"
+        "import sys\nprint([m for m in sys.modules if m.startswith('oldman')])\n"
     )
     assert result.stdout == "['oldman_sanic', 'oldman_sanic._startup']\n"

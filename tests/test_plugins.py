@@ -26,7 +26,8 @@ if __name__ == "__main__":
     app.run(port=int(os.environ["PORT"]), workers=2)
 """
 
-EXT = """
+EXT = (
+    """
 import os
 from dataclasses import dataclass
 from sanic import Sanic
@@ -64,7 +65,9 @@ async def page(request):
 @app.command
 async def greet(greeting: Greeting):
     print(greeting.text)
-""" + END
+"""
+    + END
+)
 
 
 @needs("sanic_ext")
@@ -99,7 +102,8 @@ def test_injection_into_a_command(tmp_path):
 
 @needs("sanic_cors")
 def test_sanic_cors(serve, env):
-    source = """
+    source = (
+        """
 import os, sys
 sys.modules["sanic_ext"] = None  # where that is installed, CORS() leaves it to it
 from sanic import Sanic
@@ -112,17 +116,21 @@ CORS(app)
 @app.get("/")
 async def index(request):
     return text("x")
-""" + END
+"""
+        + END
+    )
     with serve(source, env=env) as server:
         _, headers, _ = server.request(headers={"Origin": "https://a.example"})
         assert headers["access-control-allow-origin"] in (
-            "*", "https://a.example",
+            "*",
+            "https://a.example",
         )
 
 
 @needs("sanic_jwt")
 def test_sanic_jwt(serve, env):
-    source = """
+    source = (
+        """
 import asyncio, os
 asyncio.set_event_loop(asyncio.new_event_loop())  # sanic-jwt on Python 3.14
 from sanic import Sanic
@@ -140,7 +148,9 @@ initialize(app, authenticate=authenticate)
 @protected()
 async def private(request):
     return json({"ok": True})
-""" + END
+"""
+        + END
+    )
     with serve(source, env=env) as server:
         assert server.request("/private")[0] == 401
         status, _, body = server.request("/auth", data=b'{"u": 1}')
@@ -154,7 +164,8 @@ async def private(request):
 
 @needs("sentry_sdk")
 def test_sentry(serve, env):
-    source = """
+    source = (
+        """
 import os
 import sentry_sdk
 from sanic import Sanic
@@ -171,7 +182,9 @@ app = Sanic("Sentry")
 @app.get("/boom/<n:int>")
 async def boom(request, n):
     raise RuntimeError("bang")
-""" + END
+"""
+        + END
+    )
     with serve(source, env=env) as server:
         assert server.request("/boom/3")[0] == 500
         assert "SENT RuntimeError boom" in server.output()

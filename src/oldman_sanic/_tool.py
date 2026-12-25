@@ -42,8 +42,7 @@ REQUEST = {
     ),
     "stream_id": (
         "change",
-        "request.stream_id belongs to HTTP/3, which oldman-server does not "
-        "have",
+        "request.stream_id belongs to HTTP/3, which oldman-server does not have",
     ),
     "protocol": (
         "look",
@@ -139,9 +138,7 @@ class Code(ast.NodeVisitor):
             for each in ast.walk(handler.type or ast.Name("Exception"))
             if isinstance(each, ast.Name)
         }
-        guards = bool(
-            names & {"Exception", "ImportError", "ModuleNotFoundError"}
-        )
+        guards = bool(names & {"Exception", "ImportError", "ModuleNotFoundError"})
         self.guarded += guards
         for each in node.body:
             self.visit(each)
@@ -168,9 +165,7 @@ class Code(ast.NodeVisitor):
 
     def _is_class(self, node) -> bool:
         if isinstance(node, ast.Attribute):
-            return (
-                node.attr == "Sanic" and ast.unparse(node.value) in self.modules
-            )
+            return node.attr == "Sanic" and ast.unparse(node.value) in self.modules
         return isinstance(node, ast.Name) and node.id in self.classes
 
     def _makes_app(self, node) -> bool:
@@ -206,8 +201,10 @@ class Code(ast.NodeVisitor):
             for name in ("inspector", "inspector_class", "certloader_class"):
                 if name in options:
                     self.add(
-                        "look", node, f"Sanic({name}=) has no effect: "
-                        f"{ATTRIBUTES.get(name, ATTRIBUTES['inspector'])}"
+                        "look",
+                        node,
+                        f"Sanic({name}=) has no effect: "
+                        f"{ATTRIBUTES.get(name, ATTRIBUTES['inspector'])}",
                     )
         if isinstance(node.func, ast.Attribute):
             self._check_method(node, node.func, options)
@@ -220,12 +217,12 @@ class Code(ast.NodeVisitor):
                     if name in options:
                         self.add(kind, node, f"{func.attr}({name}=): {TLS}")
                 version = options.get("version")
-                if version and not re.search(
-                    r"(^|_)1$", ast.unparse(version)
-                ):
+                if version and not re.search(r"(^|_)1$", ast.unparse(version)):
                     self.add(
-                        kind, node, f"{func.attr}(version=): oldman-server "
-                        f"serves HTTP/1.1: {PROXY} for HTTP/3"
+                        kind,
+                        node,
+                        f"{func.attr}(version=): oldman-server "
+                        f"serves HTTP/1.1: {PROXY} for HTTP/3",
                     )
                 for name in sorted(IGNORED & {k.arg for k in node.keywords}):
                     self.add("ignored", node, f"{func.attr}({name}=)")
@@ -235,8 +232,10 @@ class Code(ast.NodeVisitor):
         elif func.attr == "static" and "directory_view" in options:
             if self.imports_sanic:
                 self.add(
-                    "change", node, "static(directory_view=): oldman-server "
-                    f"has no directory listing: {PROXY} for it"
+                    "change",
+                    node,
+                    "static(directory_view=): oldman-server "
+                    f"has no directory listing: {PROXY} for it",
                 )
 
     def visit_Attribute(self, node):
@@ -264,8 +263,7 @@ class Code(ast.NodeVisitor):
     def visit_Constant(self, node):
         if self.imports_sanic and node.value in SIGNALS:
             self.add(
-                "look", node, f"the native host does not send the signal "
-                f"{node.value}"
+                "look", node, f"the native host does not send the signal {node.value}"
             )
 
 
@@ -391,9 +389,7 @@ def main(arguments: list[str] | None = None) -> int:
         prog="oldman-sanic",
         description="Applications written for Sanic on oldman-server.",
     )
-    parser.add_argument(
-        "--version", action="version", version=oldman_sanic.__version__
-    )
+    parser.add_argument("--version", action="version", version=oldman_sanic.__version__)
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
     command = commands.add_parser(
         "check",

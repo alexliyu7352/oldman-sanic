@@ -70,7 +70,7 @@ def test_json_options_and_own_encoders(app):
     assert json_dumps({"a": "/"}) == '{"a":"/"}'
 
 
-@pytest.mark.parametrize("body", [f'{{"n": {2**70}}}', '{"n": 1}', '[NaN]'])
+@pytest.mark.parametrize("body", [f'{{"n": {2**70}}}', '{"n": 1}', "[NaN]"])
 def test_request_json_reads_what_ujson_reads(app, body):
     seen = []
 
@@ -192,9 +192,7 @@ def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
     env = {**SERVERS[server], "WORKERS": str(workers)}
     with serve(PROGRAM, env=env) as running:
         assert running.get() == "hello"
-        name, number, m_name, unsupported = std_json.loads(
-            running.get("/worker")
-        )
+        name, number, m_name, unsupported = std_json.loads(running.get("/worker"))
         assert "Program on http" in running.output()
     # The path without a request object's detours, for a plain handler.
     assert unsupported is None

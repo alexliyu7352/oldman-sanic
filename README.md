@@ -70,6 +70,7 @@ The package installs a `.pth` file, which registers an import hook whenever Pyth
 
   ```python
   import oldman_sanic
+
   oldman_sanic.install()
   ```
 

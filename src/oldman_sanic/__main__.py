@@ -63,7 +63,13 @@ def make_parser() -> argparse.ArgumentParser:
     switch("--access-logs", dest="access_log", default=None)
     add("--debug", action="store_true")
     add("-r", "--reload", "--auto-reload", dest="auto_reload", action="store_true")
-    add("-R", "--reload-dir", dest="path", action="append", help="watch this one as well")
+    add(
+        "-R",
+        "--reload-dir",
+        dest="path",
+        action="append",
+        help="watch this one as well",
+    )
     add("-d", "--dev", action="store_true", help="--debug and --auto-reload")
     add("-v", "--verbosity", action="count", default=0)
     switch("--noisy-exceptions", default=None)
@@ -80,7 +86,9 @@ def make_parser() -> argparse.ArgumentParser:
     for name in ("user", "group"):
         add(f"--{name}", dest=f"daemon_{name}", **ignored)
     add("--auto-tls", action="store_true", help=argparse.SUPPRESS)
-    add("--tls-strict-host", dest="tlshost", action="store_true", help=argparse.SUPPRESS)
+    add(
+        "--tls-strict-host", dest="tlshost", action="store_true", help=argparse.SUPPRESS
+    )
     add("-D", "--daemon", action="store_true", help=argparse.SUPPRESS)
     add("-s", "--simple", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -111,8 +119,7 @@ def refused_options(args: argparse.Namespace) -> str | None:
         return BACKGROUND
     # `sanic package` is a module, also where a directory has that name.
     if args.simple or (
-        os.path.isdir(args.target)
-        and ("/" in args.target or "\\" in args.target)
+        os.path.isdir(args.target) and ("/" in args.target or "\\" in args.target)
     ):
         return (
             "oldman-server has no command that serves a directory: "
@@ -144,8 +151,7 @@ def load(args: argparse.Namespace):
         sys.exit(1)
     if not isinstance(app, OldmanServer):
         sys.exit(
-            f"{args.target} is a {type(app).__name__}, not an application "
-            "(Sanic())"
+            f"{args.target} is a {type(app).__name__}, not an application (Sanic())"
         )
     return app, loader
 

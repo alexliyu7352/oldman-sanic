@@ -16,8 +16,7 @@ def check(tmp_path, capsys):
         status = main(["check", str(tmp_path), "--json"])
         found = json.loads(capsys.readouterr().out)
         return status, [
-            (each["kind"], each["file"], each["line"], each["text"])
-            for each in found
+            (each["kind"], each["file"], each["line"], each["text"]) for each in found
         ]
 
     return check
@@ -84,8 +83,12 @@ FILES = [
     ("Procfile", "web: sanic a:app --cert c --key k", "change", "TLS"),
     ("compose.yml", "command: sanic a.app:app -D && x", "change", "background"),
     ("a.service", "ExecStart=/v/bin/sanic a:app stop", "change", "background"),
-    ("run.sh", "gunicorn a:app -k sanic.worker.GunicornWorker", "change",
-     "not an ASGI"),
+    (
+        "run.sh",
+        "gunicorn a:app -k sanic.worker.GunicornWorker",
+        "change",
+        "not an ASGI",
+    ),
     ("requirements.txt", "sanic[ext]==23.6.0", "look", "Sanic 23.6"),
     ("pyproject.toml", 'requires-python = ">=3.8,<3.12"', "change", "3.12"),
     (".python-version", "3.11.4", "change", "3.12"),

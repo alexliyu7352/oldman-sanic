@@ -144,8 +144,7 @@ class Sanic(OldmanServer, metaclass=_Meta):
             config = Config(env_prefix=env_prefix)
         elif env_prefix != "SANIC_":
             raise OldmanServerException(
-                "When instantiating Sanic with config, you cannot also pass "
-                "env_prefix"
+                "When instantiating Sanic with config, you cannot also pass env_prefix"
             )
         for key, value in SETTINGS.items():  # a Config of another kind
             config.setdefault(key, value)
@@ -167,8 +166,7 @@ class Sanic(OldmanServer, metaclass=_Meta):
         )
         if inspector or inspector_class or config.INSPECTOR:
             error_logger.warning(
-                "oldman-server has no inspector: the application runs "
-                "without it"
+                "oldman-server has no inspector: the application runs without it"
             )
 
     def __getattr__(self, name):
@@ -236,9 +234,7 @@ class Sanic(OldmanServer, metaclass=_Meta):
                 result = func(*args, **kwargs)
                 return await result if isawaitable(result) else result
 
-            self._future_commands.add(
-                FutureCommand(name or func.__name__, command)
-            )
+            self._future_commands.add(FutureCommand(name or func.__name__, command))
             return command
 
         return decorator(maybe_func) if maybe_func else decorator

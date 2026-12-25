@@ -10,9 +10,7 @@ ASGI_BASE_URL = f"http://{ASGI_HOST}:{ASGI_PORT}"
 
 
 class SanicASGITestClient(AsyncTestClient):
-    def __init__(
-        self, app, base_url=ASGI_BASE_URL, suppress_exceptions=False
-    ):
+    def __init__(self, app, base_url=ASGI_BASE_URL, suppress_exceptions=False):
         super().__init__(app)
 
     async def request(self, method, url, gather_request=True, **kwargs):
