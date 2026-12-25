@@ -11,7 +11,7 @@ from enum import Enum
 import oldman_server
 import pytest
 import ujson
-from conftest import SERVERS
+from conftest import NATIVE, SERVERS, needs_native
 from sanic import Blueprint, Sanic
 from sanic.config import Config
 from sanic.exceptions import SanicException
@@ -97,7 +97,7 @@ def _set_body(value):
     return response
 
 
-@pytest.mark.parametrize("native", ["true", "false"])
+@pytest.mark.parametrize("native", [pytest.param("true", marks=needs_native), "false"])
 @pytest.mark.parametrize("make", RESPONSES)
 def test_every_response_has_the_same_json(monkeypatch, make, native):
     monkeypatch.setenv("OLDMAN_SERVER_NATIVE_SERVER", native)
@@ -118,7 +118,7 @@ def test_every_response_has_the_same_json(monkeypatch, make, native):
         assert "secret" not in response.text
 
 
-@pytest.mark.parametrize("native", ["true", "false"])
+@pytest.mark.parametrize("native", [pytest.param("true", marks=needs_native), "false"])
 def test_an_encoder_for_the_whole_application(run, native):
     result = run(
         """
@@ -364,13 +364,17 @@ async def index(request):
 
 @app.get("/worker")
 async def worker(request):
-    from oldman_server.native import cpus, host
+    from oldman_server.native import cpus
     return json([
         os.environ.get("SANIC_WORKER_NAME"),
         cpus.worker_number(),
         app.m.name if hasattr(app, "multiplexer") else None,
-        host.NativeApplication._flat_unsupported(app),
     ])
+
+@app.get("/unsupported")
+async def unsupported(request):
+    from oldman_server.native import host
+    return json(host.NativeApplication._flat_unsupported(app))
 
 if __name__ == "__main__":
     app.run(port=int(os.environ["PORT"]), workers=int(os.environ["WORKERS"]),
@@ -384,10 +388,11 @@ def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
     env = {**SERVERS[server], "WORKERS": str(workers)}
     with serve(PROGRAM, env=env) as running:
         assert running.get() == "hello"
-        name, number, m_name, unsupported = std_json.loads(running.get("/worker"))
+        name, number, m_name = std_json.loads(running.get("/worker"))
         assert "Program on http" in running.output()
-    # The path without a request object's detours, for a plain handler.
-    assert unsupported is None
+        if NATIVE:
+            # The path without a request object's detours, for a plain handler.
+            assert running.get("/unsupported") == "null"
     # The name Sanic gives, and the number that the worker's CPUs and its turn
     # at accepting depend on.
     assert name == m_name == f"Sanic-Server-{number}-0"
@@ -443,7 +448,8 @@ if __name__ == "__main__":
 def test_a_protocol_of_ones_own_is_used(serve, how):
     with serve(PROTOCOL, env={"HOW": how}) as server:
         assert int(server.get()) >= 1
-        assert "asyncio server" in server.output()
+        if NATIVE:
+            assert "asyncio server" in server.output()
 
 
 def test_a_worker_has_its_name_before_the_import(serve):
@@ -530,6 +536,7 @@ def test_a_factory_of_an_application_that_is_not_prepared(run):
     assert "No server information found for x" in result.stderr
 
 
+@needs_native
 def test_warnings_of_the_native_host_use_sanics_logger():
     from oldman_server.native import engine
 

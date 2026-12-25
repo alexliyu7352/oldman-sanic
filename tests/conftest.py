@@ -1,4 +1,5 @@
 import contextlib
+import itertools
 import os
 import socket
 import subprocess
@@ -6,8 +7,13 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from importlib.util import find_spec
 
 import pytest
+
+# macOS and Windows have the server in Python only.
+NATIVE = find_spec("oldman_server.native._native") is not None
+needs_native = pytest.mark.skipif(not NATIVE, reason="there is no native host")
 
 # The two layouts of the native host, and the server in Python.
 SERVERS = {
@@ -17,9 +23,16 @@ SERVERS = {
 }
 
 
+_ports = itertools.count(os.getpid() * 97)
+
+
 def free_port() -> int:
-    with socket.create_server(("127.0.0.1", 0)) as probe:
-        return probe.getsockname()[1]
+    """A port that no other test process takes before the server has it: one
+    that the system picks could be given to another at once."""
+    while True:
+        port = 20000 + next(_ports) % 12000
+        with contextlib.suppress(OSError), socket.create_server(("127.0.0.1", port)):
+            return port
 
 
 @pytest.fixture

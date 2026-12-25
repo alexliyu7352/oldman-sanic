@@ -1,6 +1,7 @@
 """`oldman-sanic check`."""
 
 import json
+import sys
 
 import pytest
 from oldman_sanic._tool import main
@@ -179,13 +180,16 @@ def test_files_that_cannot_be_read(check, tmp_path):
     }
     status, found = check(files)
     assert status == 1
-    assert [each[:2] for each in found] == [
+    expected = [
         ("look", ".#a.py"),
         ("look", "Procfile"),
         ("look", "deep.py"),
         ("look", "secret.py"),
         ("change", "server.py"),
     ]
+    if sys.platform == "win32":  # chmod() does not keep anyone from reading
+        expected.remove(("look", "secret.py"))
+    assert [each[:2] for each in found] == expected
 
 
 def test_an_import_that_may_fail_is_the_programs_business(check):

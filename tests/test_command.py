@@ -1,8 +1,9 @@
 """The `sanic` command."""
 
+import shutil
 import subprocess
 import sys
-from pathlib import Path
+import sysconfig
 
 import pytest
 
@@ -163,4 +164,4 @@ def test_what_does_not_work_says_why(sanic, command, reason):
 
 def test_the_version(sanic):
     assert "interface of Sanic 25.12.1" in sanic("--version").stdout
-    assert (Path(sys.executable).parent / "sanic").exists()
+    assert shutil.which("sanic", path=sysconfig.get_path("scripts"))
