@@ -140,6 +140,21 @@ def test_a_logger_from_before_the_import_is_the_one_in_use(run):
     assert first == "True" and second.endswith("heard"), result.stderr
 
 
+@pytest.mark.parametrize("first", ["", "import oldman_server"])
+def test_a_logger_below_one_of_sanics_reaches_it(run, first):
+    result = run(
+        f"import logging\n{first}\n"
+        "early = logging.getLogger('sanic.root.shop')\n"
+        "from sanic import Sanic\n"
+        "late = logging.getLogger('sanic.root.shop.late')\n"
+        "app = Sanic('x')\n"
+        "late.info('heard')\n"
+        "print(early.parent.name, late.parent is early, late.getEffectiveLevel())\n"
+    )
+    heard, names = result.stdout.splitlines()
+    assert names == "sanic.root True 20" and heard.endswith("heard"), result.stderr
+
+
 def test_the_switch_and_the_explicit_start(run):
     source = (
         "import sys\n"
