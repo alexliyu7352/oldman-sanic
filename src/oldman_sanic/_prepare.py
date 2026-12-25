@@ -1,0 +1,47 @@
+"""What is done once, before the first of Sanic's modules is there. It is the
+body of a module for the import system to see to that: whichever threads ask
+for it, and once more if it failed."""
+
+from functools import wraps
+
+from oldman_sanic import _environment
+
+_environment.before_import()
+
+from oldman_sanic import _logs  # noqa: E402
+from oldman_server.exceptions import OldmanServerException  # noqa: E402
+from oldman_server.request import Request  # noqa: E402
+from oldman_server.worker.manager import WorkerManager  # noqa: E402
+from oldman_server.worker.process import Worker  # noqa: E402
+
+
+def with_stream_id(init):
+    """Request.__init__() for classes derived from it: Sanic's has one more
+    argument, which they pass on."""
+
+    @wraps(init)
+    def __init__(
+        self,
+        url_bytes,
+        headers,
+        version,
+        method,
+        transport,
+        app,
+        head=b"",
+        stream_id=0,
+        **kwargs,
+    ):
+        init(self, url_bytes, headers, version, method, transport, app, head, **kwargs)
+
+    return __init__
+
+
+_logs.rename()
+Request.__init__ = with_stream_id(Request.__init__)
+# Some applications act in one worker only, by its name.
+Worker.WORKER_PREFIX = "Sanic"
+WorkerManager.MAIN_NAME = "Sanic-Main"
+# In an answer or a report that names the class of an error. (__qualname__ is
+# what pickle looks for.)
+OldmanServerException.__name__ = "SanicException"

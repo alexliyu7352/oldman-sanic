@@ -1,24 +1,12 @@
 """The modules `sanic`, `sanic_routing` and `sanic_testing`, in front of
 oldman-server's. What this package replaces is an attribute of the module in
-front; of oldman-server itself, install() changes the names of the loggers and
-of the worker processes, and what Request() takes."""
+front; what it changes in oldman-server itself is in _prepare."""
 
 import importlib
-import importlib.util
-import os
-import sys
-from functools import wraps
-from importlib.abc import Loader, MetaPathFinder
 from types import ModuleType
 
 from oldman_sanic import SANIC_VERSION
-from oldman_sanic._startup import FirstImport, ROOTS
-
-PACKAGES = {
-    "sanic": "oldman_server",
-    "sanic_routing": "oldman_server.routing",
-    "sanic_testing": "oldman_server.testing",
-}
+from oldman_sanic._startup import real_name
 
 # Sanic's names, where they are not oldman-server's with "OldmanServer" for
 # "Sanic".
@@ -28,18 +16,6 @@ NAMES = {
     "SanicMeta": "AppMeta",
     "SanicProtocol": "ConnectionProtocol",
     "SanicTestClient": "TestClient",
-}
-
-# Modules of features that oldman-server does not have.
-REMOVED = {
-    "sanic.application.logo": "startup banner",
-    "sanic.application.motd": "startup banner",
-    "sanic.asgi": "ASGI interface",
-    "sanic.cli": "command line in Python; the sanic command itself works",
-    "sanic.http.http3": "HTTP/3",
-    "sanic.http.tls": "TLS",
-    "sanic.simple": "file server command",
-    "sanic.worker.daemon": "background mode",
 }
 
 
@@ -167,106 +143,10 @@ def _sanic_name(name: str) -> str:
     return name.replace("OldmanServer", "Sanic")
 
 
-class Finder(MetaPathFinder, Loader):
-    def find_spec(self, name, path=None, target=None):
-        root, _, rest = name.partition(".")
-        if root not in ROOTS:
-            return None
-        if name == "sanic.__main__":
-            # `python -m sanic`, and the sanic command, of this package or of
-            # Sanic's own.
-            return importlib.util.spec_from_file_location(
-                name, os.path.join(os.path.dirname(__file__), "__main__.py")
-            )
-        for module, what in REMOVED.items():
-            if f"{name}.".startswith(f"{module}."):
-                raise ModuleNotFoundError(
-                    f"{name}: oldman-server has no {what}", name=name
-                )
-        package = False
-        if name in ("sanic.application.ext", "sanic.worker.inspector"):
-            real = "oldman_sanic._removed"
-        else:
-            real = PACKAGES[root] + (rest and f".{rest}")
-            try:
-                found = importlib.util.find_spec(real)
-            except ModuleNotFoundError:
-                found = None
-            if found is None:
-                # Never Sanic's own module, among oldman-server's.
-                raise ModuleNotFoundError(
-                    f"{name} does not exist on oldman-server, which runs "
-                    "this application (oldman-sanic)",
-                    name=name,
-                )
-            package = found.submodule_search_locations is not None
-        spec = importlib.util.spec_from_loader(name, self, is_package=package)
-        spec.loader_state = real
-        return spec
+def fill(module: Alias) -> None:
+    import oldman_sanic._prepare  # noqa: F401
 
-    def create_module(self, spec):
-        return Alias(spec.name)
-
-    def exec_module(self, module):
-        module.__dict__["_real"] = importlib.import_module(module.__spec__.loader_state)
-        module.__dict__.update(_replaced(module.__name__))
-
-
-def _with_stream_id(init):
-    """Request.__init__() for classes derived from it: Sanic's has one more
-    argument, which they pass on."""
-
-    @wraps(init)
-    def __init__(
-        self,
-        url_bytes,
-        headers,
-        version,
-        method,
-        transport,
-        app,
-        head=b"",
-        stream_id=0,
-        **kwargs,
-    ):
-        init(
-            self,
-            url_bytes,
-            headers,
-            version,
-            method,
-            transport,
-            app,
-            head,
-            **kwargs,
-        )
-
-    return __init__
-
-
-def install() -> Finder:
-    for finder in sys.meta_path:
-        if isinstance(finder, Finder):
-            return finder
-    loaded = sorted(m for m in sys.modules if m.partition(".")[0] in ROOTS)
-    if loaded:
-        raise ImportError(
-            "oldman_sanic.install() has to run before Sanic is imported; "
-            f"already imported: {', '.join(loaded[:5])}"
-        )
-    from oldman_sanic import _environment
-
-    _environment.before_import()
-    finder = Finder()
-    sys.meta_path.insert(0, finder)
-    if FirstImport in sys.meta_path:
-        sys.meta_path.remove(FirstImport)
-    from oldman_sanic import _logs
-    from oldman_server.request import Request
-    from oldman_server.worker.process import Worker
-
-    _logs.rename()
-    Request.__init__ = _with_stream_id(Request.__init__)
-    # Some applications act in one worker only, by its name.
-    Worker.WORKER_PREFIX = "Sanic"
-    return finder
+    real = importlib.import_module(real_name(module.__name__))
+    module.__dict__["_real"] = real
+    module.__dict__["__file__"] = real.__file__
+    module.__dict__.update(_replaced(module.__name__))

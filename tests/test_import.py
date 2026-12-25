@@ -148,6 +148,67 @@ def test_the_switch_and_the_explicit_start(run):
     assert result.stdout == "True\n", result.stderr
 
 
+@pytest.mark.parametrize("other", ["asyncio", "sanic_routing", "sanic.response"])
+def test_another_thread_imports_at_the_same_time(run, other):
+    # Python asks for a module with the lock of all imports held.
+    source = (
+        "import importlib, threading\n"
+        f"load = lambda: importlib.import_module({other!r})\n"
+        "threads = [threading.Thread(target=load) for _ in range(4)]\n"
+        "for thread in threads: thread.start()\n"
+        "import sanic\n"
+        "for thread in threads: thread.join()\n"
+        "from oldman_server.request import Request\n"
+        "print(sanic.Sanic.__name__, hasattr(Request.__init__, '__wrapped__'),\n"
+        "      hasattr(Request.__init__.__wrapped__, '__wrapped__'))\n"
+    )
+    for _ in range(5):
+        result = run(source)  # fails if it takes a minute
+        assert result.stdout == "Sanic True False\n", result.stderr
+
+
+def test_asking_for_sanic_does_not_load_it(run):
+    result = run(
+        "import importlib.util, sys\n"
+        "print(importlib.util.find_spec('sanic') is not None)\n"
+        "print('oldman_server' in sys.modules, 'sanic' in sys.modules)\n"
+        "spec = importlib.util.find_spec('sanic')\n"
+        "spec.loader = importlib.util.LazyLoader(spec.loader)\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "sys.modules['sanic'] = module\n"
+        "spec.loader.exec_module(module)\n"
+        "print('oldman_server' in sys.modules, module.Sanic.__name__)\n"
+        "import sanic.exceptions\n"
+        "print(sanic.exceptions.NotFound.__name__)\n"
+    )
+    assert result.stdout == "True\nFalse False\nFalse Sanic\nNotFound\n", result.stderr
+
+
+def test_a_failed_import_is_tried_again_in_full(run):
+    result = run(
+        "import sys\n"
+        "sys.modules['orjson'] = None\n"
+        "for _ in range(2):\n"
+        "    try:\n"
+        "        import sanic\n"
+        "    except ImportError as error:\n"
+        "        print(error.name)\n"
+        "del sys.modules['orjson']\n"
+        "import sanic.log\n"
+        "from oldman_server.worker.process import Worker\n"
+        "print(sanic.log.logger.name, Worker.WORKER_PREFIX)\n"
+    )
+    assert result.stdout == "orjson\norjson\nsanic.root Sanic\n", result.stderr
+
+
+def test_what_names_a_module_or_a_class():
+    from sanic.worker.manager import WorkerManager
+
+    assert sanic.__file__ == oldman_server.__file__
+    assert sanic.exceptions.SanicException.__name__ == "SanicException"
+    assert WorkerManager.MAIN_NAME == "Sanic-Main"
+
+
 def test_a_program_without_sanic_loads_nothing_of_it(run):
     result = run(
         "import sys\nprint([m for m in sys.modules if m.startswith('oldman')])\n"

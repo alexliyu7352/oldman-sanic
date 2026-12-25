@@ -14,6 +14,15 @@ SANIC_VERSION = "25.12.1"
 def install() -> None:
     """Make `import sanic`, `sanic_routing` and `sanic_testing` give
     oldman-server, whether Sanic is installed or not."""
-    from oldman_sanic._alias import install
+    import sys
 
-    install()
+    from oldman_sanic._startup import ROOTS, Finder
+
+    if Finder in sys.meta_path:
+        return
+    if loaded := sorted(m for m in sys.modules if m.partition(".")[0] in ROOTS):
+        raise ImportError(
+            "oldman_sanic.install() has to run before Sanic is imported; "
+            f"already imported: {', '.join(loaded[:5])}"
+        )
+    sys.meta_path.insert(0, Finder)

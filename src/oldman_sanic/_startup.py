@@ -4,25 +4,94 @@ programs without Sanic pay next to nothing."""
 
 import os
 import sys
+from importlib.machinery import ModuleSpec, PathFinder, SourceFileLoader
 
-ROOTS = ("sanic", "sanic_routing", "sanic_testing")
+# The modules of Sanic's, and oldman-server's behind them.
+ROOTS = {
+    "sanic": "oldman_server",
+    "sanic_routing": "oldman_server.routing",
+    "sanic_testing": "oldman_server.testing",
+}
+# Those of features that oldman-server does not have.
+REMOVED = {
+    "sanic.application.logo": "startup banner",
+    "sanic.application.motd": "startup banner",
+    "sanic.asgi": "ASGI interface",
+    "sanic.cli": "command line in Python; the sanic command itself works",
+    "sanic.http.http3": "HTTP/3",
+    "sanic.http.tls": "TLS",
+    "sanic.simple": "file server command",
+    "sanic.worker.daemon": "background mode",
+}
+# Those that this package has itself.
+OWN = {
+    "sanic.application.ext": "oldman_sanic._removed",
+    "sanic.worker.inspector": "oldman_sanic._removed",
+}
 
 
-class FirstImport:
-    """The finder: in front of the others, for Sanic's own package may be
-    installed too (its plugins require it)."""
+def real_name(name: str) -> str:
+    """The module behind the one that Sanic calls `name`."""
+    root, dot, rest = name.partition(".")
+    return OWN.get(name) or ROOTS[root] + dot + rest
+
+
+class Finder:
+    """In front of the other finders, for Sanic's own package may be installed
+    too (its plugins require it)."""
 
     @staticmethod
     def find_spec(name, path=None, target=None):
+        """Imports nothing: Python calls it holding the lock of all imports,
+        and another thread's import would wait for this one, and this one for
+        it. It may also be only a question, from importlib.util.find_spec()."""
         if name.partition(".")[0] not in ROOTS:
             return None
-        from oldman_sanic._alias import install
+        for module, what in REMOVED.items():
+            if f"{name}.".startswith(f"{module}."):
+                raise ModuleNotFoundError(
+                    f"{name}: oldman-server has no {what}", name=name
+                )
+        if name == "sanic.__main__":
+            # `python -m sanic`, and the sanic command, of this package or of
+            # Sanic's own.
+            file = os.path.join(os.path.dirname(__file__), "__main__.py")
+            spec = ModuleSpec(name, SourceFileLoader(name, file), origin=file)
+            spec.has_location = True
+            return spec
+        if name in OWN or name in ROOTS:
+            return ModuleSpec(name, Finder, is_package=name in ROOTS)
+        real = real_name(name)
+        # Imported with the module in front of it.
+        parent = sys.modules.get(real.rpartition(".")[0])
+        found = PathFinder.find_spec(real, getattr(parent, "__path__", ()))
+        if found is None:
+            # Never Sanic's own module, among oldman-server's.
+            raise ModuleNotFoundError(
+                f"{name} does not exist on oldman-server, which runs this "
+                "application (oldman-sanic)",
+                name=name,
+            )
+        package = found.submodule_search_locations is not None
+        return ModuleSpec(name, Finder, is_package=package)
 
-        return install().find_spec(name, path, target)
+    # As the loader, which holds the lock of its module only.
+
+    @staticmethod
+    def create_module(spec):
+        from oldman_sanic._alias import Alias
+
+        return Alias(spec.name)
+
+    @staticmethod
+    def exec_module(module):
+        from oldman_sanic._alias import fill
+
+        fill(module)
 
 
 def register() -> None:
     if os.environ.get("OLDMAN_SANIC", "").lower() in ("0", "off", "false", "no"):
         return
-    if FirstImport not in sys.meta_path:
-        sys.meta_path.insert(0, FirstImport)
+    if Finder not in sys.meta_path:
+        sys.meta_path.insert(0, Finder)
