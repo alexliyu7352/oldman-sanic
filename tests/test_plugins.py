@@ -120,6 +120,58 @@ def test_extensions_with_a_process_of_their_own(serve, env, command, workers):
         assert "Sanic-Server-0-0" in server.get("/__health__")
 
 
+OWN_CORS = """
+from sanic import Sanic
+from sanic.response import text
+
+app = Sanic("Own")
+app.config.AUTO_EXTEND = False
+app.config.CORS_ORIGINS = ["https://a.example"]
+
+@app.on_response
+async def cors(request, response):
+    if request.headers.get("origin") in request.app.config.CORS_ORIGINS:
+        response.headers["access-control-allow-origin"] = request.headers["origin"]
+
+@app.route("/", methods=["GET", "OPTIONS"])
+async def index(request):
+    return text("x")
+"""
+EXT_CORS = """
+from sanic import Sanic
+from sanic.response import text
+from sanic_ext import cors
+
+app = Sanic("Ext")
+app.config.CORS_ORIGINS = "https://a.example"
+
+@app.get("/")
+async def index(request):
+    return text("x")
+
+@app.post("/")
+@cors(origin="https://b.example")
+async def post(request):
+    return text("x")
+"""
+
+
+@pytest.mark.parametrize(
+    "source", [OWN_CORS, pytest.param(EXT_CORS, marks=needs("sanic_ext"))]
+)
+def test_cors_is_the_applications(serve, env, source):
+    """One policy, that of the application or its extension: a browser refuses
+    an answer with a second access-control-allow-origin."""
+    name = "access-control-allow-origin"
+    with serve("import os\n" + source + END, env=env) as server:
+        if source is EXT_CORS:
+            origin, data = "https://b.example", b""
+        else:
+            origin, data = "https://a.example", None
+        _, headers, _ = server.request(headers={"Origin": origin}, data=data)
+        assert headers.get_all(name) == [origin]
+
+
 @needs("sanic_ext")
 def test_injection_into_a_command(tmp_path):
     (tmp_path / "server.py").write_text(EXT)
@@ -143,6 +195,7 @@ from sanic.response import text
 from sanic_cors import CORS
 
 app = Sanic("Cors")
+app.config.CORS_ORIGINS = "https://a.example"
 CORS(app)
 
 @app.get("/")
@@ -153,10 +206,7 @@ async def index(request):
     )
     with serve(source, env=env) as server:
         _, headers, _ = server.request(headers={"Origin": "https://a.example"})
-        assert headers["access-control-allow-origin"] in (
-            "*",
-            "https://a.example",
-        )
+        assert headers.get_all("access-control-allow-origin") == ["https://a.example"]
 
 
 @needs("sanic_jwt")

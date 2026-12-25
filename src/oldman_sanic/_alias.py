@@ -21,8 +21,6 @@ NAMES = {
 
 def _replaced(name: str) -> dict:
     """The attributes of the module `name` that are this package's."""
-    from oldman_server.config import DEFAULT_CONFIG
-
     from oldman_sanic import _app, _json, _logs, _removed
 
     if name in ("sanic_testing", "sanic_testing.testing"):
@@ -52,7 +50,7 @@ def _replaced(name: str) -> dict:
         "sanic.blueprints": blueprint,
         "sanic.config": {
             **config,
-            "DEFAULT_CONFIG": {**DEFAULT_CONFIG, **_removed.SETTINGS},
+            "DEFAULT_CONFIG": _app.DEFAULT_CONFIG,
             "SANIC_PREFIX": "SANIC_",
         },
         "sanic.constants": {"LocalCertCreator": _removed.LocalCertCreator},

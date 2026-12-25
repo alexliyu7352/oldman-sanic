@@ -6,6 +6,8 @@ from datetime import datetime
 from enum import StrEnum, auto
 from typing import NamedTuple
 
+from oldman_server.helpers import _default
+
 PROXY = "put a proxy such as nginx in front of it"
 TLS = f"oldman-server does not serve TLS: {PROXY}"
 
@@ -17,6 +19,13 @@ ATTRIBUTES = {
     "repl_ctx": "oldman-server has no interactive shell",
 }
 
+
+class LocalCertCreator(StrEnum):
+    AUTO = auto()
+    TRUSTME = auto()
+    MKCERT = auto()
+
+
 # Settings of Sanic's, with its defaults, for code that reads them.
 SETTINGS = {
     "AUTO_EXTEND": True,
@@ -24,9 +33,15 @@ SETTINGS = {
     "INSPECTOR_API_KEY": "",
     "INSPECTOR_HOST": "localhost",
     "INSPECTOR_PORT": 6457,
+    "INSPECTOR_TLS_CERT": _default,
+    "INSPECTOR_TLS_KEY": _default,
+    "LOCAL_CERT_CREATOR": LocalCertCreator.AUTO,
+    "LOCAL_TLS_CERT": _default,
+    "LOCAL_TLS_KEY": _default,
     "LOCALHOST": "localhost",
     "MOTD": True,
     "MOTD_DISPLAY": {},
+    "TLS_CERT_PASSWORD": "",
 }
 
 
@@ -44,9 +59,3 @@ class Inspector:
         if isinstance(value, dict):
             return {key: cls._make_safe(each) for key, each in value.items()}
         return value.isoformat() if isinstance(value, datetime) else value
-
-
-class LocalCertCreator(StrEnum):
-    AUTO = auto()
-    TRUSTME = auto()
-    MKCERT = auto()

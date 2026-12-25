@@ -137,6 +137,54 @@ def test_request_json_reads_what_ujson_reads(app, body):
     assert repr(seen) == repr([std_json.loads(body)])
 
 
+def test_settings_of_the_same_name_are_the_applications(run):
+    """An application's CORS_*, PRELOAD and TRUSTED_PROXIES do not set up the
+    server's own."""
+    result = run(
+        """
+import copy
+from sanic import Sanic
+from sanic.config import Config, DEFAULT_CONFIG
+from sanic.response import text
+
+class Mine(Config):
+    PRELOAD = True
+    AUTO_EXTEND = False
+
+assert not {"CORS_ORIGINS", "PRELOAD", "TRUSTED_PROXIES"} & {*DEFAULT_CONFIG, *Config()}
+app = Sanic("Apart", config=Mine({"TRUSTED_PROXIES": ["proxy.internal"]}))
+app.config.CORS_ORIGINS = "http://a.example/"
+app.get("/")(lambda request: text(str(dict(request.forwarded))))
+app.prepare()
+for config in (app.config, copy.deepcopy(app.config)):
+    assert config.PRELOAD is True and config.CORS_MAX_AGE == 7
+    assert config.AUTO_EXTEND is False
+    assert config.TRUSTED_PROXIES == ["proxy.internal"]
+    assert config.CORS_ORIGINS == "http://a.example/"
+for origin in ("http://a.example", "http://ours.example"):
+    headers = {"Origin": origin, "X-Forwarded-Host": "h", "X-Scheme": "https"}
+    _, response = app.test_client.get("/", headers=headers)
+    print(response.status, response.headers.get("access-control-allow-origin"))
+""",
+        env={
+            "SANIC_CORS_MAX_AGE": "7",
+            "OLDMAN_SERVER_CORS_ORIGINS": "http://ours.example",
+        },
+    )
+    answers = [each for each in result.stdout.splitlines() if each.startswith("200")]
+    assert answers == ["200 None", "200 http://ours.example"], result.stderr
+
+
+def test_a_changed_default_applies_to_later_applications(run):
+    result = run(
+        "import sanic.config\n"
+        "sanic.config.DEFAULT_CONFIG['KEEP_ALIVE_TIMEOUT'] = 77\n"
+        "from sanic import Sanic\n"
+        "print(Sanic('x').config.KEEP_ALIVE_TIMEOUT)\n"
+    )
+    assert result.stdout == "77\n", result.stderr
+
+
 def test_what_the_server_does_not_have_is_refused(app):
     for method in (app.run, app.prepare, app.create_server):
         with pytest.raises(SanicException, match="does not serve TLS"):

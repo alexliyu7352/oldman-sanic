@@ -22,6 +22,22 @@ from oldman_sanic._removed import (
 )
 
 
+# Settings of oldman-server's under names that an application, or an extension
+# (sanic-ext and sanic-cors: CORS_*), has for its own. They are the application's
+# here; the server's come from OLDMAN_SERVER_* variables only.
+APART = {
+    name
+    for name in oldman_server.config.DEFAULT_CONFIG
+    if name.startswith("CORS_") or name in ("PRELOAD", "TRUSTED_PROXIES")
+}
+# sanic.config.DEFAULT_CONFIG
+DEFAULT_CONFIG = {
+    name: value
+    for name, value in {**oldman_server.config.DEFAULT_CONFIG, **SETTINGS}.items()
+    if name not in APART
+}
+
+
 class Config(oldman_server.Config):
     """The settings, from SANIC_* variables. Those of oldman-server that Sanic
     does not have are read from OLDMAN_SERVER_* as well."""
@@ -34,14 +50,20 @@ class Config(oldman_server.Config):
         *,
         converters=None,
     ):
-        super().__init__(
-            {**SETTINGS, **(defaults or {})},
-            _environment.OURS,
-            keep_alive,
-            converters=converters,
-        )
+        # Before this one's own: each sets the server's limits of a header.
+        server = oldman_server.Config(None, _environment.OURS, converters=converters)
+        object.__setattr__(self, "_apart", {name: server[name] for name in APART})
+        given = {**type(self).__class_defaults__, **(defaults or {})}
+        defaults = {**DEFAULT_CONFIG, **given}
+        super().__init__(defaults, _environment.OURS, keep_alive, converters=converters)
+        for name in APART:
+            del self[name]
+        self.update({name: given[name] for name in APART & given.keys()})
         if env_prefix:
             self.load_environment_vars(env_prefix)
+
+    def server_setting(self, name):
+        return self._apart[name]
 
 
 def _checked(options: dict) -> dict:
