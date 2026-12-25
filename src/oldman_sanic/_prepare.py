@@ -19,6 +19,7 @@ for name, logger in [*known.items()]:
 import oldman_server  # noqa: E402, F401 - waits for a thread that imports it
 from oldman_sanic import _json, _logs  # noqa: E402
 from oldman_server.exceptions import OldmanServerException  # noqa: E402
+from oldman_server.native import cpus  # noqa: E402
 from oldman_server.request import Request  # noqa: E402
 from oldman_server.response import BaseHTTPResponse  # noqa: E402
 from oldman_server.worker.manager import WorkerManager  # noqa: E402
@@ -53,6 +54,7 @@ BaseHTTPResponse._dumps = _json.dumps
 Request._loads = _json.loads
 # Some applications act in one worker only, by its name.
 Worker.WORKER_PREFIX = "Sanic"
+cpus._WORKER_PREFIX = "Sanic-Server-"  # by which a worker knows its number
 WorkerManager.MAIN_NAME = "Sanic-Main"
 # In an answer or a report that names the class of an error. (__qualname__ is
 # what pickle looks for.)

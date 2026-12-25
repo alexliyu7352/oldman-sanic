@@ -176,6 +176,7 @@ class Mine(Config):
     AUTO_EXTEND = False
 
 assert not {"CORS_ORIGINS", "PRELOAD", "TRUSTED_PROXIES"} & {*DEFAULT_CONFIG, *Config()}
+assert not hasattr(Config(), "CORS_ORIGINS")  # how an extension asks
 app = Sanic("Apart", config=Mine({"TRUSTED_PROXIES": ["proxy.internal"]}))
 app.config.CORS_ORIGINS = "http://a.example/"
 app.get("/")(lambda request: text(str(dict(request.forwarded))))
@@ -196,6 +197,25 @@ for origin in ("http://a.example", "http://ours.example"):
     )
     answers = [each for each in result.stdout.splitlines() if each.startswith("200")]
     assert answers == ["200 None", "200 http://ours.example"], result.stderr
+
+
+@pytest.mark.parametrize("own", ["None", "['0.0.0.0/0']"])
+def test_the_servers_trusted_proxies_apply_whatever_the_applications(run, own):
+    source = f"""
+from sanic import Sanic
+from sanic.response import text
+
+app = Sanic("Trust")
+app.config.TRUSTED_PROXIES = {own}
+app.config.PROXIES_COUNT = 1
+app.get("/")(lambda request: text(f"for {{request.remote_addr}}"))
+print(app.test_client.get("/", headers={{"X-Forwarded-For": "1.2.3.4"}})[1].text)
+"""
+    for proxies, answer in {"10.0.0.0/8": "for", "127.0.0.1": "for 1.2.3.4"}.items():
+        result = run(source, env={"OLDMAN_SERVER_TRUSTED_PROXIES": proxies})
+        assert result.stdout.splitlines()[-1].strip() == answer, result.stderr
+    result = run(source, env={"OLDMAN_SERVER_TRUSTED_PROXIES": "no address"})
+    assert "ValueError" in result.stderr
 
 
 def test_an_application_and_its_types(run):

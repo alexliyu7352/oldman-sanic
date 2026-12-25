@@ -17,7 +17,7 @@ from oldman_server.server import HttpProtocol
 from oldman_server.server.protocols.websocket_protocol import WebSocketProtocol
 from oldman_server.worker.loader import AppLoader
 
-from oldman_sanic import _environment, _logs
+from oldman_sanic import _apart, _environment, _logs
 from oldman_sanic._removed import (
     ATTRIBUTES,
     PROXY,
@@ -27,19 +27,11 @@ from oldman_sanic._removed import (
 )
 
 
-# Settings of oldman-server's under names that an application, or an extension
-# (sanic-ext and sanic-cors: CORS_*), has for its own. They are the application's
-# here; the server's come from OLDMAN_SERVER_* variables only.
-APART = {
-    name
-    for name in oldman_server.config.DEFAULT_CONFIG
-    if name.startswith("CORS_") or name in ("PRELOAD", "TRUSTED_PROXIES")
-}
 # sanic.config.DEFAULT_CONFIG
 DEFAULT_CONFIG = {
     name: value
     for name, value in {**oldman_server.config.DEFAULT_CONFIG, **SETTINGS}.items()
-    if name not in APART
+    if name not in _apart.NAMES
 }
 
 
@@ -56,8 +48,7 @@ class Config(oldman_server.Config):
         converters=None,
     ):
         # Before this one's own: each sets the server's limits of a header.
-        server = oldman_server.Config(None, _environment.OURS, converters=converters)
-        object.__setattr__(self, "_apart", {name: server[name] for name in APART})
+        _apart.read(converters)
         given = {**type(self).__class_defaults__, **(defaults or {})}
         # Sanic's own, and those that the program has changed in the dictionary.
         ours = oldman_server.config.DEFAULT_CONFIG
@@ -68,14 +59,16 @@ class Config(oldman_server.Config):
         }
         defaults |= given
         super().__init__(defaults, _environment.OURS, keep_alive, converters=converters)
-        for name in APART:
+        for name in _apart.NAMES:
             del self[name]
-        self.update({name: given[name] for name in APART & given.keys()})
+        self.update({name: given[name] for name in _apart.NAMES & given.keys()})
         if env_prefix:
             self.load_environment_vars(env_prefix)
 
-    def server_setting(self, name):
-        return self._apart[name]
+    def __getattr__(self, name):
+        if name in _apart.EXPECTED and name not in self:
+            return None
+        return super().__getattr__(name)
 
 
 def _checked(app, options: dict) -> dict:
@@ -307,6 +300,7 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         return super().run(*args, **_checked(self, kwargs))
 
     def prepare(self, *args, **kwargs):
+        _apart.preload()
         return super().prepare(*args, **_checked(self, kwargs))
 
     def create_server(self, *args, **kwargs):
@@ -327,6 +321,7 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         _environment.in_worker()
         if getattr(self, "_ext", None) is None:
             setup_ext(self)
+        _apart.check()
         await super()._startup()
 
 
