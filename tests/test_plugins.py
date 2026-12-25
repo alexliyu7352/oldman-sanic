@@ -88,6 +88,38 @@ def test_sanic_ext(serve, env):
         assert headers["access-control-allow-origin"] == "https://a.example"
 
 
+# Nothing here touches app.ext: the extensions load on their own.
+MAIN_PROCESS = """
+import os
+from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("Main")
+app.config.HEALTH = app.config.HEALTH_ENDPOINT = app.config.LOGGING = True
+
+@app.get("/")
+async def index(request):
+    return json(sorted(request.app.m.workers))
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), workers=int(os.environ["WORKERS"]))
+"""
+
+
+@needs("sanic_ext")
+@pytest.mark.parametrize("command", ["server.py", "-m sanic server:app -p $PORT"])
+@pytest.mark.parametrize("workers", ["1", "2"])
+def test_extensions_with_a_process_of_their_own(serve, env, command, workers):
+    if command != "server.py":
+        command += f" -w {workers}"
+    env = {**env, "WORKERS": workers}
+    with serve(MAIN_PROCESS, *command.split(), env=env) as server:
+        names = json.loads(server.get())
+        assert names[:2] == ["Sanic-HealthMonitor-0", "Sanic-Logger-0"], names
+        assert names[2] == "Sanic-Main" and len(names) == 3 + int(workers)
+        assert "Sanic-Server-0-0" in server.get("/__health__")
+
+
 @needs("sanic_ext")
 def test_injection_into_a_command(tmp_path):
     (tmp_path / "server.py").write_text(EXT)

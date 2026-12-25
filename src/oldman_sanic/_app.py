@@ -3,7 +3,7 @@ interface that these do not have. None of the methods on the request path is
 overridden here, so the native host serves the application as fast as one
 written for oldman-server."""
 
-from functools import wraps
+from functools import partial, wraps
 from importlib import import_module
 from inspect import isawaitable
 
@@ -84,6 +84,13 @@ def setup_ext(app, *, fail=False, **kwargs):
     if getattr(app, "_ext", None) is None:
         app._ext = sanic_ext.Extend(app, **kwargs)
     return app._ext
+
+
+def _extended(factory):
+    """What `factory` makes, extended; picklable, for the worker processes."""
+    app = factory()
+    setup_ext(app)
+    return app
 
 
 # Switches on the class, which oldman-server reads from its own, and what they
@@ -235,6 +242,26 @@ class Sanic(OldmanServer, metaclass=_Meta):
             return command
 
         return decorator(maybe_func) if maybe_func else decorator
+
+    def native_single_process(self, *args, **kwargs) -> bool:
+        """One worker is a process of its own too, as with Sanic: app.manager,
+        app.m and the extensions that use them (health, logging) need the
+        main process. run(single_process=True) serves without it."""
+        return False
+
+    @classmethod
+    def serve(cls, primary=None, *, app_loader=None, factory=None):
+        """Extensions add listeners of the main process: they are set up before
+        it starts."""
+        if factory:
+            factory = partial(_extended, factory)
+        else:
+            if primary is None and app_loader:
+                primary = app_loader.load()
+            primary = primary or next(iter(cls._app_registry.values()), None)
+            if isinstance(primary, Sanic) and primary.state.server_info:
+                setup_ext(primary)
+        super().serve(primary, app_loader=app_loader, factory=factory)
 
     def run(self, *args, **kwargs):
         return super().run(*args, **_checked(kwargs))

@@ -1,6 +1,7 @@
 """Applications as they are written for Sanic."""
 
 import json as std_json
+import time
 from collections import namedtuple
 from dataclasses import dataclass
 
@@ -249,14 +250,70 @@ def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
         assert "Program on http" in running.output()
     # The path without a request object's detours, for a plain handler.
     assert unsupported is None
-    if workers == 1 and server != "asyncio":
-        # Served from the main process.
-        assert (name, number) == (None, None)
+    # The name Sanic gives, and the number that the worker's CPUs and its turn
+    # at accepting depend on.
+    assert name == m_name == f"Sanic-Server-{number}-0"
+    assert number in range(workers)
+
+
+def test_a_process_beside_a_single_worker(serve):
+    source = """
+import os, time
+from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("Beside")
+
+def job(path):
+    with open(path, "w") as file:
+        file.write("done")
+    time.sleep(60)
+
+@app.main_process_ready
+async def ready(app):
+    app.manager.manage("Job", job, {"path": "job"}, transient=False)
+
+@app.get("/")
+async def index(request):
+    return json([os.path.exists("job"), sorted(request.app.m.workers)])
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), single_process="ALONE" in os.environ)
+"""
+    with serve(source) as server:
+        end = time.monotonic() + 20
+        while (found := std_json.loads(server.get()))[0] is False:
+            assert time.monotonic() < end
+            time.sleep(0.1)
+        assert found[1] == ["Sanic-Job-0", "Sanic-Main", "Sanic-Server-0-0"]
+    with serve(source, env={"ALONE": "1"}) as server:  # no main process here
+        assert server.request()[0] == 500
+
+
+def test_serve_with_a_factory(serve):
+    source = """
+import os
+from functools import partial
+from sanic import Sanic
+from sanic.response import text
+from sanic.worker.loader import AppLoader
+
+def create(name):
+    app = Sanic(name)
+    app.get("/")(lambda request: text(request.app.name))
+    app.prepare(port=int(os.environ["PORT"]))
+    return app
+
+if __name__ == "__main__":
+    if os.environ["HOW"] == "factory":
+        Sanic.serve(factory=partial(create, "Made"))
     else:
-        # The name Sanic gives, and the number that the worker's CPUs and
-        # its turn at accepting depend on.
-        assert name == m_name == f"Sanic-Server-{number}-0"
-        assert number in range(workers)
+        loader = AppLoader(factory=partial(create, "Made"))
+        Sanic.serve(primary=loader.load(), app_loader=loader)
+"""
+    for how in ("factory", "loader"):
+        with serve(source, env={"HOW": how}) as server:
+            assert server.get() == "Made"
 
 
 def test_warnings_of_the_native_host_use_sanics_logger():

@@ -63,7 +63,6 @@ CODE = [
     ("app.run(motd=False)", "ignored", "motd"),
     ("bp.static('/', '.', directory_view=True)", "change", "no directory"),
     ("print(app.inspector)", "change", "no inspector"),
-    ("app.m.restart()", "look", "several workers"),
     ("print(request.scope)", "change", "ASGI"),
     ("print(request.conn_info.ssl)", "change", "TLS"),
     ("print(request.transport)", "look", "native host"),

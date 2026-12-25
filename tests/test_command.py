@@ -75,9 +75,8 @@ def sanic(tmp_path):
 def test_it_serves(serve, command, answer):
     with serve(SOURCE, "-m", "sanic", *command, "-p", "$PORT") as server:
         assert server.get() == answer
-        # One worker is served from the main process, as app.run() does.
-        manager = "Srv " in server.output()
-        assert manager == ("2" in command or "--dev" in command)
+        # One worker is a process of its own, too.
+        assert ("Srv " in server.output()) == ("--single-process" not in command)
 
 
 @pytest.mark.parametrize("target", ["whole", "package.server"])

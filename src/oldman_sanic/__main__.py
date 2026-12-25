@@ -16,6 +16,7 @@ from oldman_server.startup.errors import maybe_handle_startup_error
 from oldman_server.worker.loader import AppLoader
 
 import oldman_sanic
+from oldman_sanic._app import Sanic
 from oldman_sanic._removed import PROXY, TLS
 
 BACKGROUND = (
@@ -181,14 +182,11 @@ def execute(app, arguments: list[str]) -> None:
 
 
 def serve(app, loader: AppLoader, args: argparse.Namespace) -> None:
-    layout = {
+    options = {
         "workers": args.workers,
         "fast": args.fast,
         "dev": args.dev,
         "auto_reload": args.auto_reload or bool(args.path) or None,
-    }
-    options = {
-        **layout,
         "host": args.host,
         "port": args.port,
         "unix": getattr(args, "unix", None) or None,
@@ -199,12 +197,12 @@ def serve(app, loader: AppLoader, args: argparse.Namespace) -> None:
         "noisy_exceptions": args.noisy_exceptions,
         "verbosity": args.verbosity,
     }
-    if args.single or app.native_single_process(**layout):
+    if args.single:
         app.run(**options)
     else:
         # As run(), with what the worker processes load the application by.
         app.prepare(**options)
-        OldmanServer.serve(primary=app, app_loader=loader)
+        Sanic.serve(primary=app, app_loader=loader)
 
 
 def main(arguments: list[str] | None = None) -> None:

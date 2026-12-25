@@ -307,18 +307,9 @@ class Code(ast.NodeVisitor):
                 self.add(kind, node, f"config.{node.attr}: {text}")
             elif owner == "Event":
                 self._check_signal(node, node.attr.lower().replace("_", ".", 2))
-        if node.attr in ATTRIBUTES or node.attr in ("m", "multiplexer"):
+        if node.attr in ATTRIBUTES:
             if kind := self._app_kind(node.value):
-                if node.attr in ATTRIBUTES:
-                    text = ATTRIBUTES[node.attr]
-                else:
-                    kind = "look"
-                    text = (
-                        "only there with several workers, fast=True or "
-                        "auto-reload: a single worker is served from the "
-                        "main process"
-                    )
-                self.add(kind, node, f"app.{node.attr}: {text}")
+                self.add(kind, node, f"app.{node.attr}: {ATTRIBUTES[node.attr]}")
         self.generic_visit(node)
 
     def visit_Constant(self, node):
