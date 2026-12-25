@@ -209,14 +209,18 @@ print(app.test_client.get("/")[1].text, isinstance(Typed("Other"), Sanic))
     assert result.stdout.endswith("typed True\n"), result.stderr
 
 
-def test_a_changed_default_applies_to_later_applications(run):
+def test_defaults_that_a_program_changes(run):
     result = run(
         "import sanic.config\n"
-        "sanic.config.DEFAULT_CONFIG['KEEP_ALIVE_TIMEOUT'] = 77\n"
         "from sanic import Sanic\n"
+        "class Settings(sanic.config.Config):\n"
+        "    FALLBACK_ERROR_FORMAT = 'json'\n"
+        "    KEEP_ALIVE = False\n"
+        "print(Settings().FALLBACK_ERROR_FORMAT, Settings().KEEP_ALIVE)\n"
+        "sanic.config.DEFAULT_CONFIG['KEEP_ALIVE_TIMEOUT'] = 77\n"
         "print(Sanic('x').config.KEEP_ALIVE_TIMEOUT)\n"
     )
-    assert result.stdout == "77\n", result.stderr
+    assert result.stdout == "json False\n77\n", result.stderr
 
 
 def test_what_the_server_does_not_have_is_refused(app):

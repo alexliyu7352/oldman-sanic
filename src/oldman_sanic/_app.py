@@ -59,7 +59,14 @@ class Config(oldman_server.Config):
         server = oldman_server.Config(None, _environment.OURS, converters=converters)
         object.__setattr__(self, "_apart", {name: server[name] for name in APART})
         given = {**type(self).__class_defaults__, **(defaults or {})}
-        defaults = {**DEFAULT_CONFIG, **given}
+        # Sanic's own, and those that the program has changed in the dictionary.
+        ours = oldman_server.config.DEFAULT_CONFIG
+        defaults = {
+            name: value
+            for name, value in DEFAULT_CONFIG.items()
+            if name not in ours or value != ours[name]
+        }
+        defaults |= given
         super().__init__(defaults, _environment.OURS, keep_alive, converters=converters)
         for name in APART:
             del self[name]
