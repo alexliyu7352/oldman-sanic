@@ -1,0 +1,177 @@
+"""Extensions made for Sanic, as they are: each requires Sanic's own package,
+so that one is installed as well and must not be the one that runs."""
+
+import json
+import subprocess
+import sys
+from importlib.util import find_spec
+
+import pytest
+from conftest import SERVERS
+
+
+def needs(module):
+    return pytest.mark.skipif(
+        find_spec(module) is None, reason=f"{module} is not installed"
+    )
+
+
+@pytest.fixture(params=["shards", "same-thread"])
+def env(request):
+    return SERVERS[request.param]
+
+
+END = """
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), workers=2)
+"""
+
+EXT = """
+import os
+from dataclasses import dataclass
+from sanic import Sanic
+from sanic.response import json
+from sanic_ext import openapi, render, validate
+
+app = Sanic("Ext")
+app.config.HEALTH = True
+app.config.HEALTH_ENDPOINT = True
+app.config.CORS_ORIGINS = "https://a.example"
+
+@dataclass
+class Query:
+    n: int
+
+class Greeting:
+    text = "hello"
+
+app.ext.add_dependency(Greeting)
+
+@app.get("/v")
+@openapi.summary("The number")
+@validate(query=Query)
+async def v(request, query: Query):
+    return json({"n": query.n})
+
+@app.get("/injected")
+async def injected(request, greeting: Greeting):
+    return json(greeting.text)
+
+@app.get("/page")
+async def page(request):
+    return await render(template_source="<b>{{ a }}</b>", context={"a": 1})
+
+@app.command
+async def greet(greeting: Greeting):
+    print(greeting.text)
+""" + END
+
+
+@needs("sanic_ext")
+def test_sanic_ext(serve, env):
+    with serve(EXT, env=env) as server:
+        assert "oldman-server" in server.output()
+        assert server.get("/v?n=3") == '{"n":3}'
+        assert server.request("/v?n=x")[0] == 400
+        assert server.get("/injected") == '"hello"'
+        assert server.get("/page") == "<b>1</b>"
+        # Loaded without a word in the program.
+        paths = json.loads(server.get("/docs/openapi.json"))["paths"]
+        assert paths["/v"]["get"]["summary"] == "The number"
+        assert "Sanic-Server-0-0" in server.get("/__health__")
+        _, headers, _ = server.request(
+            "/v?n=3", headers={"Origin": "https://a.example"}
+        )
+        assert headers["access-control-allow-origin"] == "https://a.example"
+
+
+@needs("sanic_ext")
+def test_injection_into_a_command(tmp_path):
+    (tmp_path / "server.py").write_text(EXT)
+    result = subprocess.run(
+        [sys.executable, "-m", "sanic", "server:app", "exec", "greet"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout == "hello\n", result.stderr
+
+
+@needs("sanic_cors")
+def test_sanic_cors(serve, env):
+    source = """
+import os, sys
+sys.modules["sanic_ext"] = None  # where that is installed, CORS() leaves it to it
+from sanic import Sanic
+from sanic.response import text
+from sanic_cors import CORS
+
+app = Sanic("Cors")
+CORS(app)
+
+@app.get("/")
+async def index(request):
+    return text("x")
+""" + END
+    with serve(source, env=env) as server:
+        _, headers, _ = server.request(headers={"Origin": "https://a.example"})
+        assert headers["access-control-allow-origin"] in (
+            "*", "https://a.example",
+        )
+
+
+@needs("sanic_jwt")
+def test_sanic_jwt(serve, env):
+    source = """
+import asyncio, os
+asyncio.set_event_loop(asyncio.new_event_loop())  # sanic-jwt on Python 3.14
+from sanic import Sanic
+from sanic.response import json
+from sanic_jwt import initialize, protected
+
+app = Sanic("Jwt")
+
+async def authenticate(request, *args, **kwargs):
+    return {"user_id": 1}
+
+initialize(app, authenticate=authenticate)
+
+@app.get("/private")
+@protected()
+async def private(request):
+    return json({"ok": True})
+""" + END
+    with serve(source, env=env) as server:
+        assert server.request("/private")[0] == 401
+        status, _, body = server.request("/auth", data=b'{"u": 1}')
+        assert status == 200
+        token = json.loads(body)["access_token"]
+        status, _, body = server.request(
+            "/private", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert (status, body) == (200, '{"ok":true}')
+
+
+@needs("sentry_sdk")
+def test_sentry(serve, env):
+    source = """
+import os
+import sentry_sdk
+from sanic import Sanic
+from sentry_sdk.integrations.sanic import SanicIntegration
+
+def show(event, hint):
+    error = event["exception"]["values"][0]["type"]
+    print("SENT", error, event["transaction"], flush=True)
+
+sentry_sdk.init(dsn="http://a@127.0.0.1:9/1", before_send=show,
+                integrations=[SanicIntegration()])
+app = Sanic("Sentry")
+
+@app.get("/boom/<n:int>")
+async def boom(request, n):
+    raise RuntimeError("bang")
+""" + END
+    with serve(source, env=env) as server:
+        assert server.request("/boom/3")[0] == 500
+        assert "SENT RuntimeError boom" in server.output()

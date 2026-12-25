@@ -1,0 +1,105 @@
+"""`oldman-sanic check`."""
+
+import json
+
+import pytest
+from oldman_sanic._tool import main
+
+
+@pytest.fixture
+def check(tmp_path, capsys):
+    def check(files):
+        for name, content in files.items():
+            path = tmp_path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        status = main(["check", str(tmp_path), "--json"])
+        found = json.loads(capsys.readouterr().out)
+        return status, [
+            (each["kind"], each["file"], each["line"], each["text"])
+            for each in found
+        ]
+
+    return check
+
+
+GOOD = """
+from sanic import Blueprint, Sanic
+from sanic.response import json
+from sanic_ext import validate
+app = Sanic("Good")
+app.static("/s", "s", directory_view=False)
+@app.command
+def job(): ...
+app.run(host="0.0.0.0", workers=4, ssl=None)
+"""
+
+
+def test_nothing_to_change(check):
+    files = {
+        "good.py": GOOD,
+        "other.py": "import subprocess\nsubprocess.run([], ssl=1)\n",
+        "Dockerfile": "FROM python:3.12-slim\nRUN pip install sanic uvicorn\n"
+        'CMD ["sanic", "good:app", "--workers", "4"]\n',
+        "requirements.txt": "sanic==25.12.1\nsanic-ext==24.12.0\n",
+        "pyproject.toml": 'requires-python = ">=3.10,<3.15"\n',
+        ".venv/pyvenv.cfg": "",
+        "env/pyvenv.cfg": "",
+        "env/bad.py": "import sanic.asgi\n",
+    }
+    assert check(files) == (0, [])
+
+
+CODE = [
+    ("from sanic.asgi import ASGIApp", "change", "no ASGI interface"),
+    ("from sanic.response import stream", "change", "stream does not exist"),
+    ("app.run(ssl=context)", "change", "does not serve TLS"),
+    ("other_app.run(ssl=context)", "look", "does not serve TLS"),
+    ("app.run(version=HTTP.VERSION_3)", "change", "HTTP/1.1"),
+    ("app.run(motd=False)", "ignored", "motd"),
+    ("bp.static('/', '.', directory_view=True)", "change", "no directory"),
+    ("print(app.inspector)", "change", "no inspector"),
+    ("app.m.restart()", "look", "several workers"),
+    ("print(request.scope)", "change", "ASGI"),
+    ("print(request.conn_info.ssl)", "change", "TLS"),
+    ("print(request.transport)", "look", "native host"),
+    ("uvicorn.run(app)", "change", "not an ASGI application"),
+    ("app.signal('http.lifecycle.send')(f)", "look", "http.lifecycle.send"),
+    ("other = Sanic('x', inspector=True)", "look", "no inspector"),
+    ("def f(server: Sanic): server.run(ssl=1)", "change", "TLS"),
+]
+
+
+@pytest.mark.parametrize("line, kind, text", CODE)
+def test_code(check, line, kind, text):
+    head = "from sanic import Sanic\napp = Sanic('x')\n"
+    status, [found] = check({"server.py": head + line + "\n"})
+    assert found[:3] == (kind, "server.py", 3) and text in found[3]
+    assert status == (kind == "change")
+
+
+FILES = [
+    ("Dockerfile", "FROM python:3.9-slim", "change", "Python 3.12"),
+    ("Dockerfile", 'CMD ["uvicorn", "a:app"]', "look", "not an ASGI"),
+    ("Procfile", "web: sanic a:app --cert c --key k", "change", "TLS"),
+    ("compose.yml", "command: sanic a.app:app -D && x", "change", "background"),
+    ("a.service", "ExecStart=/v/bin/sanic a:app stop", "change", "background"),
+    ("run.sh", "gunicorn a:app -k sanic.worker.GunicornWorker", "change",
+     "not an ASGI"),
+    ("requirements.txt", "sanic[ext]==23.6.0", "look", "Sanic 23.6"),
+    ("pyproject.toml", 'requires-python = ">=3.8,<3.12"', "change", "3.12"),
+    (".python-version", "3.11.4", "change", "3.12"),
+    ("broken.py", "def", "look", "cannot be read"),
+]
+
+
+@pytest.mark.parametrize("name, line, kind, text", FILES)
+def test_files(check, name, line, kind, text):
+    status, [found] = check({name: line + "\n"})
+    assert found[:3] == (kind, name, 1) and text in found[3]
+    assert status == (kind == "change")
+
+
+def test_an_import_that_may_fail_is_the_programs_business(check):
+    source = "try:\n    from sanic.asgi import A\nexcept ImportError:\n    A = 1\n"
+    assert check({"a.py": source}) == (0, [])

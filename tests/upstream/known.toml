@@ -1,0 +1,159 @@
+# Tests of Sanic 25.12.1 that this package does not pass, and why (run.py).
+
+[skip]
+# Features that oldman-server does not have: HTTP/3, ASGI, TLS, the banner,
+# background mode, the inspector, and the command line's internals
+# (../test_command.py has the command). The last two do not run with Sanic
+# itself here either: they need mypy, and websockets before 14.
+files = [
+    "tests/http3/test_http_receiver.py",
+    "tests/http3/test_server.py",
+    "tests/http3/test_session_ticket_store.py",
+    "tests/test_asgi.py",
+    "tests/test_cli.py",
+    "tests/test_coffee.py",
+    "tests/test_daemon.py",
+    "tests/test_http_alt_svc.py",
+    "tests/test_logo.py",
+    "tests/test_motd.py",
+    "tests/test_tls.py",
+    "tests/worker/test_inspector.py",
+    "tests/typing/test_typing.py",
+    "tests/test_websockets.py",
+]
+
+[edits]
+# A name of TLS, imported by a file that mostly tests other things.
+"tests/worker/test_loader.py" = [", CertLoader"]
+
+[[known]]
+reason = "Fails with Sanic itself on Python 3.14 or with this set of packages"
+tests = [
+    "tests/test_app.py::test_asyncio_server_no_start_serving",
+    "tests/test_app.py::test_asyncio_server_start_serving",
+    "tests/test_app.py::test_create_asyncio_server",
+    "tests/test_app.py::test_create_server_main",
+    "tests/test_app.py::test_create_server_main_convenience",
+    "tests/test_app.py::test_create_server_no_startup",
+    "tests/test_app.py::test_multiple_uvloop_configs_display_warning",
+    "tests/test_app.py::test_uvloop_cannot_never_called_with_create_server",
+    "tests/test_response_file.py::test_guess_content_type[test.js-text/javascript; charset=utf-8]",
+    "tests/test_routes.py::test_websocket_route_with_subprotocols[None-None]",
+    "tests/test_routes.py::test_websocket_route_with_subprotocols[subprotocols2-None]",
+    "tests/test_server_events.py::test_create_server_trigger_events",
+    "tests/test_touchup.py::test_ode_removes_dispatch_events[*",
+    "tests/test_touchup.py::test_skip_touchup[*",
+    "tests/test_touchup.py::test_skip_touchup_non_reserved[*",
+]
+
+[[known]]
+reason = "ASGI, which oldman-server does not have"
+tests = [
+    "tests/test_cookies.py::test_cookies_asgi",
+    "tests/test_logging.py::test_logger",
+    "tests/test_request.py::test_request_scope_*",
+    "tests/test_request_cancel.py::test_*request_cancel_when_conn*_lost",
+    "tests/test_request_stream.py::test_request_stream_app_asgi",
+    "tests/test_requests.py::*_asgi*",
+    "tests/test_requests.py::test_request_args_no_query_string_await",
+    "tests/test_response.py::*_asgi",
+    "tests/test_routes.py::test_added_callable_route_ctx_kwargs",
+    "tests/test_routes.py::test_websocket_route_asgi*",
+]
+
+[[known]]
+reason = "TLS, HTTP/3, the inspector, the banner and the file server command"
+tests = [
+    "tests/test_app.py::test_inspector_in_main_process_only",
+    "tests/test_app.py::test_inspector[True]",
+    "tests/test_app.py::test_refresh_pass_passthru_data_to_new_instance",
+    "tests/test_config.py::test_convert_local_cert_creator[*",
+    "tests/test_prepare.py::test_fast",
+    "tests/test_prepare.py::test_motd_display",
+    "tests/test_request.py::test_request_stream_id",
+    "tests/worker/test_loader.py::test_cert_loader[*",
+    "tests/worker/test_loader.py::test_input_is_dir",
+    "tests/worker/test_loader.py::test_load_app_simple",
+    "tests/worker/test_runner.py::test_run_http_1",
+    "tests/worker/test_runner.py::test_run_http_3",
+]
+
+[[known]]
+reason = "Directory listings, which oldman-server does not have"
+tests = [
+    "tests/test_static_directory.py::test_directory_view_*",
+    "tests/test_static_directory.py::test_static_directory_*",
+    "tests/test_static_directory.py::test_symlink_inside_root_visible",
+]
+
+[[known]]
+reason = "Deliberate differences of oldman-server (docs/en/differences.md)"
+tests = [
+    "tests/test_blueprints.py::test_duplicate_blueprint",
+    "tests/test_redirect.py::test_redirect_with_params[sanic test]",
+    "tests/test_response.py::test_method_not_allowed",
+    "tests/test_static.py::test_handle_is_a_directory_error",
+    "tests/test_static.py::test_no_stack_trace_on_not_found",
+    "tests/test_static.py::test_stack_trace_on_not_found",
+    "tests/test_static.py::test_static_content_range_invalid_unit[*",
+    "tests/worker/test_manager.py::test_shutdown_servers",
+    "tests/worker/test_manager.py::test_shutdown_servers_named",
+    "tests/worker/test_manager.py::test_shutown",
+    "tests/worker/test_manager.py::test_terminate",
+    "tests/worker/test_shared_ctx.py::test_set_items_in_worker[*",
+]
+
+[[known]]
+reason = "Deliberate differences of the native host (docs/en/differences.md)"
+modes = ["shards", "same-thread"]
+tests = [
+    "tests/test_app.py::test_app_websocket_parameters",
+    "tests/test_request.py::test_protocol_attribute",
+    "tests/worker/test_multiplexer.py::test_has_multiplexer_default",
+]
+
+[[known]]
+reason = "The words of a message, with oldman-server's names in it"
+tests = [
+    "tests/test_app.py::test_app_loop_not_running",
+    "tests/test_app.py::test_app_registry_name_reuse",
+    "tests/test_app.py::test_app_registry_wrong_type",
+    "tests/test_app.py::test_app_run_raise_type_error",
+    "tests/test_app.py::test_get_app_*",
+    "tests/test_base.py::test_names_not_okay[*",
+    "tests/test_config.py::test_negative_proxy_count",
+    "tests/test_exceptions_handler.py::test_errir_on_duplicate",
+    "tests/test_signal_handlers.py::test_no_register_system_signals_fails",
+    "tests/worker/test_startup.py::test_set_startup_catch",
+]
+
+[[known]]
+reason = "Internals: private names, what a mock was called with, this run's own setting NATIVE_SERVER"
+tests = [
+    "tests/test_app.py::test_manager_in_main_process_only",
+    "tests/test_config.py::test_config_*defaults*",
+    "tests/test_logging.py::test_colors_enum_format",
+    "tests/test_requests.py::test_conflicting_body_methods_overload",
+    "tests/test_server_loop.py::test_logs_when_install_and_runtime_config_mismatch",
+    "tests/test_signal_handlers.py::test_register_system_signals",
+    "tests/test_timeout_logic.py::test_check_timeouts_response_timeout",
+    # `sanic path.to.server` works: ../test_command.py
+    "tests/worker/test_loader.py::test_input_is_module",
+    "tests/worker/test_manager.py::test_monitor_*",
+    "tests/worker/test_manager.py::test_shutdown_signal",
+    "tests/worker/test_manager.py::test_shutdown_signal_send_kill",
+    # Read the worker's name from a variable that only oldman-server sets.
+    "tests/worker/test_multiplexer.py::test_ack",
+    "tests/worker/test_multiplexer.py::test_properties",
+    "tests/worker/test_multiplexer.py::test_reload_alias",
+    "tests/worker/test_multiplexer.py::test_restart_*",
+    "tests/worker/test_reloader.py::test_triggered",
+    "tests/worker/test_runner.py::test_run_server_forever[*",
+    "tests/worker/test_worker_serve.py::*",
+]
+
+[[known]]
+reason = "The client sends its second request at the moment the keep-alive timeout ends"
+modes = ["shards", "same-thread"]
+sometimes = true
+tests = ["tests/test_keep_alive_timeout.py::test_keep_alive_client_timeout"]

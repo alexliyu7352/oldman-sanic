@@ -1,0 +1,49 @@
+[project]
+name = "oldman-sanic"
+dynamic = ["version"]
+description = "Run applications written for Sanic on oldman-server, without changing them"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.15"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+]
+# oldman-server: the versions this one is tested with; it relies on more than
+# the public interface (oldman_sanic/_logs.py, _app.py).
+dependencies = ["oldman-server>=0.1.4.dev0,<0.2", "ujson>=5.10"]
+
+[project.scripts]
+oldman-sanic = "oldman_sanic._tool:main"
+# The command that Sanic's own package installs, with the same content: it
+# imports sanic.__main__, which this package provides (see README.md on
+# uninstalling).
+sanic = "sanic.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/alexliyu7352/oldman-sanic"
+
+[build-system]
+requires = ["hatchling==1.31.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/oldman_sanic/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oldman_sanic"]
+
+# Into site-packages itself, where Python runs them at every start. From
+# Python 3.15 on, the .start file replaces the import line of the .pth file
+# (PEP 829).
+[tool.hatch.build.targets.wheel.force-include]
+"oldman_sanic.pth" = "oldman_sanic.pth"
+"oldman_sanic.start" = "oldman_sanic.start"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "oldman_sanic.pth", "oldman_sanic.start", "LICENSE", "README.md"]

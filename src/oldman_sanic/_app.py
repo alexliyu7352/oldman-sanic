@@ -1,0 +1,272 @@
+"""Sanic, Blueprint and Config: oldman-server's, with the parts of Sanic's
+interface that these do not have. None of the methods on the request path is
+overridden here, so the native host serves the application as fast as one
+written for oldman-server."""
+
+from functools import wraps
+from importlib import import_module
+from inspect import isawaitable
+
+import oldman_server
+import orjson
+from oldman_server import OldmanServer
+from oldman_server.exceptions import OldmanServerException
+from oldman_server.log import error_logger
+from oldman_server.request import Request
+
+from oldman_sanic import _environment, _json, _logs
+from oldman_sanic._removed import (
+    ATTRIBUTES,
+    PROXY,
+    SETTINGS,
+    TLS,
+    FutureCommand,
+)
+
+
+class Config(oldman_server.Config):
+    """The settings, from SANIC_* variables. Those of oldman-server that Sanic
+    does not have are read from OLDMAN_SERVER_* as well."""
+
+    def __init__(
+        self,
+        defaults=None,
+        env_prefix="SANIC_",
+        keep_alive=None,
+        *,
+        converters=None,
+    ):
+        super().__init__(
+            {**SETTINGS, **(defaults or {})},
+            _environment.OURS,
+            keep_alive,
+            converters=converters,
+        )
+        if env_prefix:
+            self.load_environment_vars(env_prefix)
+
+
+def _checked(options: dict) -> dict:
+    """The arguments of run(), prepare() and create_server(), without those
+    that oldman-server does not know."""
+    if options.pop("ssl", None) or options.pop("auto_tls", None):
+        raise OldmanServerException(TLS)
+    version = options.pop("version", None)
+    if version not in (None, 1):  # HTTP.VERSION_1 is 1
+        raise OldmanServerException(
+            f"oldman-server serves HTTP/1.1: {PROXY} for HTTP/2 and HTTP/3"
+        )
+    for name in ("auto_tls", "coffee", "motd", "motd_display"):
+        options.pop(name, None)
+    return options
+
+
+def _check_directory_view(directory_view: bool) -> None:
+    if directory_view:
+        raise OldmanServerException(
+            "oldman-server has no directory listing (directory_view): "
+            f"{PROXY} for it, or serve an index file (index=)"
+        )
+
+
+def setup_ext(app, *, fail=False, **kwargs):
+    """Extend the application with sanic-ext, if that is installed."""
+    if not app.config.AUTO_EXTEND:
+        return None
+    try:
+        sanic_ext = import_module("sanic_ext")
+    except ModuleNotFoundError as error:
+        if error.name != "sanic_ext":
+            raise  # it is installed, and does not work here
+        if fail:
+            raise RuntimeError(
+                "Sanic Extensions is not installed: pip install sanic-ext"
+            ) from None
+        return None
+    if getattr(app, "_ext", None) is None:
+        app._ext = sanic_ext.Extend(app, **kwargs)
+    return app._ext
+
+
+# Switches on the class, which oldman-server reads from its own, and what they
+# were before each assignment.
+_switches: dict[str, list] = {
+    "START_METHOD_SET": [],
+    "_app_registry": [],
+    "start_method": [],
+    "test_mode": [],
+}
+
+
+class _Meta(type(OldmanServer)):
+    """Sanic.test_mode = True, Sanic.start_method = "fork"."""
+
+    def __setattr__(cls, name, value):
+        if name in _switches:
+            _switches[name].append(getattr(OldmanServer, name))
+            setattr(OldmanServer, name, value)
+        else:
+            super().__setattr__(name, value)
+
+    def __delattr__(cls, name):
+        """How pytest's monkeypatch and mock.patch.object() take back what
+        they set, for an attribute that the class has from another."""
+        if _switches.get(name):
+            setattr(OldmanServer, name, _switches[name].pop())
+        else:
+            super().__delattr__(name)
+
+
+class Sanic(OldmanServer, metaclass=_Meta):
+    __doc__ = OldmanServer.__doc__
+    __slots__ = ("_ext", "_future_commands")
+
+    def __init__(
+        self,
+        name,
+        config=None,
+        ctx=None,
+        router=None,
+        signal_router=None,
+        error_handler=None,
+        env_prefix="SANIC_",
+        request_class=None,
+        strict_slashes=False,
+        log_config=None,
+        configure_logging=True,
+        dumps=None,
+        loads=None,
+        inspector=False,
+        inspector_class=None,
+        certloader_class=None,
+    ):
+        if config is None:
+            config = Config(env_prefix=env_prefix)
+        elif env_prefix != "SANIC_":
+            raise OldmanServerException(
+                "When instantiating Sanic with config, you cannot also pass "
+                "env_prefix"
+            )
+        for key, value in SETTINGS.items():  # a Config of another kind
+            config.setdefault(key, value)
+        self._future_commands: set[FutureCommand] = set()
+        super().__init__(
+            name,
+            config,
+            ctx,
+            router,
+            signal_router,
+            error_handler,
+            request_class=request_class,
+            strict_slashes=strict_slashes,
+            log_config=log_config or _logs.DEFAULTS,
+            configure_logging=configure_logging,
+            dumps=dumps,
+            # For every application of the process: one's own stays.
+            loads=loads or (_json.loads if Request._loads is orjson.loads else None),
+        )
+        if inspector or inspector_class or config.INSPECTOR:
+            error_logger.warning(
+                "oldman-server has no inspector: the application runs "
+                "without it"
+            )
+
+    def __getattr__(self, name):
+        if name in ATTRIBUTES:
+            raise AttributeError(f"app.{name}: {ATTRIBUTES[name]}")
+        raise AttributeError(
+            f"{type(self).__name__!r} object has no attribute {name!r}"
+        )
+
+    async def __call__(self, scope, receive, send):
+        raise OldmanServerException(
+            "oldman-server is its own server, not an ASGI application: start "
+            "it with app.run() or the sanic command, not with uvicorn or the "
+            "like, and test it with app.test_client or app.asgi_client"
+        )
+
+    @property
+    def asgi(self) -> bool:
+        """Whether an ASGI server runs the application."""
+        return False
+
+    @property
+    def asgi_client(self):
+        """A test client to await."""
+        from oldman_sanic._testing import SanicASGITestClient
+
+        return SanicASGITestClient(self)
+
+    @property
+    def ext(self):
+        """Sanic Extensions."""
+        if getattr(self, "_ext", None) is None:
+            setup_ext(self, fail=True)
+        return self._ext
+
+    def extend(
+        self,
+        *,
+        extensions=None,
+        built_in_extensions=True,
+        config=None,
+        **kwargs,
+    ):
+        """Set up Sanic Extensions, with settings of its own."""
+        if getattr(self, "_ext", None) is not None:
+            raise RuntimeError(
+                "Cannot extend Sanic after Sanic Extensions has been setup."
+            )
+        setup_ext(
+            self,
+            fail=True,
+            extensions=extensions,
+            built_in_extensions=built_in_extensions,
+            config=config,
+            **kwargs,
+        )
+        return self.ext
+
+    def command(self, maybe_func=None, *, name=""):
+        """A function for `sanic path.to.server:app exec NAME`."""
+
+        def decorator(func):
+            @wraps(func)
+            async def command(*args, **kwargs):
+                result = func(*args, **kwargs)
+                return await result if isawaitable(result) else result
+
+            self._future_commands.add(
+                FutureCommand(name or func.__name__, command)
+            )
+            return command
+
+        return decorator(maybe_func) if maybe_func else decorator
+
+    def run(self, *args, **kwargs):
+        return super().run(*args, **_checked(kwargs))
+
+    def prepare(self, *args, **kwargs):
+        return super().prepare(*args, **_checked(kwargs))
+
+    def create_server(self, *args, **kwargs):
+        return super().create_server(*args, **_checked(kwargs))
+
+    def static(self, *args, directory_view=False, **kwargs):
+        _check_directory_view(directory_view)
+        return super().static(*args, **kwargs)
+
+    async def _startup(self):
+        _environment.in_worker()
+        if getattr(self, "_ext", None) is None:
+            setup_ext(self)
+        await super()._startup()
+
+
+class Blueprint(oldman_server.Blueprint):
+    __doc__ = oldman_server.Blueprint.__doc__
+    __slots__ = ()
+
+    def static(self, *args, directory_view=False, **kwargs):
+        _check_directory_view(directory_view)
+        return super().static(*args, **kwargs)

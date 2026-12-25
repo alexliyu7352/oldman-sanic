@@ -1,0 +1,219 @@
+"""Applications as they are written for Sanic."""
+
+import json as std_json
+from collections import namedtuple
+
+import oldman_server
+import pytest
+from conftest import SERVERS
+from sanic import Blueprint, Sanic
+from sanic.config import Config
+from sanic.exceptions import SanicException
+from sanic.response import json, json_dumps, text
+
+
+@pytest.fixture
+def app():
+    Sanic._app_registry.clear()
+    return Sanic("app")
+
+
+def test_settings_come_from_sanics_variables(monkeypatch):
+    monkeypatch.setenv("SANIC_REQUEST_TIMEOUT", "7")
+    monkeypatch.setenv("SANIC_MY_VALUE", "mine")
+    monkeypatch.setenv("OLDMAN_SERVER_RESPONSE_TIMEOUT", "8")
+    monkeypatch.setenv("OLDMAN_SERVER_REQUEST_TIMEOUT", "9")
+    monkeypatch.setenv("OTHER_KEEP_ALIVE_TIMEOUT", "3")
+    config = Config()
+    assert (config.REQUEST_TIMEOUT, config.RESPONSE_TIMEOUT) == (7, 8)
+    assert config.MY_VALUE == "mine"
+    assert config.AUTO_EXTEND is True and config.INSPECTOR is False
+    other = Sanic("prefix", env_prefix="OTHER_").config
+    assert other.KEEP_ALIVE_TIMEOUT == 3 and "MY_VALUE" not in other
+
+
+Point = namedtuple("Point", "x y")
+
+
+class Own:
+    def __json__(self):
+        return '{"own": true}'
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ({"a": [1, None, "é/"]}, '{"a":[1,null,"é/"]}'),
+        (Point(1, 2), "[1,2]"),
+        (2**70, str(2**70)),
+        (Own(), '{"own": true}'),
+    ],
+)
+def test_json_takes_what_ujson_takes(app, value, expected):
+    app.get("/")(lambda request: json(value))
+    _, response = app.test_client.get("/")
+    assert response.text == expected
+    assert response.headers["content-type"] == "application/json"
+
+
+def test_json_options_and_own_encoders(app):
+    @app.get("/")
+    async def options(request):
+        return json({"b": 1, "a": 2}, sort_keys=True)
+
+    @app.get("/own")
+    async def own(request):
+        return json([1], dumps=std_json.dumps, indent=1)
+
+    assert app.test_client.get("/")[1].text == '{"a":2,"b":1}'
+    assert app.test_client.get("/own")[1].text == "[\n 1\n]"
+    assert json_dumps({"a": "/"}) == '{"a":"/"}'
+
+
+@pytest.mark.parametrize("body", [f'{{"n": {2**70}}}', '{"n": 1}', '[NaN]'])
+def test_request_json_reads_what_ujson_reads(app, body):
+    seen = []
+
+    @app.post("/")
+    async def handler(request):
+        seen.append(request.json)
+        return text("")
+
+    app.test_client.post("/", content=body)
+    assert repr(seen) == repr([std_json.loads(body)])
+
+
+def test_what_the_server_does_not_have_is_refused(app):
+    for method in (app.run, app.prepare, app.create_server):
+        with pytest.raises(SanicException, match="does not serve TLS"):
+            method(ssl={"cert": "c", "key": "k"})
+        with pytest.raises(SanicException, match="HTTP/1.1"):
+            method(version=3)
+    for owner in (app, Blueprint("bp")):
+        with pytest.raises(SanicException, match="no directory listing"):
+            owner.static("/s", ".", directory_view=True)
+        owner.static("/t", ".", directory_view=False, name="t")
+    with pytest.raises(AttributeError, match="has no inspector"):
+        app.inspector
+    assert app.asgi is False
+    with pytest.raises(AttributeError, match="has no attribute 'nothing'"):
+        app.nothing
+
+
+def test_an_asgi_server_is_told_why(app):
+    with pytest.raises(SanicException, match="not an ASGI application"):
+        app({"type": "http"}, None, None).send(None)
+
+
+def test_options_without_an_effect_are_accepted(app):
+    app.prepare(motd=False, motd_display={"a": "b"}, coffee=True, version=1)
+
+
+def test_the_client_for_async_tests(app):
+    import asyncio
+
+    from sanic_testing.testing import SanicASGITestClient
+
+    @app.route("/<name>", methods=["DELETE", "POST"])
+    async def index(request, name):
+        return json([name, request.json])
+
+    async def test():
+        request, response = await app.asgi_client.post("/a", json=1)
+        assert (request.path, response.json) == ("/a", ["a", 1])
+        assert response.status == response.status_code == 200
+        client = SanicASGITestClient(app)
+        # httpx's own delete() takes no content.
+        return await client.request("DELETE", "/b", content="2")
+
+    request, response = asyncio.run(test())
+    assert (request.path, response.json) == ("/b", ["b", 2])
+
+
+@pytest.mark.parametrize("server", SERVERS)
+def test_a_request_class_with_sanics_arguments(run, server):
+    result = run(
+        """
+from sanic import Request, Sanic
+from sanic.response import text
+
+class Own(Request):
+    __slots__ = ("number",)
+
+    def __init__(self, url_bytes, headers, version, method, transport, app,
+                 head=b"", stream_id=0):
+        super().__init__(url_bytes, headers, version, method, transport, app,
+                         head, stream_id)
+        self.number = 3
+
+app = Sanic("Own", request_class=Own)
+
+@app.get("/")
+async def index(request):
+    return text(f"{request.number} {isinstance(request, Request)}")
+
+print(app.test_client.get("/")[1].text)
+""",
+        env=SERVERS[server],
+    )
+    assert "3 True" in result.stdout.splitlines(), result.stderr
+
+
+PROGRAM = """
+import os
+from sanic import Sanic
+from sanic.response import json, text
+
+app = Sanic("Program")
+
+@app.get("/")
+async def index(request):
+    return text("hello")
+
+@app.get("/worker")
+async def worker(request):
+    from oldman_server.native import cpus, host
+    return json([
+        os.environ.get("SANIC_WORKER_NAME"),
+        cpus.worker_number(),
+        app.m.name if hasattr(app, "multiplexer") else None,
+        host.NativeApplication._flat_unsupported(app),
+    ])
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), workers=int(os.environ["WORKERS"]),
+            motd=False, access_log=False)
+"""
+
+
+@pytest.mark.parametrize("server", SERVERS)
+@pytest.mark.parametrize("workers", [1, 2])
+def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
+    env = {**SERVERS[server], "WORKERS": str(workers)}
+    with serve(PROGRAM, env=env) as running:
+        assert running.get() == "hello"
+        name, number, m_name, unsupported = std_json.loads(
+            running.get("/worker")
+        )
+        assert "Program on http" in running.output()
+    # The path without a request object's detours, for a plain handler.
+    assert unsupported is None
+    if workers == 1 and server != "asyncio":
+        # Served from the main process.
+        assert (name, number) == (None, None)
+    else:
+        # The name Sanic gives, and the number that the worker's CPUs and
+        # its turn at accepting depend on.
+        assert name == m_name == f"Sanic-Server-{number}-0"
+        assert number in range(workers)
+
+
+def test_warnings_of_the_native_host_use_sanics_logger():
+    from oldman_server.native import engine
+
+    assert engine.error_logger.name == "sanic.error"
+
+
+def test_the_package_itself_is_unchanged_for_others():
+    assert oldman_server.OldmanServer is not Sanic
+    assert not hasattr(oldman_server.OldmanServer, "extend")

@@ -1,0 +1,84 @@
+English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.zh-CN.md)
+
+# oldman-sanic
+
+Runs applications written for [Sanic](https://github.com/sanic-org/sanic) on [oldman-server](https://github.com/alexliyu7352/oldman-server), a Python server with a C++ network layer. The application is not changed: `from sanic import Sanic` gives oldman-server's framework, which is derived from Sanic 25.12.1.
+
+oldman-sanic is a separate project and is not affiliated with the Sanic Community Organization.
+
+## Installation
+
+```sh
+pip install oldman-sanic
+```
+
+Requires Python 3.12 or later. The native host runs on Linux (x86_64 and aarch64, glibc 2.28 or later); elsewhere the server in Python is used.
+
+The application then starts as before:
+
+```sh
+python server.py
+sanic server:app --workers 4
+```
+
+The first line of the log shows which server runs: `oldman-server 0.1.4: MyApp on http://127.0.0.1:8000`.
+
+Sanic's own package may stay installed. Extensions such as sanic-ext require it, and it is not used while oldman-sanic is there.
+
+## Checking a project
+
+```sh
+oldman-sanic check path/to/project
+```
+
+reads the Python files, Dockerfiles, units and requirements of a project and lists what has to be changed and what behaves differently, each with its file and line. It runs and changes nothing. The exit status is 1 if something has to be changed; `--json` prints the list for other programs.
+
+## What works
+
+- The modules `sanic`, `sanic_routing` and `sanic_testing`, with Sanic's names (`SanicException`, `SanicTestClient`) and version (25.12.1).
+- Settings from `SANIC_*` variables. The settings that only oldman-server has are read from `OLDMAN_SERVER_*` too.
+- Loggers under Sanic's names (`sanic.root`, `sanic.access`, ...), so an existing logging configuration applies.
+- `json()` and `request.json` with everything ujson takes: integers beyond 64 bits, named tuples, `__json__()`, `indent=`.
+- Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration.
+- The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
+- `app.test_client`, and `app.asgi_client` for async tests. The latter sends its requests to a server over a socket.
+- `mock.patch("sanic....")` in the tests of an application.
+
+## What does not
+
+| Feature | Instead |
+|---|---|
+| TLS (`ssl=`, `--cert`), HTTP/3 | A proxy such as nginx in front of the application |
+| ASGI (`uvicorn server:app`) | `python server.py` or the `sanic` command |
+| Directory listings (`directory_view=True`) | A proxy, or an index file |
+| The inspector, `--daemon`, `sanic app status` | systemd or another process manager |
+| The startup banner, the interactive shell | |
+
+Each of them is refused with a message that says why; the banner's options are accepted and have no effect.
+
+Some things behave differently on purpose, such as `HEAD` and `OPTIONS`, which every route answers. They are listed in [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md). Two of them concern the application's structure:
+
+- A single worker is served from the main process, so `app.m` exists only with several workers, `fast=True` or auto-reload.
+- `request.transport` and `request.protocol` stand in for a connection that belongs to the native host.
+
+## How it is switched on and off
+
+The package installs a `.pth` file, which registers an import hook whenever Python starts. The hook does nothing until a program imports Sanic.
+
+- `OLDMAN_SANIC=off` in the environment turns it off: the program runs on Sanic itself, if that is installed.
+- Where Python starts without its `site` module (`python -S`, some bundlers), two lines at the top of the program turn it on:
+
+  ```python
+  import oldman_sanic
+  oldman_sanic.install()
+  ```
+
+- Uninstalling the package also removes the `sanic` command. `pip install --force-reinstall sanic` brings Sanic's own back.
+
+## Moving on without it
+
+An application that is to stay on oldman-server can drop this package: replace `sanic` by `oldman_server` in the imports, `Sanic` by `OldmanServer`, and `SANIC_` by `OLDMAN_SERVER_` in the environment, and see [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) for the rest, JSON above all.
+
+## License
+
+MIT

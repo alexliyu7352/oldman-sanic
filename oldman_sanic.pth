@@ -1,0 +1,1 @@
+import oldman_sanic._startup; oldman_sanic._startup.register()

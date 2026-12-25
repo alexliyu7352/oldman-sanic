@@ -1,0 +1,140 @@
+"""`import sanic` and what it gives."""
+
+import importlib
+import logging
+import sys
+from unittest import mock
+
+import oldman_server
+import oldman_server.worker.process
+import pytest
+import sanic
+from oldman_server import OldmanServer
+from sanic import Sanic
+
+
+def test_the_modules_are_oldman_servers():
+    from sanic.exceptions import NotFound, SanicException
+    from sanic_routing.exceptions import RouteExists
+    from sanic_testing.testing import SanicTestClient
+
+    assert sanic.__version__ == "25.12.1"
+    assert issubclass(Sanic, OldmanServer)
+    assert NotFound is oldman_server.exceptions.NotFound
+    assert SanicException is oldman_server.exceptions.OldmanServerException
+    assert RouteExists is oldman_server.routing.exceptions.RouteExists
+    assert SanicTestClient is oldman_server.testing.testing.TestClient
+    assert "SanicException" in dir(sanic.exceptions)
+
+
+@pytest.mark.parametrize(
+    "module",
+    ["sanic", "sanic.response", "sanic.server", "sanic.worker.manager"],
+)
+def test_star_imports_give_sanics_names(module):
+    names = {}
+    exec(f"from {module} import *", names)
+    assert not [name for name in names if "OldmanServer" in name]
+
+
+def test_the_settings_only_sanic_has_are_defaults():
+    from sanic.config import DEFAULT_CONFIG
+
+    assert DEFAULT_CONFIG["AUTO_EXTEND"] is True
+    assert "AUTO_EXTEND" not in oldman_server.config.DEFAULT_CONFIG
+
+
+def test_what_is_missing_says_why():
+    with pytest.raises(ModuleNotFoundError, match="no ASGI interface"):
+        importlib.import_module("sanic.asgi")
+    with pytest.raises(ModuleNotFoundError, match="does not exist on oldman"):
+        importlib.import_module("sanic.no_such_module")
+    with pytest.raises(ImportError):
+        exec("from sanic.response import no_such_name")
+    assert not hasattr(sanic.response, "no_such_name")
+
+
+def test_a_replaced_attribute_reaches_the_server():
+    # Otherwise a program's tests would run what they mean to replace.
+    real = oldman_server.worker.process
+    before = real.os
+    with mock.patch("sanic.worker.process.os") as replaced:
+        assert real.os is replaced is importlib.import_module(
+            "sanic.worker.process"
+        ).os
+    assert real.os is before
+    patch = pytest.MonkeyPatch()
+    patch.setattr("sanic.worker.process.os", 1)
+    patch.setattr("sanic.worker.process.new", 2, raising=False)
+    assert (real.os, real.new) == (1, 2)
+    patch.undo()
+    assert real.os is before and not hasattr(real, "new")
+
+
+def test_switches_of_the_class_reach_the_server():
+    before = OldmanServer.test_mode
+    patch = pytest.MonkeyPatch()
+    patch.setattr(Sanic, "test_mode", True)
+    assert OldmanServer.test_mode
+    with mock.patch.object(Sanic, "test_mode", False):
+        assert not OldmanServer.test_mode
+    assert OldmanServer.test_mode
+    patch.undo()
+    assert OldmanServer.test_mode is before
+    with pytest.raises(AttributeError):
+        del Sanic.test_mode
+
+
+def test_methods_are_replaced_on_sanic_only():
+    before = OldmanServer.handle_request
+    with mock.patch.object(Sanic, "handle_request"):
+        assert OldmanServer.handle_request is before
+    assert Sanic.handle_request is before
+
+
+def test_the_loggers_have_sanics_names(run):
+    result = run(
+        "import logging\n"
+        "early = logging.getLogger('sanic.access')\n"
+        "early.setLevel(logging.ERROR)\n"
+        "import sanic.log\n"
+        "from oldman_server.log import access_logger, error_logger\n"
+        "root = logging.getLogger('sanic')\n"
+        "other = logging.getLogger('oldman_server')\n"
+        "print(access_logger.name, access_logger.level,\n"
+        "      logging.getLogger('sanic.error') is error_logger,\n"
+        "      error_logger.parent is root, access_logger.parent is root)\n"
+    )
+    assert result.stdout.split() == [
+        "sanic.access", str(logging.ERROR), "True", "True", "True",
+    ], result.stderr
+
+
+def test_the_switch_and_the_explicit_start(run):
+    source = (
+        "import sys\n"
+        "try:\n"
+        "    import sanic\n"
+        "    print('oldman_server' in sys.modules)\n"
+        "except ImportError:\n"
+        "    print('no sanic')\n"
+    )
+    assert run(source).stdout == "True\n"
+    off = run(source, env={"OLDMAN_SANIC": "off"}).stdout
+    assert off in ("False\n", "no sanic\n")  # Sanic itself, if installed
+    # Without the site module nothing is registered at the start.
+    paths = [path for path in sys.path if path]
+    explicit = (
+        f"import sys; sys.path[:0] = {paths!r}\n"
+        "import oldman_sanic; oldman_sanic.install()\n" + source
+    )
+    result = run(explicit, options=["-S"])
+    assert result.stdout == "True\n", result.stderr
+
+
+def test_a_program_without_sanic_loads_nothing_of_it(run):
+    result = run(
+        "import sys\n"
+        "print([m for m in sys.modules if m.startswith('oldman')])\n"
+    )
+    assert result.stdout == "['oldman_sanic', 'oldman_sanic._startup']\n"
