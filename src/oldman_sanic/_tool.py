@@ -268,6 +268,16 @@ class Code(ast.NodeVisitor):
     def _check_method(self, node, func, options):
         if func.attr in ("create_server", "prepare", "run"):
             if kind := self._app_kind(func.value):
+                protocol = options.get("protocol")
+                if protocol is not None and not re.search(
+                    r"\b(Http|WebSocket)Protocol$", ast.unparse(protocol)
+                ):
+                    self.add(
+                        "look",
+                        node,
+                        "protocol=: a class of one's own is served by the asyncio "
+                        "server, which is slower than the native host",
+                    )
                 for name in ("auto_tls", "ssl"):
                     if name in options:
                         self.add(kind, node, f"{func.attr}({name}=): {TLS}")

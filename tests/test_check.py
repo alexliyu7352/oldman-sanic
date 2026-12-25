@@ -67,6 +67,7 @@ CODE = [
     ("print(request.conn_info.ssl)", "change", "TLS"),
     ("print(request.transport)", "look", "native host"),
     ("uvicorn.run(app)", "change", "not an ASGI application"),
+    ("app.run(protocol=Mine)", "look", "asyncio server"),
     ("app.config.INSPECTOR = True", "look", "no inspector"),
     ("app.config.LOCAL_TLS_CERT = 'c'", "change", "TLS"),
     ("app.signal(Event.HTTP_LIFECYCLE_READ_BODY)(f)", "look", "lifecycle.read_body"),
@@ -119,6 +120,13 @@ def test_files(check, name, line, kind, text):
     status, [found] = check({name: line + "\n"})
     assert found[:3] == (kind, name, 1) and text in found[3]
     assert status == (kind == "change")
+
+
+def test_sanics_own_protocols(check):
+    source = "from sanic import Sanic\napp = Sanic('x')\napp.run(protocol={})\n"
+    names = ("HttpProtocol", "server.WebSocketProtocol")
+    files = {f"{index}.py": source.format(name) for index, name in enumerate(names)}
+    assert check(files) == (0, [])
 
 
 def test_an_enum_with_its_own_json(check):

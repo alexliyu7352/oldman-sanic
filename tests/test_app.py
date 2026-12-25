@@ -310,6 +310,56 @@ def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
     assert number in range(workers)
 
 
+PROTOCOL = """
+import asyncio, os
+from sanic import Sanic
+from sanic.response import text
+from sanic.server import HttpProtocol
+from sanic.server.protocols.websocket_protocol import WebSocketProtocol
+
+app = Sanic("Protocol")
+
+class Counted(HttpProtocol):
+    count = 0
+
+    def connection_made(self, transport):
+        super().connection_made(transport)
+        Counted.count += 1
+
+class CountedWebSocket(WebSocketProtocol, Counted):
+    pass
+
+@app.get("/")
+async def index(request):
+    return text(str(Counted.count))
+
+async def main(port):
+    server = await app.create_server(
+        port=port, protocol=Counted, return_asyncio_server=True
+    )
+    await server.startup()
+    await server.before_start()
+    await server.after_start()
+    await server.serve_forever()
+
+if __name__ == "__main__":
+    port, how = int(os.environ["PORT"]), os.environ["HOW"]
+    if how == "create_server":
+        asyncio.run(main(port))
+    elif how == "single":
+        app.run(port=port, single_process=True, protocol=CountedWebSocket)
+    else:
+        app.run(port=port, workers=int(how), protocol=Counted)
+"""
+
+
+@pytest.mark.parametrize("how", ["1", "2", "single", "create_server"])
+def test_a_protocol_of_ones_own_is_used(serve, how):
+    with serve(PROTOCOL, env={"HOW": how}) as server:
+        assert int(server.get()) >= 1
+        assert "asyncio server" in server.output()
+
+
 def test_a_process_beside_a_single_worker(serve):
     source = """
 import os, time

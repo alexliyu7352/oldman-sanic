@@ -11,6 +11,9 @@ import oldman_server
 from oldman_server import OldmanServer
 from oldman_server.exceptions import OldmanServerException
 from oldman_server.log import error_logger
+from oldman_server.native import native_server
+from oldman_server.server import HttpProtocol
+from oldman_server.server.protocols.websocket_protocol import WebSocketProtocol
 from oldman_server.worker.loader import AppLoader
 
 from oldman_sanic import _environment, _logs
@@ -67,9 +70,17 @@ class Config(oldman_server.Config):
         return self._apart[name]
 
 
-def _checked(options: dict) -> dict:
+def _checked(app, options: dict) -> dict:
     """The arguments of run(), prepare() and create_server(), without those
     that oldman-server does not know."""
+    protocol = options.get("protocol")
+    if protocol not in (None, HttpProtocol, WebSocketProtocol):
+        if native_server(app.config):
+            error_logger.warning(
+                f"protocol={protocol.__name__}: the asyncio server serves this "
+                "application, for the faster native host has no protocol classes"
+            )
+        app.config.NATIVE_SERVER = False
     if options.pop("ssl", None) or options.pop("auto_tls", None):
         raise OldmanServerException(TLS)
     version = options.pop("version", None)
@@ -282,13 +293,20 @@ class Sanic(OldmanServer, metaclass=_Meta):
         super().serve(primary, app_loader=app_loader, factory=factory)
 
     def run(self, *args, **kwargs):
-        return super().run(*args, **_checked(kwargs))
+        return super().run(*args, **_checked(self, kwargs))
 
     def prepare(self, *args, **kwargs):
-        return super().prepare(*args, **_checked(kwargs))
+        return super().prepare(*args, **_checked(self, kwargs))
 
     def create_server(self, *args, **kwargs):
-        return super().create_server(*args, **_checked(kwargs))
+        return super().create_server(*args, **_checked(self, kwargs))
+
+    @staticmethod
+    def _native_worker_config(app):
+        """Settings for the workers, where the application is loaded anew."""
+        if app.config.NATIVE_SERVER is False:  # _checked()
+            return {"NATIVE_SERVER": False}
+        return OldmanServer._native_worker_config(app)
 
     def static(self, *args, directory_view=False, **kwargs):
         _check_directory_view(directory_view)
