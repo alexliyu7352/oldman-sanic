@@ -300,8 +300,9 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         return super().run(*args, **_checked(self, kwargs))
 
     def prepare(self, *args, **kwargs):
+        kwargs = _checked(self, kwargs)
         _apart.preload()
-        return super().prepare(*args, **_checked(self, kwargs))
+        return super().prepare(*args, **kwargs)
 
     def create_server(self, *args, **kwargs):
         return super().create_server(*args, **_checked(self, kwargs))

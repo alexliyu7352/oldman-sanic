@@ -1,6 +1,7 @@
 """Applications as they are written for Sanic."""
 
 import json as std_json
+import sys
 import time
 from collections import namedtuple
 from dataclasses import dataclass
@@ -216,6 +217,20 @@ print(app.test_client.get("/", headers={{"X-Forwarded-For": "1.2.3.4"}})[1].text
         assert result.stdout.splitlines()[-1].strip() == answer, result.stderr
     result = run(source, env={"OLDMAN_SERVER_TRUSTED_PROXIES": "no address"})
     assert "ValueError" in result.stderr
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="oldman-server ignores it")
+def test_the_servers_preload_is_done(run):
+    source = """
+from sanic import Sanic
+
+app = Sanic("Preload")
+app.config.PRELOAD = "of the application's"
+app.run(port=0, single_process=True)
+"""
+    result = run(source, env={"OLDMAN_SERVER_PRELOAD": "/none/missing.so"})
+    assert result.returncode != 0
+    assert "PRELOAD: no such library: /none/missing.so" in result.stderr
 
 
 def test_an_application_and_its_types(run):
