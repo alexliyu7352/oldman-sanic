@@ -145,7 +145,6 @@ tests = [
 ]
 
 [[known]]
-reason = "The client sends its second request at the moment the keep-alive timeout ends"
-modes = ["shards", "same-thread"]
+reason = "The client sends its second request at the moment the keep-alive timeout ends (with Sanic itself it fails on a busy machine only)"
 sometimes = true
 tests = ["tests/test_keep_alive_timeout.py::test_keep_alive_client_timeout"]
