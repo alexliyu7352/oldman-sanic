@@ -343,7 +343,7 @@ def test_a_program_runs_as_fast_as_one_for_the_server(serve, server, workers):
 
 
 PROTOCOL = """
-import asyncio, os
+import asyncio, functools, os
 from sanic import Sanic
 from sanic.response import text
 from sanic.server import HttpProtocol
@@ -380,12 +380,14 @@ if __name__ == "__main__":
         asyncio.run(main(port))
     elif how == "single":
         app.run(port=port, single_process=True, protocol=CountedWebSocket)
+    elif how == "partial":
+        app.run(port=port, protocol=functools.partial(Counted))
     else:
         app.run(port=port, workers=int(how), protocol=Counted)
 """
 
 
-@pytest.mark.parametrize("how", ["1", "2", "single", "create_server"])
+@pytest.mark.parametrize("how", ["1", "2", "partial", "single", "create_server"])
 def test_a_protocol_of_ones_own_is_used(serve, how):
     with serve(PROTOCOL, env={"HOW": how}) as server:
         assert int(server.get()) >= 1

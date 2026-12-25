@@ -82,10 +82,12 @@ def _checked(app, options: dict) -> dict:
     """The arguments of run(), prepare() and create_server(), without those
     that oldman-server does not know."""
     protocol = options.get("protocol")
+    # (Of several applications in one process, only the first is served so by
+    # the workers: _native_worker_config() has no part in the others.)
     if protocol not in (None, HttpProtocol, WebSocketProtocol):
         if native_server(app.config):
             error_logger.warning(
-                f"protocol={protocol.__name__}: the asyncio server serves this "
+                f"protocol={getattr(protocol, '__name__', protocol)}: the asyncio server serves this "
                 "application, for the faster native host has no protocol classes"
             )
         app.config.NATIVE_SERVER = False
