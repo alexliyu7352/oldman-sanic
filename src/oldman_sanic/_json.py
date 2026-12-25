@@ -12,8 +12,9 @@ ujson_dumps = partial(ujson.dumps, escape_forward_slashes=False)
 
 # orjson would write every field of a dataclass; ujson asks its __json__() or
 # toDict(). (Of an Enum with one of these orjson writes the value, which no
-# option prevents: README.md.)
-_OPTIONS = orjson.OPT_NON_STR_KEYS | orjson.OPT_PASSTHROUGH_DATACLASS
+# option prevents: README.md.) Keys other than strings are left to ujson, which
+# writes a date or an Enum among them in another way.
+_OPTIONS = orjson.OPT_PASSTHROUGH_DATACLASS
 
 
 def dumps(obj, **kwargs) -> str | bytes:
@@ -23,7 +24,7 @@ def dumps(obj, **kwargs) -> str | bytes:
         try:
             return orjson.dumps(obj, json_default, _OPTIONS)
         except TypeError:
-            pass  # a namedtuple, an integer beyond 64 bits, a __json__()
+            pass  # a namedtuple, a longer integer, a __json__(), {1: 2}
     return ujson_dumps(obj, **kwargs)
 
 

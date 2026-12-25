@@ -4,6 +4,8 @@ import json as std_json
 import time
 from collections import namedtuple
 from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
 
 import oldman_server
 import pytest
@@ -77,6 +79,10 @@ class Account:
         return {"name": self.name}
 
 
+class Color(Enum):
+    RED = 1
+
+
 RESPONSES = {
     "json": json,
     "JSONResponse": JSONResponse,
@@ -97,6 +103,7 @@ def test_every_response_has_the_same_json(monkeypatch, make, native):
     Sanic._app_registry.clear()
     values = [User("a", "secret"), {"u": [User("a", "secret")]}, [2**70, "\ud800"]]
     values += [Account("a", "secret"), Point(1, 2), {1: None, "f": 0.1}, "é/"]
+    values += [{datetime(2020, 1, 2): 1}, {Color.RED: 1}, {float("nan"): 1}]
     app = Sanic("same")
 
     @app.get("/<index:int>")
