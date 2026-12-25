@@ -60,6 +60,14 @@ SIGNALS = {
     f"http.lifecycle.{event}"
     for event in ("begin", "complete", "read_body", "read_head", "send")
 }
+# app.config.<name>
+CONFIG = {
+    "INSPECTOR": ("look", ATTRIBUTES["inspector"]),
+    "LOCAL_CERT_CREATOR": ("change", TLS),
+    "LOCAL_TLS_CERT": ("change", TLS),
+    "LOCAL_TLS_KEY": ("change", TLS),
+    "TLS_CERT_PASSWORD": ("change", TLS),
+}
 ASGI_SERVERS = ("daphne", "hypercorn", "uvicorn")
 
 SKIPPED_DIRECTORIES = {"__pycache__", "build", "dist", "node_modules"}
@@ -72,10 +80,15 @@ REQUIREMENTS = re.compile(
     r"(.*requirements.*\.(txt|in)|pyproject\.toml|setup\.(py|cfg)|pipfile)$",
     re.IGNORECASE,
 )
-PIN = re.compile(r"""\bsanic(?:\[[^\]]*\])?["'\s]*(?:==|~=|=)[\s"'=]*(\d+)\.(\d+)""")
+PIN = re.compile(r"""\bsanic(?:\[[^\]]*\])?["'\s]*(?:==|~=|=)[\s"'=^~]*(\d+)\.(\d+)""")
 IMAGE = re.compile(r"\bpython:3\.(\d+)")
+SANIC_IMAGE = re.compile(r"\bsanicframework/sanic\b(?::\S*?3\.(\d+))?")
+# In a shell: a value that is not known here.
+VARIABLE = re.compile(r"\$\{[^}]*\}|\$\([^)]*\)|\$\w+")
+# "~=3.10" allows 3.12 as well, "~=3.10.1" does not.
 UPPER_LIMIT = re.compile(
-    r"(?:requires-python|python_requires)\b.*?(<=|<|==|~=)\s*3\.(\d+)"
+    r"(?:requires-python|python_requires)\b.*?"
+    r"(?:(<=|<|==)\s*3\.(\d+)|~=\s*3\.(\d+)\.\d)"
 )
 OLDEST_PYTHON = 12
 
@@ -88,16 +101,18 @@ class Finding(NamedTuple):
 
 
 class Code(ast.NodeVisitor):
-    """The findings in one Python file."""
+    """The findings in one Python file. `project` has the names of the
+    applications in each module of the project."""
 
-    def __init__(self, file: str):
+    def __init__(self, file: str, project: dict[str, set[str]]):
         self.file = file
+        self.project = project
         self.findings: list[Finding] = []
         self.modules: set[str] = set()  # names of imported modules of Sanic
         self.classes: set[str] = set()  # names the class Sanic has here
         self.apps: set[str] = set()  # names of applications
         self.imports_sanic = False
-        self.guarded = 0  # inside `try:` with `except ImportError:`
+        self.guarded = 0  # where an import may fail, or never runs
 
     def add(self, kind: str, node: ast.AST, text: str) -> None:
         self.findings.append(Finding(kind, self.file, node.lineno, text))
@@ -113,6 +128,10 @@ class Code(ast.NodeVisitor):
 
     def visit_ImportFrom(self, node):
         if node.level or (node.module or "").partition(".")[0] not in ROOTS:
+            there = self.project.get((node.module or "").rpartition(".")[2], ())
+            self.apps.update(
+                each.asname or each.name for each in node.names if each.name in there
+            )
             return
         self.imports_sanic = True
         for alias in node.names:
@@ -129,7 +148,9 @@ class Code(ast.NodeVisitor):
                 return
             importlib.import_module(f"{module}.{name}")
         except ImportError as error:
-            self.add("change", node, str(error))
+            # Not a package that Sanic's own needs as well (httpx).
+            if (error.name or module).partition(".")[0] in ROOTS:
+                self.add("change", node, str(error))
 
     def visit_Try(self, node):
         names = {
@@ -140,10 +161,20 @@ class Code(ast.NodeVisitor):
         }
         guards = bool(names & {"Exception", "ImportError", "ModuleNotFoundError"})
         self.guarded += guards
-        for each in node.body:
+        # The handlers too: the import for another release of Sanic.
+        for each in (*node.body, *node.handlers):
             self.visit(each)
         self.guarded -= guards
-        for each in (*node.handlers, *node.orelse, *node.finalbody):
+        for each in (*node.orelse, *node.finalbody):
+            self.visit(each)
+
+    def visit_If(self, node):
+        typing = ast.unparse(node.test).rpartition(".")[2] == "TYPE_CHECKING"
+        self.guarded += typing
+        for each in node.body:
+            self.visit(each)
+        self.guarded -= typing
+        for each in (node.test, *node.orelse):
             self.visit(each)
 
     # Which names are applications.
@@ -181,9 +212,17 @@ class Code(ast.NodeVisitor):
         name = ast.unparse(node)
         if name in self.apps or self._makes_app(node):
             return "change"
-        if self.imports_sanic and name.rpartition(".")[2].endswith("app"):
-            return "look"
+        if self.imports_sanic or self.project:
+            return "look" if name.rpartition(".")[2].endswith("app") else None
         return None
+
+    def _runs_app(self, call) -> bool:
+        """uvicorn.run(app), uvicorn.run("path.to.server:app")"""
+        first = call.args[0] if call.args else None
+        if isinstance(first, ast.Constant):
+            module, _, name = str(first.value).partition(":")
+            return name in self.project.get(module.rpartition(".")[2], ())
+        return first is not None and self._app_kind(first) == "change"
 
     # Calls and attributes.
 
@@ -227,8 +266,9 @@ class Code(ast.NodeVisitor):
                 for name in sorted(IGNORED & {k.arg for k in node.keywords}):
                     self.add("ignored", node, f"{func.attr}({name}=)")
             server = ast.unparse(func.value)
-            if self.imports_sanic and server in ASGI_SERVERS:
-                self.add("change", node, f"{server}.run(): {NOT_ASGI}")
+            if server in ASGI_SERVERS and (self.imports_sanic or self.project):
+                kind = "change" if self._runs_app(node) else "look"
+                self.add(kind, node, f"{server}.run(): {NOT_ASGI}")
         elif func.attr == "static" and "directory_view" in options:
             if self.imports_sanic:
                 self.add(
@@ -246,6 +286,11 @@ class Code(ast.NodeVisitor):
                 self.add(kind, node, text)
             elif owner == "conn_info" and node.attr in CONNECTION:
                 self.add("change", node, f"conn_info.{node.attr}: {TLS}")
+            elif owner == "config" and node.attr in CONFIG:
+                kind, text = CONFIG[node.attr]
+                self.add(kind, node, f"config.{node.attr}: {text}")
+            elif owner == "Event":
+                self._check_signal(node, node.attr.lower().replace("_", ".", 2))
         if node.attr in ATTRIBUTES or node.attr in ("m", "multiplexer"):
             if kind := self._app_kind(node.value):
                 if node.attr in ATTRIBUTES:
@@ -261,23 +306,47 @@ class Code(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Constant(self, node):
-        if self.imports_sanic and node.value in SIGNALS:
-            self.add(
-                "look", node, f"the native host does not send the signal {node.value}"
-            )
+        if self.imports_sanic and isinstance(node.value, str):
+            self._check_signal(node, node.value)
+
+    def _check_signal(self, node, name):
+        if name in SIGNALS:
+            self.add("look", node, f"the native host does not send the signal {name}")
 
 
-def check_code(path: Path, file: str) -> list[Finding]:
-    try:
-        with tokenize.open(path) as source, warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            tree = ast.parse(source.read())
-    except (SyntaxError, UnicodeDecodeError, ValueError) as error:
-        line = getattr(error, "lineno", None) or 1
-        return [Finding("look", file, line, f"cannot be read: {error}")]
-    code = Code(file)
-    code.visit(tree)
-    return code.findings
+def read_code(path: Path) -> ast.Module:
+    with tokenize.open(path) as source, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return ast.parse(source.read())
+
+
+def check_code(files: dict[str, Path]) -> Iterator[Finding]:
+    """The findings in Python files, by the names to print for them."""
+    trees = {}
+    for file, path in files.items():
+        try:
+            trees[file] = read_code(path)
+        except (OSError, SyntaxError, ValueError, RecursionError) as error:
+            line = getattr(error, "lineno", None) or 1
+            yield Finding("look", file, line, f"cannot be read: {error}")
+    # Once for the applications in them, which other modules import, and once
+    # for the findings.
+    project: dict[str, set[str]] = {}
+    for file, tree in trees.items():
+        code = Code(file, {})
+        with contextlib.suppress(RecursionError):
+            code.visit(tree)
+        if code.apps:
+            path = files[file]
+            name = path.parent.name if path.stem == "__init__" else path.stem
+            project.setdefault(name, set()).update(code.apps)
+    for file, tree in trees.items():
+        code = Code(file, project)
+        try:
+            code.visit(tree)
+        except RecursionError:
+            yield Finding("look", file, 1, "cannot be read: nested too deeply")
+        yield from code.findings
 
 
 def _refused(words: list[str]) -> str | None:
@@ -290,6 +359,7 @@ def _refused(words: list[str]) -> str | None:
 
     if reason := refused_command(*words):
         return reason
+    words = [VARIABLE.sub("1", word) for word in words]
     with contextlib.redirect_stderr(io.StringIO()):
         with contextlib.redirect_stdout(io.StringIO()):
             try:
@@ -317,7 +387,13 @@ def check_start(line: str) -> tuple[str, str] | None:
         starts_app = any(re.fullmatch(r"[\w.]+:\w+(\(\))?", w) for w in rest)
         if name in (*ASGI_SERVERS, "gunicorn") and starts_app:
             return "look", f"{name}, if it starts the application: {NOT_ASGI}"
-        if name == "sanic" and rest and (starts_app or rest[0] == "inspect"):
+        # `sanic path.to.server` too, but not `pip install sanic`.
+        starts_app = starts_app or (
+            bool(rest)
+            and "install" not in words[:index]
+            and re.fullmatch(r"[\w.]+", rest[0])
+        )
+        if name == "sanic" and starts_app:
             if reason := _refused(rest):
                 return "change", f"sanic {' '.join(rest)}: {reason}"
     return None
@@ -330,9 +406,14 @@ def check_text(path: Path, file: str) -> Iterator[Finding]:
         yield Finding("look", file, 1, f"cannot be read: {error}")
         return
     needs = f"oldman-server needs Python 3.{OLDEST_PYTHON} or later"
+    before = ""
     for number, line in enumerate(lines, 1):
         if line.lstrip().startswith("#"):
             continue
+        if line.endswith("\\"):  # goes on in the next one
+            before += line[:-1] + " "
+            continue
+        line, before = before + line, ""
         if path.name == ".python-version":
             found = re.match(r"\s*3\.(\d+)", line)
             if found and int(found[1]) < OLDEST_PYTHON:
@@ -341,12 +422,18 @@ def check_text(path: Path, file: str) -> Iterator[Finding]:
         if STARTS_SOMETHING.match(path.name):
             if problem := check_start(line):
                 yield Finding(problem[0], file, number, problem[1])
+            if image := SANIC_IMAGE.search(line):
+                old = image[1] and int(image[1]) < OLDEST_PYTHON
+                what = needs if old else "Sanic itself: install oldman-sanic in it"
+                yield Finding(
+                    "change" if old else "look", file, number, f"{image[0]}: {what}"
+                )
             image = IMAGE.search(line)
             if image and int(image[1]) < OLDEST_PYTHON:
                 yield Finding("change", file, number, f"{image[0]}: {needs}")
         if REQUIREMENTS.match(path.name):
             if limit := UPPER_LIMIT.search(line):
-                newest = int(limit[2]) - (limit[1] == "<")
+                newest = int(limit[2] or limit[3]) - (limit[1] == "<")
                 if newest < OLDEST_PYTHON:
                     yield Finding("change", file, number, needs)
             pin = PIN.search(line)
@@ -364,6 +451,7 @@ def check_text(path: Path, file: str) -> Iterator[Finding]:
 def check(root: Path) -> list[Finding]:
     oldman_sanic.install()
     findings: list[Finding] = []
+    code: dict[str, Path] = {}
     for directory, directories, files in os.walk(root):
         directories[:] = sorted(
             name
@@ -376,12 +464,13 @@ def check(root: Path) -> list[Finding]:
             path = Path(directory, name)
             file = str(path.relative_to(root))
             if name.endswith(".py"):
-                findings += check_code(path, file)
+                code[file] = path
             if name == ".python-version" or (
                 STARTS_SOMETHING.match(name) or REQUIREMENTS.match(name)
             ):
                 findings += check_text(path, file)
-    return findings
+    findings += check_code(code)
+    return sorted(findings, key=lambda each: (each.file, each.line))
 
 
 def main(arguments: list[str] | None = None) -> int:

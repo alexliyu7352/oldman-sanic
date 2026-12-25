@@ -40,6 +40,11 @@ def test_nothing_to_change(check):
         "other.py": "import subprocess\nsubprocess.run([], ssl=1)\n",
         "Dockerfile": "FROM python:3.12-slim\nRUN pip install sanic uvicorn\n"
         'CMD ["sanic", "good:app", "--workers", "4"]\n',
+        "typed.py": "from typing import TYPE_CHECKING\nfrom sanic import Sanic\n"
+        "if TYPE_CHECKING:\n    from sanic.asgi import ASGIApp\n",
+        "older.py": "try:\n    from sanic import Sanic\nexcept ImportError:\n"
+        "    from sanic.app_of_2019 import Sanic\n",
+        "library/pyproject.toml": 'requires-python = "~=3.10"\n',
         "requirements.txt": "sanic==25.12.1\nsanic-ext==24.12.0\n",
         "pyproject.toml": 'requires-python = ">=3.10,<3.15"\n',
         ".venv/pyvenv.cfg": "",
@@ -63,6 +68,9 @@ CODE = [
     ("print(request.conn_info.ssl)", "change", "TLS"),
     ("print(request.transport)", "look", "native host"),
     ("uvicorn.run(app)", "change", "not an ASGI application"),
+    ("app.config.INSPECTOR = True", "look", "no inspector"),
+    ("app.config.LOCAL_TLS_CERT = 'c'", "change", "TLS"),
+    ("app.signal(Event.HTTP_LIFECYCLE_READ_BODY)(f)", "look", "lifecycle.read_body"),
     ("app.signal('http.lifecycle.send')(f)", "look", "http.lifecycle.send"),
     ("other = Sanic('x', inspector=True)", "look", "no inspector"),
     ("def f(server: Sanic): server.run(ssl=1)", "change", "TLS"),
@@ -89,7 +97,18 @@ FILES = [
         "change",
         "not an ASGI",
     ),
+    (
+        "run.sh",
+        "sanic a:app -p $PORT -w ${WORKERS:-4} --daemon",
+        "change",
+        "background",
+    ),
+    ("run.sh", "exec sanic a.app --cert c.pem", "change", "TLS"),
+    ("Dockerfile", "FROM sanicframework/sanic:3.9-latest", "change", "Python 3.12"),
+    ("Dockerfile", "FROM sanicframework/sanic", "look", "install oldman-sanic"),
     ("requirements.txt", "sanic[ext]==23.6.0", "look", "Sanic 23.6"),
+    ("pyproject.toml", 'sanic = "^21.9"', "look", "Sanic 21.9"),
+    ("pyproject.toml", 'requires-python = "~=3.10.1"', "change", "3.12"),
     ("pyproject.toml", 'requires-python = ">=3.8,<3.12"', "change", "3.12"),
     (".python-version", "3.11.4", "change", "3.12"),
     ("broken.py", "def", "look", "cannot be read"),
@@ -101,6 +120,53 @@ def test_files(check, name, line, kind, text):
     status, [found] = check({name: line + "\n"})
     assert found[:3] == (kind, name, 1) and text in found[3]
     assert status == (kind == "change")
+
+
+def test_a_command_over_several_lines(check):
+    file = "FROM python:3.13\nCMD sanic a:app \\\n  --workers 2 \\\n  --cert c.pem\n"
+    status, [found] = check({"Dockerfile": file})
+    assert (status, found[2]) == (1, 4) and "TLS" in found[3]
+
+
+@pytest.mark.parametrize("module", ["server", "package/server", "server/__init__"])
+def test_an_application_of_another_module(check, module):
+    main = f"from {module.split('/')[0]} import app\n"
+    if module.startswith("package"):
+        main = "from package.server import app\n"
+    status, found = check(
+        {
+            f"{module}.py": "from sanic import Sanic\napp = Sanic('x')\n",
+            "main.py": main + "app.run(ssl=1, version=3)\n",
+            "asgi.py": "import uvicorn\nuvicorn.run('server:app')\n",
+        }
+    )
+    assert status == 1
+    assert [each[:3] for each in found] == [
+        ("change", "asgi.py", 2),
+        ("change", "main.py", 2),
+        ("change", "main.py", 2),
+    ]
+
+
+def test_files_that_cannot_be_read(check, tmp_path):
+    (tmp_path / ".#a.py").symlink_to("nowhere")
+    (tmp_path / "Procfile").symlink_to("nowhere")
+    secret = tmp_path / "secret.py"
+    secret.write_text("x = 1")
+    secret.chmod(0)
+    files = {
+        "deep.py": "x = " + "+".join(["1"] * 5000) + "\n",
+        "server.py": "from sanic import asgi\n",
+    }
+    status, found = check(files)
+    assert status == 1
+    assert [each[:2] for each in found] == [
+        ("look", ".#a.py"),
+        ("look", "Procfile"),
+        ("look", "deep.py"),
+        ("look", "secret.py"),
+        ("change", "server.py"),
+    ]
 
 
 def test_an_import_that_may_fail_is_the_programs_business(check):
