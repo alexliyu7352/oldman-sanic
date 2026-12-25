@@ -57,7 +57,10 @@ class Finder:
     def find_spec(name, path=None, target=None):
         """Imports nothing: Python calls it holding the lock of all imports,
         and another thread's import would wait for this one, and this one for
-        it. It may also be only a question, from importlib.util.find_spec()."""
+        it. It may also be only a question, from importlib.util.find_spec().
+        For a module that is not there this raises, instead of the None that
+        such a question expects: an import is by far the more common, and
+        its message says what is missing."""
         if name.partition(".")[0] not in ROOTS:
             return None
         for module, what in REMOVED.items():

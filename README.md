@@ -38,7 +38,7 @@ reads the Python files, Dockerfiles, units and requirements of a project and lis
 - The modules `sanic`, `sanic_routing` and `sanic_testing`, with Sanic's names (`SanicException`, `SanicTestClient`) and version (25.12.1).
 - Settings from `SANIC_*` variables. The settings that only oldman-server has are read from `OLDMAN_SERVER_*` too. `CORS_*`, `PRELOAD` and `TRUSTED_PROXIES` in the application's configuration belong to the application and its extensions; oldman-server's settings of these names are read from `OLDMAN_SERVER_*` only.
 - Loggers under Sanic's names (`sanic.root`, `sanic.access`, ...), so an existing logging configuration applies.
-- `json()` and `request.json` with everything ujson takes: integers beyond 64 bits, named tuples, `__json__()`, `indent=`. Two values are written differently: NaN and infinity become `null`, and a member of an Enum becomes its value even if the Enum has a `__json__()`.
+- `json()` and `request.json` with everything ujson takes: integers beyond 64 bits, named tuples, `__json__()`, `indent=`. The text of a response may differ where its meaning does not: characters outside ASCII are sent as UTF-8, not as `\u` escapes. Two values are written differently: NaN and infinity become `null`, and a member of an Enum becomes its value even if the Enum has a `__json__()`.
 - Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration.
 - The processes of Sanic: the main process, one for each worker, and those started with `app.manager.manage()`.
 - The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
@@ -55,7 +55,7 @@ reads the Python files, Dockerfiles, units and requirements of a project and lis
 | The inspector, `--daemon`, `sanic app status` | systemd or another process manager |
 | The startup banner, the interactive shell | |
 
-TLS, HTTP/3, ASGI, directory listings and the background mode are refused with a message that says why. The inspector's settings and the options of the banner and the shell have no effect. `oldman-sanic check` lists where a project's Python files use any of these.
+TLS, HTTP/3 (`--http 3`, `version=3`), ASGI, directory listings and the background mode are refused with a message that says why. The inspector's settings and the options of the banner and the shell have no effect. `oldman-sanic check` lists where a project's Python files use any of these.
 
 Some things behave differently on purpose, such as `HEAD` and `OPTIONS`, which every route answers. They are listed in [Differences from Sanic](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md). Those most likely to be noticed:
 
