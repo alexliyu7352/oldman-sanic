@@ -162,12 +162,15 @@ def test_the_switch_and_the_explicit_start(run):
     assert result.stdout == "True\n", result.stderr
 
 
-# Not asyncio: importing that in several threads fails at times without Sanic too.
-@pytest.mark.parametrize("other", ["xmlrpc.client", "sanic_routing", "sanic.response"])
+@pytest.mark.parametrize(
+    "other", ["xmlrpc.client", "sanic_routing", "sanic.response", "oldman_server"]
+)
 def test_another_thread_imports_at_the_same_time(run, other):
-    # Python asks for a module with the lock of all imports held.
+    # Python asks for a module with the lock of all imports held. The modules
+    # of its own that import each other are there before: several threads that
+    # import typing or asyncio fail at times, with Sanic itself as well.
     source = (
-        "import importlib, threading\n"
+        "import asyncio, importlib, logging, threading, typing\n"
         f"load = lambda: importlib.import_module({other!r})\n"
         "threads = [threading.Thread(target=load) for _ in range(4)]\n"
         "for thread in threads: thread.start()\n"
@@ -194,9 +197,30 @@ def test_asking_for_sanic_does_not_load_it(run):
         "spec.loader.exec_module(module)\n"
         "print('oldman_server' in sys.modules, module.Sanic.__name__)\n"
         "import sanic.exceptions\n"
-        "print(sanic.exceptions.NotFound.__name__)\n"
+        "print(sanic.exceptions.NotFound.__name__, module.Request.__name__)\n"
     )
-    assert result.stdout == "True\nFalse False\nFalse Sanic\nNotFound\n", result.stderr
+    assert result.stdout == "True\nFalse False\nFalse Sanic\nNotFound Request\n", (
+        result.stderr
+    )
+
+
+def test_a_module_is_found_before_the_one_it_is_in(run):
+    # What Python 3.12 and 3.13 ask while another thread imports that one.
+    result = run(
+        "import sys\n"
+        "from oldman_sanic._startup import Finder\n"
+        "for name in ('sanic.log', 'sanic.server.protocols.http_protocol'):\n"
+        "    print(Finder.find_spec(name).name, 'oldman_server' in sys.modules)\n"
+        "for name in ('sanic.none.such', 'sanic.log.socket'):\n"
+        "    try: Finder.find_spec(name)\n"
+        "    except ModuleNotFoundError as error: print(error.name)\n"
+    )
+    assert result.stdout.splitlines() == [
+        "sanic.log False",
+        "sanic.server.protocols.http_protocol False",
+        "sanic.none.such",
+        "sanic.log.socket",
+    ], result.stderr
 
 
 def test_a_failed_import_is_tried_again_in_full(run):

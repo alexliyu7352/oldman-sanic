@@ -16,6 +16,7 @@ for name, logger in [*known.items()]:
     if name.startswith("sanic.") and isinstance(logger, logging.Logger):
         known.setdefault(name.replace("sanic.", "oldman_server.", 1), logger)
 
+import oldman_server  # noqa: E402, F401 - waits for a thread that imports it
 from oldman_sanic import _json, _logs  # noqa: E402
 from oldman_server.exceptions import OldmanServerException  # noqa: E402
 from oldman_server.request import Request  # noqa: E402

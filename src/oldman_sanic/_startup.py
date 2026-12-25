@@ -36,6 +36,19 @@ def real_name(name: str) -> str:
     return OWN.get(name) or ROOTS[root] + dot + rest
 
 
+def _find(name: str):
+    """The spec of a module of oldman-server's, which need not be loaded."""
+    parent = name.rpartition(".")[0]
+    if not parent:
+        return PathFinder.find_spec(name)
+    if parent in sys.modules:
+        path = getattr(sys.modules[parent], "__path__", None)
+    else:
+        found = _find(parent)
+        path = found and found.submodule_search_locations
+    return PathFinder.find_spec(name, path) if path else None
+
+
 class Finder:
     """In front of the other finders, for Sanic's own package may be installed
     too (its plugins require it)."""
@@ -61,10 +74,7 @@ class Finder:
             return spec
         if name in OWN or name in ROOTS:
             return ModuleSpec(name, Finder, is_package=name in ROOTS)
-        real = real_name(name)
-        # Imported with the module in front of it.
-        parent = sys.modules.get(real.rpartition(".")[0])
-        found = PathFinder.find_spec(real, getattr(parent, "__path__", ()))
+        found = _find(real_name(name))
         if found is None:
             # Never Sanic's own module, among oldman-server's.
             raise ModuleNotFoundError(

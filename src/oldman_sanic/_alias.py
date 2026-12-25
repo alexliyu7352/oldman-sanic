@@ -3,6 +3,7 @@ oldman-server's. What this package replaces is an attribute of the module in
 front; what it changes in oldman-server itself is in _prepare."""
 
 import importlib
+from functools import partial
 from types import ModuleType
 
 from oldman_sanic import SANIC_VERSION
@@ -146,5 +147,7 @@ def fill(module: Alias) -> None:
 
     real = importlib.import_module(real_name(module.__name__))
     module.__dict__["_real"] = real
+    # Python 3.12's LazyLoader makes an ordinary module of this one.
+    module.__dict__["__getattr__"] = partial(Alias.__getattr__, module)
     module.__dict__["__file__"] = real.__file__
     module.__dict__.update(_replaced(module.__name__))
