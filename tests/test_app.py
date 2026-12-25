@@ -117,6 +117,23 @@ def test_every_response_has_the_same_json(monkeypatch, make, native):
         assert "secret" not in response.text
 
 
+@pytest.mark.parametrize("native", ["true", "false"])
+def test_an_encoder_for_the_whole_application(run, native):
+    result = run(
+        """
+from sanic import Sanic
+from sanic.response import JSONResponse, json
+
+app = Sanic("Own", dumps=lambda value: '"own"')
+app.get("/a", name="a")(lambda request: json({}))
+app.get("/b", name="b")(lambda request: JSONResponse({}))
+print(*(app.test_client.get(path)[1].text for path in ("/a", "/b")))
+""",
+        env={"OLDMAN_SERVER_NATIVE_SERVER": native},
+    )
+    assert result.stdout.endswith('"own" "own"\n'), result.stderr
+
+
 def test_json_options_and_own_encoders(app):
     @app.get("/")
     async def options(request):
