@@ -162,7 +162,8 @@ def test_the_switch_and_the_explicit_start(run):
     assert result.stdout == "True\n", result.stderr
 
 
-@pytest.mark.parametrize("other", ["asyncio", "sanic_routing", "sanic.response"])
+# Not asyncio: importing that in several threads fails at times without Sanic too.
+@pytest.mark.parametrize("other", ["xmlrpc.client", "sanic_routing", "sanic.response"])
 def test_another_thread_imports_at_the_same_time(run, other):
     # Python asks for a module with the lock of all imports held.
     source = (
