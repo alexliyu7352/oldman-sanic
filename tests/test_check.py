@@ -122,6 +122,18 @@ def test_files(check, name, line, kind, text):
     assert status == (kind == "change")
 
 
+def test_an_enum_with_its_own_json(check):
+    source = (
+        "import enum\nclass {0}(enum.{1}):\n    RED = 1\n"
+        "    def __json__(self): return '1'\n"
+    )
+    status, [found] = check(
+        {"a.py": source.format("Color", "Enum"), "b.py": source.format("N", "IntEnum")}
+    )
+    assert (status, found[:3]) == (0, ("look", "a.py", 4))
+    assert "Color.__json__() is not used" in found[3]
+
+
 def test_a_command_over_several_lines(check):
     file = "FROM python:3.13\nCMD sanic a:app \\\n  --workers 2 \\\n  --cert c.pem\n"
     status, [found] = check({"Dockerfile": file})

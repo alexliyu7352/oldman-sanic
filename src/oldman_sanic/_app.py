@@ -8,13 +8,11 @@ from importlib import import_module
 from inspect import isawaitable
 
 import oldman_server
-import orjson
 from oldman_server import OldmanServer
 from oldman_server.exceptions import OldmanServerException
 from oldman_server.log import error_logger
-from oldman_server.request import Request
 
-from oldman_sanic import _environment, _json, _logs
+from oldman_sanic import _environment, _logs
 from oldman_sanic._removed import (
     ATTRIBUTES,
     PROXY,
@@ -161,8 +159,7 @@ class Sanic(OldmanServer, metaclass=_Meta):
             log_config=log_config or _logs.DEFAULTS,
             configure_logging=configure_logging,
             dumps=dumps,
-            # For every application of the process: one's own stays.
-            loads=loads or (_json.loads if Request._loads is orjson.loads else None),
+            loads=loads,
         )
         if inspector or inspector_class or config.INSPECTOR:
             error_logger.warning(

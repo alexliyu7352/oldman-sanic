@@ -177,6 +177,22 @@ class Code(ast.NodeVisitor):
         for each in (node.test, *node.orelse):
             self.visit(each)
 
+    def visit_ClassDef(self, node):
+        enum = any(
+            re.search(r"(Enum|Flag)$", ast.unparse(base))
+            and not re.search(r"(Int|Str)Enum$", ast.unparse(base))
+            for base in node.bases
+        )
+        for each in node.body if enum else ():
+            if getattr(each, "name", None) in ("__json__", "toDict"):
+                self.add(
+                    "look",
+                    each,
+                    f"{node.name}.{each.name}() is not used: the JSON of an Enum's "
+                    "member is its value",
+                )
+        self.generic_visit(node)
+
     # Which names are applications.
 
     def visit_Assign(self, node):

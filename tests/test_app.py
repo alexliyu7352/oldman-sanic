@@ -2,14 +2,16 @@
 
 import json as std_json
 from collections import namedtuple
+from dataclasses import dataclass
 
 import oldman_server
 import pytest
+import ujson
 from conftest import SERVERS
 from sanic import Blueprint, Sanic
 from sanic.config import Config
 from sanic.exceptions import SanicException
-from sanic.response import json, json_dumps, text
+from sanic.response import JSONResponse, json, json_dumps, text
 
 
 @pytest.fixture
@@ -54,6 +56,57 @@ def test_json_takes_what_ujson_takes(app, value, expected):
     _, response = app.test_client.get("/")
     assert response.text == expected
     assert response.headers["content-type"] == "application/json"
+
+
+@dataclass
+class User:
+    name: str
+    password: str
+
+    def __json__(self):
+        return std_json.dumps({"name": self.name})
+
+
+@dataclass
+class Account:
+    name: str
+    password: str
+
+    def toDict(self):
+        return {"name": self.name}
+
+
+RESPONSES = {
+    "json": json,
+    "JSONResponse": JSONResponse,
+    "set_body": lambda value: _set_body(value),
+}
+
+
+def _set_body(value):
+    response = json({})
+    response.set_body(value)
+    return response
+
+
+@pytest.mark.parametrize("native", ["true", "false"])
+@pytest.mark.parametrize("make", RESPONSES)
+def test_every_response_has_the_same_json(monkeypatch, make, native):
+    monkeypatch.setenv("OLDMAN_SERVER_NATIVE_SERVER", native)
+    Sanic._app_registry.clear()
+    values = [User("a", "secret"), {"u": [User("a", "secret")]}, [2**70, "\ud800"]]
+    values += [Account("a", "secret"), Point(1, 2), {1: None, "f": 0.1}, "é/"]
+    app = Sanic("same")
+
+    @app.get("/<index:int>")
+    async def one(request, index):
+        return RESPONSES[make](values[index])
+
+    for index, value in enumerate(values):
+        _, response = app.test_client.get(f"/{index}")
+        assert response.status == 200, value
+        assert std_json.loads(response.text) == std_json.loads(ujson.dumps(value))
+        assert "secret" not in response.text
 
 
 def test_json_options_and_own_encoders(app):

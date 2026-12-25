@@ -16,9 +16,10 @@ for name, logger in [*known.items()]:
     if name.startswith("sanic.") and isinstance(logger, logging.Logger):
         known.setdefault(name.replace("sanic.", "oldman_server.", 1), logger)
 
-from oldman_sanic import _logs  # noqa: E402
+from oldman_sanic import _json, _logs  # noqa: E402
 from oldman_server.exceptions import OldmanServerException  # noqa: E402
 from oldman_server.request import Request  # noqa: E402
+from oldman_server.response import BaseHTTPResponse  # noqa: E402
 from oldman_server.worker.manager import WorkerManager  # noqa: E402
 from oldman_server.worker.process import Worker  # noqa: E402
 
@@ -47,6 +48,8 @@ def with_stream_id(init):
 
 _logs.rename()
 Request.__init__ = with_stream_id(Request.__init__)
+BaseHTTPResponse._dumps = _json.dumps
+Request._loads = _json.loads
 # Some applications act in one worker only, by its name.
 Worker.WORKER_PREFIX = "Sanic"
 WorkerManager.MAIN_NAME = "Sanic-Main"
