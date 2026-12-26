@@ -96,8 +96,10 @@ class Extend:
         app.ctx._dependencies = SimpleNamespace()
 
         if not isinstance(config, Config):
-            config = Config.from_dict(config or {})
-        self.config = add_fallback_config(app, config, **kwargs)
+            config = Config.from_dict({**(config or {}), **kwargs})
+        else:
+            config.update({key.upper(): value for key, value in kwargs.items()})
+        self.config = add_fallback_config(app, config)
 
         extensions = extensions or []
         if built_in_extensions:
