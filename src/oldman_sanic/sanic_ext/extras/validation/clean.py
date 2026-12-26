@@ -17,11 +17,27 @@ def clean_data(
     model: type[object],
     data: dict[str, Any],
 ) -> dict[str, Any]:
+    """A query or a form has a list for each name. A list of one value is
+    given to the model as this value, except for a field of the type list[...].
+    A validator can count on that, for example one that splits a text."""
+    hints = get_type_hints(model)
+    return {
+        key: _coerce(hints.get(key, None), value)
+        for key, value in data.items()
+    }
+
+
+def keep_lists(
+    model: type[object],
+    data: dict[str, Any],
+) -> dict[str, Any]:
+    """With the lists of all fields that take many values: what is left if
+    the model has refused the single values."""
     hints = get_type_hints(model)
     for alias, name in _aliases(model):
         hints.setdefault(alias, hints.get(name))
     return {
-        key: _coerce(hints.get(key, None), value)
+        key: value if _takes_many(hints.get(key)) else _coerce(None, value)
         for key, value in data.items()
     }
 
@@ -44,9 +60,9 @@ def _aliases(model: type[object]):
 
 def _coerce(param_type: Optional[Type], value: Any) -> Any:
     if (
-        isinstance(value, list)
+        get_origin(param_type) is not list
+        and isinstance(value, list)
         and len(value) == 1
-        and not _takes_many(param_type)
     ):
         value = value[0]
 

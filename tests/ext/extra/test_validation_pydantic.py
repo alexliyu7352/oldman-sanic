@@ -1,4 +1,4 @@
-from typing import Any, List, Optional, Union
+from typing import Annotated, Any, List, Optional, Union
 from unittest import mock
 
 import pydantic
@@ -289,6 +289,53 @@ class OneOrMany(pydantic.BaseModel):
 )
 async def test_a_list_with_a_single_value(model, args, expected):
     """`?tags=a` for a field that takes many values, whatever its type is."""
+    request = mock.Mock(spec=Request, args=args)
+    kwargs = await validate(query=model)(dummy_handler)(request)
+
+    assert kwargs["query"].tags == expected
+
+
+def _split(value):
+    return value.split(",") if isinstance(value, str) else value
+
+
+class Split(pydantic.BaseModel):
+    tags: Optional[list[str]] = None
+
+    @pydantic.field_validator("tags", mode="before")
+    @classmethod
+    def split(cls, value):
+        return _split(value)
+
+
+class SplitSet(pydantic.BaseModel):
+    tags: Annotated[set[int], pydantic.BeforeValidator(_split)]
+
+
+class SplitAlias(pydantic.BaseModel):
+    tags: Annotated[
+        list[str],
+        pydantic.BeforeValidator(lambda value: value.split(",")),
+        pydantic.Field(alias="Tags"),
+    ]
+
+
+class InJson(pydantic.BaseModel):
+    tags: Optional[pydantic.Json[list[int]]] = None
+
+
+@pytest.mark.parametrize(
+    "model,args,expected",
+    (
+        (Split, {"tags": ["a,b"]}, ["a", "b"]),
+        (Split, {"tags": ["a", "b"]}, ["a", "b"]),
+        (SplitSet, {"tags": ["1,2"]}, {1, 2}),
+        (SplitAlias, {"Tags": ["a,b"]}, ["a", "b"]),
+        (InJson, {"tags": ["[1, 2]"]}, [1, 2]),
+    ),
+)
+async def test_a_field_that_takes_many_from_a_text(model, args, expected):
+    """Its validator gets the text of a single value, not a list."""
     request = mock.Mock(spec=Request, args=args)
     kwargs = await validate(query=model)(dummy_handler)(request)
 
