@@ -142,6 +142,44 @@ def _has_signal(app):
     )
 
 
+@pytest.mark.parametrize("before", ("nothing", "dependency", "handler"))
+def test_all_of_it_by_a_listener(app, caplog, before):
+    async def handler(_, one: Injected):
+        return text(type(one).__name__)
+
+    if before == "dependency":
+        app.ext.add_dependency(Injected)
+    elif before == "handler":
+        app.add_route(handler, "/other", name="other")
+
+    @app.before_server_start
+    async def add(app):
+        with app.amend():
+            app.add_route(handler, "/", name="late")
+        if before != "dependency":
+            app.ext.add_dependency(Injected)
+
+    _, response = app.test_client.get("/")
+    assert response.status == (500 if before == "nothing" else 200)
+    warned = "Nothing is injected in this process" in caplog.text
+    assert warned is (before == "nothing")
+
+
+def test_constant_of_a_listener(app):
+    """int is what a parameter of the path can be, but this is none."""
+
+    @app.before_server_start
+    async def add(app):
+        app.ext.add_constant("limit", 3)
+
+    @app.get("/<number:int>")
+    async def handler(_, number: int, limit: int):
+        return text(f"{number} {limit}")
+
+    _, response = app.test_client.get("/1")
+    assert response.text == "1 3"
+
+
 @pytest.mark.parametrize("websocket", (False, True))
 def test_dependencies_of_a_listener(app, websocket):
     """The signal is there for them, although nothing was registered yet."""

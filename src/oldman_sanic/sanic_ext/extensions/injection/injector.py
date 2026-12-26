@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sanic import Request, Sanic, Websocket
 from sanic.constants import HTTP_METHODS
+from sanic.log import logger
 from sanic_routing import Route
 
 from sanic_ext.config import PRIORITY
@@ -44,6 +45,17 @@ def add_injection(
                 if return_type := hints.get("return"):
                     router_types.add(return_type)
         injection_registry.finalize(app, constant_registry, router_types)
+        if (
+            not added
+            and (injection_registry.length or constant_registry.length)
+            and _any_may_be_injected(app)
+        ):
+            logger.warning(
+                "Nothing is injected in this process: both the first "
+                "dependency or constant and the only handlers with a "
+                "parameter for it were added by a listener. Add one of them "
+                "before the start of the server."
+            )
 
     injection_signal = app.ext.config.INJECTION_SIGNAL
     injection_priority = app.ext.config.INJECTION_PRIORITY
@@ -80,11 +92,7 @@ def add_injection(
         if not added and (
             injection_registry.length
             or constant_registry.length
-            or any(
-                _may_be_injected(app, route)
-                for route in app.router.routes
-                if not route.extra.static and ".openapi." not in route.name
-            )
+            or _any_may_be_injected(app)
         ):
             added = True
             app.signal(injection_signal, priority=injection_priority)(
@@ -92,6 +100,14 @@ def add_injection(
             )
 
     return finalize
+
+
+def _any_may_be_injected(app: Sanic) -> bool:
+    return any(
+        _may_be_injected(app, route)
+        for route in app.router.routes
+        if not route.extra.static and ".openapi." not in route.name
+    )
 
 
 def _may_be_injected(app: Sanic, route: Route) -> bool:

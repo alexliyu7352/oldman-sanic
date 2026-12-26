@@ -225,6 +225,6 @@ app.ext.add_dependency(Test[str], lambda: _singleton)
 
 An application that injects nothing pays nothing for this extension. If anything is added before the start, or if a handler has an argument that nothing else gives it, each request looks up whether its handler needs an object.
 
-A handler that is added with `app.amend()` in a listener gets its dependencies only if one of these conditions was true before the start.
+A handler that is added with `app.amend()` in a listener gets its dependencies only if one of these conditions was true before the start. Otherwise a warning is logged, and the requests to it fail with the status 500.
 
 <!-- from: guide/content/en/plugins/sanic-ext/injection.md, Sanic 25.12.1; not verified -->
