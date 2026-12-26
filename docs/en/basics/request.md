@@ -1,10 +1,12 @@
 # Request
 
-See API docs: [sanic.request](https://sanic.dev/api/sanic.request.html)
+The `sanic.request.Request` instance holds the information about a request. This page describes the parts of it that are used most.
 
-The [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) instance contains **a lot** of helpful information available on its parameters. Refer to the [API documentation](https://sanic.readthedocs.io/) for full details.
+As we saw in the section on [handlers](handlers.md), the first argument in a route handler is usually the `sanic.request.Request` object. The handler runs inside an [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) which is scheduled by the event loop. The handler is therefore executed in a context of its own, and the request object belongs to that handler's task.
 
-As we saw in the section on [handlers](handlers.md), the first argument in a route handler is usually the [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) object. Because Sanic is an async framework, the handler will run inside of a [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) and will be scheduled by the event loop. This means that the handler will be executed in an isolated context and the request object will be unique to that handler's task.
+> [!NOTE]
+> **Different from Sanic**
+> Every request has its own context. In Sanic, the requests of one connection share it, so that a [context variable](https://docs.python.org/3/library/contextvars.html) set in one is still set in the next.
 
 By convention, the argument is named `request`, but you can name it whatever you want. The name of the argument is not important. Both of the following handlers are valid.
 
@@ -20,7 +22,7 @@ async def atypical_use_case(req):
     return text("I said foo!")
 ```
 
-Annotating a request object is super simple.
+A request argument can be annotated.
 
 ```python
 from sanic.request import Request
@@ -32,9 +34,7 @@ async def typed_handler(request: Request):
 ```
 
 > [!TIP]
-> For your convenience, assuming you are using a modern IDE, you should leverage type annotations to help with code completion and documentation. This is especially helpful when using the `request` object as it has **MANY** properties and methods.
->
-> To see the full list of available properties and methods, refer to the [API documentation](https://sanic.dev/api/sanic.request.html).
+> For your convenience, assuming you are using a modern IDE, you should leverage type annotations to help with code completion and documentation. This is especially helpful when using the `request` object, as it has many properties and methods. Editors need [Sanic's own package](app.md#custom-typed-application) for this.
 
 ## Body
 
@@ -128,15 +128,15 @@ File(type='application/octet-stream', body=b'hello\n', name='TEST')
 
 ### Request context
 
-The `request.ctx` object is your playground to store whatever information you need to about the request. This lives only for the duration of the request and is unique to the request.
+The `request.ctx` object is the place to store any information about the request. It lives as long as the request and belongs to it alone.
 
-This can be constrasted with the `app.ctx` object which is shared across all requests. Be careful not to confuse them!
+The `app.ctx` object, in contrast, is shared by all requests. Do not confuse the two.
 
-The `request.ctx` object by default is a `SimpleNamespace` object allowing you to set arbitrary attributes on it. Sanic will not use this object for anything, so you are free to use it however you want without worrying about name clashes.
+The `request.ctx` object by default is a `SimpleNamespace` object on which you can set any attribute. The framework does not use this object for anything, so there are no names to avoid.
 
 ### Typical use case
 
-This is often used to store items like authenticated user details. We will get more into [middleware](middleware.md) later, but here is a simple example.
+It is often used to store things like the details of the authenticated user. Here is a simple example with [middleware](middleware.md).
 
 ```python
 @app.on_request
@@ -146,19 +146,19 @@ async def run_before_handler(request):
 @app.route('/hi')
 async def hi_my_name_is(request):
     if not request.ctx.user:
-        return text("Hmm... I don't know you)
+        return text("Hmm... I don't know you")
     return text(f"Hi, my name is {request.ctx.user.name}")
 ```
 
-As you can see, the `request.ctx` object is a great place to store information that you need to access in multiple handlers making your code more DRY and easier to maintain. But, as we will learn in the [middleware section](middleware.md), you can also use it to store information from one middleware that will be used in another.
+`request.ctx` is a good place for information that several handlers need, which keeps the code free of repetition. It can also carry information from one middleware to another, as the [middleware section](middleware.md) shows.
 
 ### Connection context
 
-Often times your API will need to serve multiple concurrent (or consecutive) requests to the same client. This happens, for example, very often with progressive web apps that need to query multiple endpoints to get data.
+An API often serves several requests of the same client, at the same time or one after another. Progressive web apps, for example, query several endpoints to get their data.
 
-The HTTP protocol calls for an easing of overhead time caused by the connection with the use of [keep alive headers](../running/configuration.md#keep_alive_timeout).
+HTTP can keep a connection open for further requests, which saves the time needed to set up a new one. See [keep alive](../running/configuration.md#keep_alive_timeout).
 
-When multiple requests share a single connection, Sanic provides a context object to allow those requests to share state.
+The requests that share a connection also share a context object, `request.conn_info.ctx`.
 
 ```python
 @app.on_request
@@ -169,7 +169,7 @@ async def increment_foo(request):
 
 @app.get("/")
 async def count_foo(request):
-    return text(f"request.conn_info.ctx.foo={request.conn_info.ctx.foo}")
+    return text(f"request.conn_info.ctx.foo={request.conn_info.ctx.foo}\n")
 ```
 
 ```bash
@@ -182,16 +182,16 @@ request.conn_info.ctx.foo=3
 > [!WARNING]
 > While this looks like a convenient place to store information between requests by a single HTTP connection, do not assume that all requests on a single connection came from a single end user. This is because HTTP proxies and load balancers can multiplex multiple connections into a single connection to your server.
 >
-> **DO NOT** use this to store information about a single user. Use the `request.ctx` object for that.
+> Do not use it to store information about a single user. Use the `request.ctx` object for that.
 
 ### Custom Request Objects
 
-As discussed in [application customization](app.md#custom-requests), you can create a subclass of [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) to add additional functionality to the request object. This is useful for adding additional attributes or methods that are specific to your application.
+As discussed in [application customization](app.md#custom-requests), you can create a subclass of `sanic.request.Request` to add additional functionality to the request object. This is useful for adding additional attributes or methods that are specific to your application.
 
 For example, imagine your application sends a custom header that contains a user ID. You can create a custom request object that will parse that header and store the user ID for you.
 
 ```python
-from sanic import Sanic, Request
+from sanic import Sanic, Request, text
 
 class CustomRequest(Request):
     def __init__(self, *args, **kwargs):
@@ -211,15 +211,20 @@ async def handler(request: CustomRequest):
 
 ### Custom Request Context
 
-By default, the request context (`request.ctx`) is a [`Simplenamespace`](https://docs.python.org/3/library/types.html#types.SimpleNamespace) object allowing you to set arbitrary attributes on it. While this is super helpful to reuse logic across your application, it can be difficult in the development experience since the IDE will not know what attributes are available.
+By default, the request context (`request.ctx`) is a [`SimpleNamespace`](https://docs.python.org/3/library/types.html#types.SimpleNamespace) object on which you can set any attribute. This is convenient for sharing logic across the application, but an IDE cannot know which attributes exist.
 
 To help with this, you can create a custom request context object that will be used instead of the default `SimpleNamespace`. This allows you to add type hints to the context object and have them be available in your IDE.
 
-Start by subclassing the [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) class to create a custom request type. Then, you will need to add a `make_context()` method that returns an instance of your custom context object. *NOTE: the `make_context` method should be a static method.*
+Subclass `sanic.request.Request` to create a custom request type, and give it a `make_context()` method that returns an instance of your context object. `make_context` should be a static method.
 
 ```python
+from dataclasses import dataclass
+
 from sanic import Sanic, Request
-from types import SimpleNamespace
+
+@dataclass
+class CustomContext:
+    user_id: str = None
 
 class CustomRequest(Request):
     def __init__(self, *args, **kwargs):
@@ -230,19 +235,15 @@ class CustomRequest(Request):
     def make_context() -> CustomContext:
         return CustomContext()
 
-@dataclass
-class CustomContext:
-    user_id: str = None
+app = Sanic("Example", request_class=CustomRequest)
 ```
 
 > [!NOTE]
-> This is a Sanic poweruser feature that makes it super convenient in large codebases to have typed request context objects. It is of course not required, but can be very helpful.
-
-*Added in v23.6*
+> Typed request context objects are optional. They are helpful mainly in large codebases.
 
 ## Parameters
 
-Values that are extracted from the path parameters are injected into the handler as argumets, or more specifically as keyword arguments. There is much more detail about this in the [Routing section](routing.md).
+Values that are extracted from the path parameters are passed to the handler as keyword arguments. The [routing section](routing.md) has more detail about this.
 
 ```python
 @app.route('/tag/<tag>')
@@ -275,7 +276,7 @@ Consider the example where we have a `/search` endpoint with a `q` parameter tha
 ```python
 @app.get("/search")
 async def search(request):
-   query = request.args.get("q")
+    query = request.args.get("q")
     if not query:
         return text("No query string provided")
     return text(f"Searching for: {query}")
@@ -322,9 +323,9 @@ key1=val1&key2=val2&key1=val3
 
 ## Current request getter
 
-Sometimes you may find that you need access to the current request in your application in a location where it is not accessible. A typical example might be in a `logging` format. You can use `Request.get_current()` to fetch the current request (if any).
+Sometimes you need the current request in a place that it is not passed to. A typical example is a `logging` format. You can use `Request.get_current()` to fetch the current request (if any).
 
-Remember, the request object is confined to the single [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) that is running the handler. If you are not in that task, there is no request object.
+The current request is known only in the [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) that runs the handler, and in tasks started from it. Elsewhere there is no request object, and `Request.get_current()` raises a `SanicException`.
 
 ```python
 import logging
@@ -356,12 +357,13 @@ def record_factory(*args, **kwargs):
 logging.setLogRecordFactory(record_factory)
 
 
-LOGGING_CONFIG_DEFAULTS["formatters"]["access"]["format"] = LOGGING_FORMAT
+LOGGING_CONFIG_DEFAULTS["formatters"]["access"] = {
+    "class": "logging.Formatter",
+    "format": LOGGING_FORMAT,
+}
 app = Sanic("Example", log_config=LOGGING_CONFIG_DEFAULTS)
 ```
 
-In this example, we are adding the `request.id` to every access log message.
+This example adds `request.id` to every access log message. The access log is off by default; turn it on with `--access-log` or `app.run(access_log=True)`.
 
-*Added in v22.6*
-
-<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

@@ -1,10 +1,8 @@
 # Sanic Application
 
-See API docs: [sanic.app](https://sanic.dev/api/sanic.app.html)
-
 ## Instance
 
-The most basic building block is the [`sanic.app.Sanic`](https://sanic.dev/api/sanic.app.html) instance. It is not required, but the custom is to instantiate this in a file called `server.py`.
+The basic building block of an application is the `Sanic` instance. By custom it is created in a file called `server.py`, although this is not required.
 
 ```python
 # /path/to/server.py
@@ -16,7 +14,7 @@ app = Sanic("MyHelloWorldApp")
 
 ## Application context
 
-Most applications will have the need to share/reuse data or objects across different parts of the code base. Sanic helps be providing the `ctx` object on application instances. It is a free space for the developer to attach any objects or data that should existe throughout the lifetime of the application.
+Most applications need to share data or objects between different parts of the code. For this the application instance has a `ctx` object, to which you can attach anything that should exist as long as the application does.
 
 The most common pattern is to attach a database instance to the application.
 
@@ -37,7 +35,7 @@ async def attach_db(app, loop):
 
 ## App Registry
 
-When you instantiate a Sanic instance, that can be retrieved at a later time from the Sanic app registry. This can be useful, for example, if you need to access your Sanic instance from a location where it is not otherwise accessible.
+A `Sanic` instance is entered in a registry when it is created, and can be fetched from there later. This is useful in places where the instance is not otherwise accessible.
 
 ```python
 # ./path/to/server.py
@@ -51,7 +49,7 @@ from sanic import Sanic
 app = Sanic.get_app("my_awesome_server")
 ```
 
-If you call `Sanic.get_app("non-existing")` on an app that does not exist, it will raise [`sanic.exceptions.SanicException`](https://sanic.dev/api/sanic.exceptions.html) by default. You can, instead, force the method to return a new instance of Sanic with that name.
+If you call `Sanic.get_app("non-existing")` on an app that does not exist, it raises `sanic.exceptions.SanicException` by default. You can instead have the method return a new instance with that name.
 
 ```python
 app = Sanic.get_app(
@@ -60,7 +58,7 @@ app = Sanic.get_app(
 )
 ```
 
-If there is **only one** Sanic instance registered, then calling `Sanic.get_app()` with no arguments will return that instance
+If there is **only one** `Sanic` instance registered, then calling `Sanic.get_app()` with no arguments returns that instance.
 
 ```python
 Sanic("My only app")
@@ -70,7 +68,7 @@ app = Sanic.get_app()
 
 ## Configuration
 
-Sanic holds the configuration in the `config` attribute of the `Sanic` instance. Configuration can be modified **either** using dot-notation **OR** like a dictionary.
+The configuration is held in the `config` attribute of the `Sanic` instance. Configuration can be modified either with dot notation or like a dictionary.
 
 ```python
 app = Sanic('myapp')
@@ -97,7 +95,7 @@ There is much [more detail about configuration](../running/configuration.md) lat
 
 ## Factory pattern
 
-Many of the examples in these docs will show the instantiation of the [`sanic.app.Sanic`](https://sanic.dev/api/sanic.app.html) instance in a file called `server.py` in the "global scope" (i.e. not inside a function). This is a common pattern for very simple "hello world" style applications, but it is often beneficial to use a factory pattern instead.
+Many of the examples in these docs will show the instantiation of the `Sanic` instance in a file called `server.py` in the "global scope" (i.e. not inside a function). This is a common pattern for very simple "hello world" style applications, but it is often beneficial to use a factory pattern instead.
 
 A "factory" is just a function that returns an instance of the object you want to use. This allows you to abstract the instantiation of the object, but also may make it easier to isolate the application instance.
 
@@ -106,35 +104,33 @@ A super simple factory pattern could look like this:
 ```python
 # ./path/to/server.py
 from sanic import Sanic
-from .path.to.config import MyConfig
-from .path.to.some.blueprint import bp
+from path.to.config import MyConfig
+from path.to.some.blueprint import bp
 
 
-def create_app(config=MyConfig) -> Sanic:
-    app = Sanic("MyApp", config=config)
+def create_app() -> Sanic:
+    app = Sanic("MyApp", config=MyConfig())
     app.blueprint(bp)
     return app
 ```
 
-When we get to running Sanic later, you will learn that the Sanic CLI can detect this pattern and use it to run your application.
+The `sanic` command recognizes a factory and calls it to get the application.
 
 ```sh
 sanic path.to.server:create_app
 ```
 
+A factory that has a parameter is given the parsed command line arguments in it.
+
 ## Customization
 
-The Sanic application instance can be customized for your application needs in a variety of ways at instantiation.
-
-For complete details, see the [API docs](https://sanic.dev/api/sanic.app.html).
+The application instance can be customized in several ways when it is created.
 
 ### Custom configuration
 
-This simplest form of custom configuration would be to pass your own object directly into that Sanic application instance
+The simplest form of custom configuration is to pass your own object to the application instance.
 
-If you create a custom configuration object, it is *highly* recommended that you subclass the [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html) option to inherit its behavior. You could use this option for adding properties, or your own set of custom logic.
-
-*Added in v21.6*
+If you create a custom configuration object, it is *highly* recommended that you subclass `sanic.config.Config` to inherit its behavior. You could use this option for adding properties, or your own set of custom logic.
 
 ```python
 from sanic.config import Config
@@ -148,6 +144,9 @@ app = Sanic(..., config=MyConfig())
 A useful example of this feature would be if you wanted to use a config file in a form that differs from what is [supported](../running/configuration.md#using-sanicupdate_config).
 
 ```python
+from typing import Any, Dict
+
+import toml
 from sanic import Sanic, text
 from sanic.config import Config
 
@@ -167,7 +166,8 @@ class TomlConfig(Config):
             upper_key = key.upper()
             if isinstance(value, list):
                 retval[upper_key] = [
-                    self._to_uppercase(item) for item in value
+                    self._to_uppercase(item) if isinstance(item, dict) else item
+                    for item in value
                 ]
             elif isinstance(value, dict):
                 retval[upper_key] = self._to_uppercase(value)
@@ -182,8 +182,6 @@ app = Sanic(toml_config.APP_NAME, config=toml_config)
 ### Custom context
 
 By default, the application context is a [`SimpleNamespace()`](https://docs.python.org/3/library/types.html#types.SimpleNamespace) that allows you to set any properties you want on it. However, you also have the option of passing any object whatsoever instead.
-
-*Added in v21.6*
 
 ```python
 app = Sanic(..., ctx=1)
@@ -200,9 +198,13 @@ class MyContext:
 app = Sanic(..., ctx=MyContext())
 ```
 
+> [!NOTE]
+> **Different from Sanic**
+> The object you pass is used even when it is empty. Sanic replaces an empty one, such as `{}`, with a `SimpleNamespace`.
+
 ### Custom requests
 
-It is sometimes helpful to have your own `Request` class, and tell Sanic to use that instead of the default. One example is if you wanted to modify the default `request.id` generator.
+It is sometimes helpful to have your own `Request` class, and have the application use it instead of the default. One example is if you wanted to modify the default `request.id` generator.
 
 > [!NOTE]
 > It is important to remember that you are passing the *class* not an instance of the class.
@@ -226,7 +228,7 @@ async def handler(request):
 
 ### Custom error handler
 
-See [exception handling](../best-practices/exceptions.md#custom-error-handling) for more
+See [exception handling](../best-practices/exceptions.md#custom-error-handling) for more.
 
 ```python
 from sanic.handlers import ErrorHandler
@@ -234,7 +236,7 @@ from sanic.handlers import ErrorHandler
 class CustomErrorHandler(ErrorHandler):
     def default(self, request, exception):
         ''' handles errors that have no error handlers assigned '''
-        # You custom error handling logic...
+        # Your custom error handling logic...
         return super().default(request, exception)
 
 app = Sanic(..., error_handler=CustomErrorHandler())
@@ -245,7 +247,10 @@ app = Sanic(..., error_handler=CustomErrorHandler())
 It may sometimes be necessary or desirable to provide a custom function that serializes an object to JSON data.
 
 ```python
+from functools import partial
+
 import ujson
+from sanic import Sanic
 
 dumps = partial(ujson.dumps, escape_forward_slashes=False)
 app = Sanic(__name__, dumps=dumps)
@@ -263,8 +268,6 @@ app = Sanic("MyApp", dumps=dumps)
 
 Similar to `dumps`, you can also provide a custom function for deserializing data.
 
-*Added in v22.9*
-
 ```python
 from orjson import loads
 
@@ -273,7 +276,10 @@ app = Sanic("MyApp", loads=loads)
 
 ### Custom typed application
 
-Beginning in v23.6, the correct type annotation of a default Sanic application instance is:
+> [!NOTE]
+> oldman-sanic creates the module `sanic` when it is imported. Type checkers and editors do not import it, and so do not find it. Install Sanic's own package as well, `pip install sanic`, and they read that one. It is not used when the application runs.
+
+The type annotation of a default application instance is:
 
 ```python
 sanic.app.Sanic[sanic.config.Config, types.SimpleNamespace]
@@ -281,12 +287,12 @@ sanic.app.Sanic[sanic.config.Config, types.SimpleNamespace]
 
 It refers to two generic types:
 
-1. The first is the type of the configuration object. It defaults to [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html), but can be any subclass of that.
-2. The second is the type of the application context. It defaults to [`SimpleNamespace()`](https://docs.python.org/3/library/types.html#types.SimpleNamespace), but can be **any object** as show above.
+1. The first is the type of the configuration object. It defaults to `sanic.config.Config`, but can be any subclass of that.
+2. The second is the type of the application context. It defaults to [`SimpleNamespace()`](https://docs.python.org/3/library/types.html#types.SimpleNamespace), but can be **any object** as shown above.
 
 Let's look at some examples of how the type will change.
 
-Consider this example where we pass a custom subclass of [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html) and a custom context object.
+Consider this example where we pass a custom subclass of `sanic.config.Config` and a custom context object.
 
 ```python
 from sanic import Sanic
@@ -345,7 +351,7 @@ from sanic.config import Config
 from myapp.context import MyContext
 from typing import TypeAlias
 
-MyApp = TypeAlias("MyApp", Sanic[Config, MyContext])
+MyApp: TypeAlias = Sanic[Config, MyContext]
 ```
 
 ```python
@@ -370,13 +376,11 @@ app = Sanic("myapp", config=MyConfig(), ctx=MyContext())
 add_listeners(app)
 ```
 
-*Added in v23.6*
-
 ### Custom typed request
 
-Sanic also allows you to customize the type of the request object. This is useful if you want to add custom properties to the request object, or be able to access your custom properties of a typed application instance.
+You can also customize the type of the request object. This is useful if you want to add custom properties to the request object, or be able to access your custom properties of a typed application instance.
 
-The correct, default type of a Sanic request instance is:
+The default type of a request instance is:
 
 ```python
 sanic.request.Request[
@@ -388,7 +392,7 @@ sanic.request.Request[
 It refers to two generic types:
 
 1. The first is the type of the application instance. It defaults to `sanic.app.Sanic[sanic.config.Config, types.SimpleNamespace]`, but can be any subclass of that.
-2. The second is the type of the request context. It defaults to `types.SimpleNamespace`, but can be **any object** as show above in [custom requests](#custom-requests).
+2. The second is the type of the request context. It defaults to `types.SimpleNamespace`, but can be **any object** as shown above in [custom requests](#custom-requests).
 
 Let's look at some examples of how the type will change.
 
@@ -445,6 +449,4 @@ async def handler(request: CustomRequest):
 
 See more information in the [custom request context](request.md#custom-request-context) section.
 
-*Added in v23.6*
-
-<!-- from: guide/content/en/guide/basics/app.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/app.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

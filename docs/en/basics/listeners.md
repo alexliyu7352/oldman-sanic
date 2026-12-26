@@ -1,25 +1,26 @@
 # Listeners
 
-Sanic provides you with eight (8) opportunities to inject an operation into the life cycle of your application server. This does not include the [signals](../advanced/signals.md), which allow further injection customization.
+Listeners run your code at fixed points in the life of the server: when it starts, before it stops, and when it reloads. The [signals](../advanced/signals.md) offer more points, down to the single request.
 
-There are two (2) that run **only** on your main Sanic process (ie, once per call to `sanic server.app`.)
+Three events happen **only** in the main process, once for each start of the server.
 
-- `main_process_start`
-- `main_process_stop`
+- `main_process_start`: before the worker processes are created
+- `main_process_ready`: when the [worker manager](../running/manager.md) is set up, as `app.manager`
+- `main_process_stop`: after all worker processes have ended
 
-There are also two (2) that run **only** in a reloader process if auto-reload has been turned on.
-
-- `reload_process_start`
-- `reload_process_stop`
-
-*Added `reload_process_start` and `reload_process_stop` in v22.3*
-
-There are four (4) that enable you to execute startup/teardown code as your server starts or closes.
+Four happen when a server process starts or stops, in each worker.
 
 - `before_server_start`
 - `after_server_start`
 - `before_server_stop`
 - `after_server_stop`
+
+Four more exist when automatic reload is on. The first two happen in the process that watches the files, once each. The other two happen around each reload.
+
+- `reload_process_start`
+- `reload_process_stop`
+- `before_reload_trigger`
+- `after_reload_trigger`: its listeners also receive the set of changed files, `async def changed(app, changed)`
 
 The life cycle of a worker process looks like this:
 
@@ -30,7 +31,7 @@ participant Process
 participant Worker
 participant Listener
 participant Handler
-Process->>Process: sanic server.app
+Process->>Process: sanic server:app
 loop
     Process->>Listener: @app.main_process_start
     Listener->>Handler: Invoke event handler
@@ -68,7 +69,7 @@ end
 Note over Process: exit
 ```
 
-The reloader process live outside of this worker process inside of a process that is responsible for starting and stopping the Sanic processes. Consider the following example:
+The reloader is a process of its own beside the workers. Consider the following example:
 
 ```python
 @app.reload_process_start
@@ -84,13 +85,11 @@ async def before_start(*_):
     print(">>>>>> before_start <<<<<<")
 ```
 
-If this application were run with auto-reload turned on, the `reload_start` function would be called once when the reloader process starts. The `main_start` function would also be called once when the main process starts. **HOWEVER**, the `before_start` function would be called once for each worker process that is started, and subsequently every time that a file is saved and the worker is restarted.
+With automatic reload on, `reload_start` is called once, when the reloader process starts, and `main_start` once, when the main process starts. `before_start` is called in each worker process when it starts, and again every time a file is saved and the workers are restarted.
 
 ## Attaching a listener
 
-The process to setup a function as a listener is similar to declaring a route.
-
-The currently running `Sanic()` instance is injected into the listener.
+A listener receives the running `Sanic` instance.
 
 ```python
 async def setup_db(app):
@@ -99,7 +98,7 @@ async def setup_db(app):
 app.register_listener(setup_db, "before_server_start")
 ```
 
-The `Sanic` app instance also has a convenience decorator.
+The same as a decorator:
 
 ```python
 @app.listener("before_server_start")
@@ -107,7 +106,7 @@ async def setup_db(app):
     app.ctx.db = await db_setup()
 ```
 
-Prior to v22.3, both the application instance and the current event loop were injected into the function. However, only the application instance is injected by default. If your function signature will accept both, then both the application and the loop will be injected as shown here.
+A listener with a second parameter also receives the event loop.
 
 ```python
 @app.listener("before_server_start")
@@ -115,7 +114,7 @@ async def setup_db(app, loop):
     app.ctx.db = await db_setup()
 ```
 
-You can shorten the decorator even further. This is helpful if you have an IDE with autocomplete.
+There is a decorator for each event, which an editor can complete.
 
 ```python
 @app.before_server_start
@@ -125,18 +124,18 @@ async def setup_db(app):
 
 ## Order of execution
 
-Listeners are executed in the order they are declared during startup, and reverse order of declaration during teardown
+At the start, listeners run in the order in which they were declared; at the stop, in the reverse of it.
 
-|                       | Phase           | Order   |
+| Event                 | Phase           | Order   |
 |-----------------------|-----------------|---------|
-| `main_process_start`  | main startup    | regular 🙂 ⬇️ |
-| `before_server_start` | worker startup  | regular 🙂 ⬇️ |
-| `after_server_start`  | worker startup  | regular 🙂 ⬇️ |
-| `before_server_stop`  | worker shutdown | 🙃 ⬆️ reverse |
-| `after_server_stop`   | worker shutdown | 🙃 ⬆️ reverse |
-| `main_process_stop`   | main shutdown   | 🙃 ⬆️ reverse |
+| `main_process_start`  | main startup    | as declared |
+| `before_server_start` | worker startup  | as declared |
+| `after_server_start`  | worker startup  | as declared |
+| `before_server_stop`  | worker shutdown | reverse |
+| `after_server_stop`   | worker shutdown | reverse |
+| `main_process_stop`   | main shutdown   | reverse |
 
-Given the following setup, we should expect to see this in the console if we run two workers.
+With the following listeners and two workers, the output is as shown below them.
 
 ```python
 @app.listener("before_server_start")
@@ -172,56 +171,41 @@ async def listener_8(app, loop):
     print("listener_8")
 ```
 
-```bash
-[pid: 1000000] [INFO] Goin' Fast @ http://127.0.0.1:9999
-[pid: 1000000] [INFO] listener_0
-[pid: 1111111] [INFO] listener_1
-[pid: 1111111] [INFO] listener_2
-[pid: 1111111] [INFO] listener_3
-[pid: 1111111] [INFO] listener_4
-[pid: 1111111] [INFO] Starting worker [1111111]
-[pid: 1222222] [INFO] listener_1
-[pid: 1222222] [INFO] listener_2
-[pid: 1222222] [INFO] listener_3
-[pid: 1222222] [INFO] listener_4
-[pid: 1222222] [INFO] Starting worker [1222222]
-[pid: 1111111] [INFO] Stopping worker [1111111]
-[pid: 1222222] [INFO] Stopping worker [1222222]
-[pid: 1222222] [INFO] listener_6
-[pid: 1222222] [INFO] listener_5
-[pid: 1222222] [INFO] listener_8
-[pid: 1222222] [INFO] listener_7
-[pid: 1111111] [INFO] listener_6
-[pid: 1111111] [INFO] listener_5
-[pid: 1111111] [INFO] listener_8
-[pid: 1111111] [INFO] listener_7
-[pid: 1000000] [INFO] listener_9
-[pid: 1000000] [INFO] Server Stopped
+```text
+listener_1
+listener_2
+listener_3
+listener_4
+listener_1
+listener_2
+listener_3
+listener_4
+listener_6
+listener_5
+listener_8
+listener_7
+listener_6
+listener_5
+listener_8
+listener_7
 ```
-In the above example, notice how there are three processes running:
 
-- `pid: 1000000` - The *main* process
-- `pid: 1111111` - Worker 1
-- `pid: 1222222` - Worker 2
-
-*Just because our example groups all of one worker and then all of another, in reality since these are running on separate processes, the ordering between processes is not guaranteed. But, you can be sure that a single worker will **always** maintain its order.*
+Each worker is a process of its own, so the lines of the two may be mixed. Within one worker the order is always the same.
 
 > [!TIP]
-> The practical result of this is that if the first listener in `before_server_start` handler setups a database connection, listeners that are registered after it can rely upon that connection being alive both when they are started and stopped.
+> If the first `before_server_start` listener opens a database connection and the first `after_server_stop` listener closes it, all listeners declared after them can use the connection, both at the start and at the stop.
 
 ### Priority
 
-In v23.12, the `priority` keyword argument was added to listeners. This allows for fine-tuning the order of execution of listeners. The default priority is `0`. Listeners with a higher priority will be executed first. Listeners with the same priority will be executed in the order they were registered. Furthermore, listeners attached to the `app` instance will be executed before listeners attached to a `Blueprint` instance.
+The `priority` argument changes the order. The default is `0`. The rules are, in this order:
 
-Overall the rules for deciding the order of execution are as follows:
+1. A higher priority first
+2. Listeners of the application before those of a blueprint
+3. The order of registration
 
-1. Priority in descending order
-2. Application listeners before Blueprint listeners
-3. Registration order
+For example, the program below prints:
 
-As an example, consider the following, which will print:
-
-```bash
+```text
 third
 bp_third
 second
@@ -263,13 +247,16 @@ async def fourth(app):
 app.blueprint(bp)
 ```
 
-## ASGI Mode
+## When a listener fails
 
-If you are running your application with an ASGI server, then make note of the following changes:
+The listeners of the server run in pairs. If a `before_server_start` listener raises, the server does not start, but the `after_server_stop` listeners still run. If an `after_server_start` listener raises, the server stops as usual, with the `before_server_stop` and `after_server_stop` listeners. What was opened at the start can therefore be closed reliably at the stop.
 
-- `reload_process_start` and `reload_process_stop` will be **ignored**
-- `main_process_start` and `main_process_stop` will be **ignored**
-- `before_server_start` will run as early as it can, and will be before `after_server_start`, but technically, the server is already running at that point
-- `after_server_stop` will run as late as it can, and will be after `before_server_stop`, but technically, the server is still running at that point
+> [!NOTE]
+> **Different from Sanic**
+> Sanic runs none of the stop listeners after a failed start. It also runs `main_process_stop` listeners in the order of declaration, not in reverse.
 
-<!-- from: guide/content/en/guide/basics/listeners.md, Sanic 25.12.1; not verified -->
+## ASGI
+
+oldman-sanic does not run under an ASGI server such as uvicorn or hypercorn, so the special rules that Sanic has for listeners there do not apply. The application is started with the `sanic` command or `app.run()`, and all events above happen.
+
+<!-- from: guide/content/en/guide/basics/listeners.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

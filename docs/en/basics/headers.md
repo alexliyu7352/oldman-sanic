@@ -1,17 +1,25 @@
 # Headers
 
-Request and response headers are available in the `Request` and `HTTPResponse` objects, respectively. They make use of the [`multidict` package](https://multidict.readthedocs.io/en/stable/multidict.html#cimultidict) that allows a single key to have multiple values.
+Request and response headers are available in the `Request` and `HTTPResponse` objects, respectively. Both are mappings of the [`multidict` package](https://multidict.readthedocs.io/en/stable/multidict.html#cimultidict), in which a single key can have several values.
+
+> [!NOTE]
+> **Different from Sanic**
+> `request.headers` is a `multidict.MultiMapping`, but not an instance of `CIMultiDict`, as it is in Sanic. `response.headers` is one.
 
 > [!TIP]
 > Header keys are converted to *lowercase* when parsed. Capitalization is not considered for headers.
 
 ## Request
 
-Sanic does attempt to do some normalization on request headers before presenting them to the developer, and also make some potentially meaningful extractions for common use cases.
+Request headers are normalized before your code sees them, and some values that are often needed are extracted from them.
 
 #### Tokens
 
-Authorization tokens in the form `Token <token>` or `Bearer <token>` are extracted to the request object: `request.token`.
+Authorization tokens in the form `Token <token>` or `Bearer <token>` are extracted to the request object as `request.token`. A value without a scheme is taken as the token.
+
+> [!NOTE]
+> **Different from Sanic**
+> The scheme is compared without regard to case. With another scheme, such as `Basic`, or with `Bearer` or `Token` and nothing after it, `request.token` is `None`. Sanic matches the case of the scheme, and returns the whole header for another scheme.
 
 ```python
 @app.route("/")
@@ -33,7 +41,7 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4
 
 ### Proxy headers
 
-Sanic has special handling for proxy headers. See the [proxy headers](../advanced/proxy-headers.md) section for more details.
+Proxy headers are handled specially. See the [proxy headers](../advanced/proxy-headers.md) section for more details.
 
 ### Host header and dynamic URL construction
 
@@ -64,7 +72,7 @@ async def handler(request):
 ```
 
 ```sh
-curl localhost:8000/hosts
+curl localhost:8000/hosts | jq
 {
   "effective host": "example.com",
   "host header": "localhost:8000",
@@ -78,7 +86,7 @@ curl localhost:8000/hosts
 All request headers are available on `request.headers`, and can be accessed in dictionary form. Capitalization is not considered for headers, and can be accessed using either uppercase or lowercase keys.
 
 ```python
-@app.route("/")
+@app.route("/headers")
 async def handler(request):
     return json(
         {
@@ -127,9 +135,9 @@ curl localhost:9999/headers -H "Foo: one" -H "FOO: two"|jq
 ```
 
 > [!TIP]
-> 💡 The request.headers object is one of a few types that is a dictionary with each value being a list. This is because HTTP allows a single key to be reused to send multiple values.
+> The `request.headers` object is one of a few types that is a dictionary with each value being a list. This is because HTTP allows a single key to be reused to send multiple values.
 >
-> Most of the time you will want to use the .get() or .getone() methods to access the first element and not a list. If you do want a list of all items, you can use .getall().
+> Most of the time you will want to use the `.get()` or `.getone()` methods to access the first element and not a list. If you do want a list of all items, you can use `.getall()`.
 
 ### Request ID
 
@@ -138,7 +146,7 @@ Often it is convenient or necessary to track a request by its `X-Request-ID` hea
 ```python
 @app.route("/")
 async def handler(request):
-    return text(request.id)
+    return text(str(request.id))
 ```
 
 ```sh
@@ -149,7 +157,7 @@ ABCDEF12345679
 
 ## Response
 
-Sanic will automatically set the following response headers (when appropriate) for you:
+The server sets the following response headers for you, where they apply:
 
 - `content-length`
 - `content-type`
@@ -170,9 +178,7 @@ async def add_csp(request, response):
     response.headers["content-security-policy"] = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self';base-uri 'self';form-action 'self'"
 ```
 
-A common [middleware](middleware.md) you might want is to add a `X-Request-ID` header to every response. As stated above: `request.id` will provide the ID from the incoming request. But, even if no ID was supplied in the request headers, one will be automatically supplied for you.
-
-[See API docs for more details](https://sanic.readthedocs.io/en/latest/sanic/api_reference.html#sanic.request.Request.id)
+A common [middleware](middleware.md) you might want is to add a `X-Request-ID` header to every response. As stated above: `request.id` will provide the ID from the incoming request. If the request has no such header, an ID is generated for it, a `uuid.UUID`.
 
 ```python
 @app.route("/")
@@ -188,11 +194,11 @@ async def add_request_id_header(request, response):
 curl localhost:8000 -i
 HTTP/1.1 200 OK
 X-Request-ID: 805a958e-9906-4e7a-8fe0-cbe83590431b
-content-length: 36
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 36
+Connection: keep-alive
 
 805a958e-9906-4e7a-8fe0-cbe83590431b
 ```
 
-<!-- from: guide/content/en/guide/basics/headers.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/headers.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

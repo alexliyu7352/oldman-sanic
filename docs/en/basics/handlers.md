@@ -1,47 +1,45 @@
 # Handlers
 
-The next important building block are your _handlers_. These are also sometimes called "views".
+The next important building block is the _handler_, sometimes also called a "view".
 
-In Sanic, a handler is any callable that takes at least a [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) instance as an argument, and returns either an [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) instance, or a coroutine that does the same.
+A handler is any callable that takes at least a `sanic.request.Request` instance as an argument, and returns either a `sanic.response.HTTPResponse` instance or a coroutine that does so.
 
-Huh? 😕
+In practice it is a function, either synchronous or asynchronous.
 
-It is a **function**; either synchronous or asynchronous.
-
-The job of the handler is to respond to an endpoint and do something. This is where the majority of your business logic will go.
+The handler answers the requests to an endpoint. Most of your application's logic goes here.
 
 ```python
+from sanic.response import HTTPResponse
+
 def i_am_a_handler(request):
     return HTTPResponse()
 
-async def i_am_ALSO_a_handler(request):
+async def i_am_also_a_handler(request):
     return HTTPResponse()
 ```
 
 Two more important items to note:
 
-1. You almost *never* will want to use [`sanic.response.HTTPresponse`](https://sanic.dev/api/sanic.response.html) directly. It is much simpler to use one of the [convenience methods](response.md#methods).
+1. You will rarely want to use `sanic.response.HTTPResponse` directly. It is much simpler to use one of the [convenience methods](response.md#methods).
 
     - `from sanic import json`
     - `from sanic import html`
     - `from sanic import redirect`
-    - *etc*
+    - and so on
 
 1. As we will see in [the streaming section](../advanced/streaming.md#response-streaming), you do not always need to return an object. If you use this lower-level API, you can control the flow of the response from within the handler, and a return object is not used.
 
 > [!TIP]
-> If you want to learn more about encapsulating your logic, checkout [class based views](../advanced/class-based-views.md). For now, we will continue forward with just function-based views.
+> If you want to learn more about encapsulating your logic, see [class based views](../advanced/class-based-views.md). The rest of this page uses function-based views only.
 
 ### A simple function-based handler
 
-The most common way to create a route handler is to decorate the function. It creates a visually simple identification of a route definition. We'll learn more about [routing soon](routing.md).
+The most common way to create a route handler is to decorate the function. The route definition is then easy to see. There is more about this in [routing](routing.md).
 
 Let's look at a practical example.
 
-- We use a convenience decorator on our app instance: `@app.get()`
-- And a handy convenience method for generating out response object: `text()`
-
-Mission accomplished 💪
+- We use a convenience decorator on the application instance: `@app.get()`
+- And a convenience method to create the response object: `text()`
 
 ```python
 from sanic import text
@@ -55,58 +53,50 @@ async def foo_handler(request):
 
 ## A word about _async_...
 
-It is entirely possible to write handlers that are synchronous.
+Handlers can be synchronous.
 
-In this example, we are using the _blocking_ `time.sleep()` to simulate 100ms of processing time. Perhaps this represents fetching data from a DB, or a 3rd-party website.
-
-Using four (4) worker processes and a common benchmarking tool:
-
-- **956** requests in 30.10s
-- Or, about **31.76** requests/second
+This example uses the _blocking_ `time.sleep()` to stand for 100 ms of work, such as a query to a database or a request to another website.
 
 ```python
+import time
+
+from sanic import text
+
 @app.get("/sync")
 def sync_handler(request):
     time.sleep(0.1)
     return text("Done.")
 ```
 
-Just by changing to the asynchronous alternative `asyncio.sleep()`, we see an incredible change in performance. 🚀
+While this handler sleeps, its worker process does nothing else. A worker therefore answers at most 10 such requests per second, and 20 requests sent to one worker at the same moment take 2 seconds in total.
 
-Using the same four (4) worker processes:
-
-- **115,590** requests in 30.08s
-- Or, about **3,843.17** requests/second
-
-🤯
+The asynchronous alternative is `asyncio.sleep()`.
 
 ```python
+import asyncio
+
 @app.get("/async")
 async def async_handler(request):
     await asyncio.sleep(0.1)
     return text("Done.")
 ```
 
-Okay... this is a ridiculously overdramatic result. And any benchmark you see is inherently very biased. This example is meant to over-the-top show the benefit of `async/await` in the web world. Results will certainly vary. Tools like Sanic and other async Python libraries are not magic bullets that make things faster. They make them _more efficient_.
+While one request is waiting, the worker goes on with the next one. The same 20 requests take 0.1 to 0.2 seconds in total.
 
-In our example, the asynchronous version is so much better because while one request is sleeping, it is able to start another one, and another one, and another one, and another one...
-
-But, this is the point! Sanic is fast because it takes the available resources and squeezes performance out of them. It can handle many requests concurrently, which means more requests per second.
+`async` and `await` do not make the work of a single request faster. They let a worker handle many requests at the same time while they wait, which means more requests per second. A handler that keeps the processor busy, or that calls a blocking function, gains nothing.
 
 > [!TIP]
-> **A common mistake!**
+> **A common mistake**
 >
-> Don't do this! You need to ping a website. What do you use? `pip install your-fav-request-library` 🙈
+> To request another website from a handler, do not use a blocking client library. Use a client that supports `async`/`await`, and prefer such libraries in general. If you need recommendations, check out [Awesome Sanic](https://github.com/mekicha/awesome-sanic).
 >
-> Instead, try using a client that is `async/await` capable. Your server will thank you. Avoid using blocking tools, and favor those that play well in the asynchronous ecosystem. If you need recommendations, check out [Awesome Sanic](https://github.com/mekicha/awesome-sanic).
->
-> Sanic uses [httpx](https://www.python-httpx.org/) inside of its testing package (sanic-testing) 😉.
+> The [test client](../sanic-testing/clients.md) is built on such a client, [httpx](https://www.python-httpx.org/).
 
 ---
 
 ## A fully annotated handler
 
-For those that are using type annotations...
+With type annotations:
 
 ```python
 from sanic.response import HTTPResponse, text
@@ -139,9 +129,9 @@ async def foo_handler(request):
     return text("I said foo!")
 ```
 
-In fact, as you will, there may be times when you **MUST** supply a name. For example, if you use two decorators on the same function, you will need to supply a name for at least one of them.
+Sometimes you have to supply a name. For example, if you use two decorators with different paths on the same function, at least one of them needs a name.
 
-If you do not, you will get an error and your app will not start. Names **must** be unique within your app.
+Without one, you get an error and the application does not start. Names must be unique within the application.
 
 ```python
 # Two handlers, same function,
@@ -154,4 +144,4 @@ async def foo(request, arg=None):
     return text("I said foo!")
 ```
 
-<!-- from: guide/content/en/guide/basics/handlers.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/handlers.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

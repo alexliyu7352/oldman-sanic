@@ -12,15 +12,13 @@ async def test(request):
 ```
 
 > [!TIP]
-> 💡 The `request.cookies` object is one of a few types that is a dictionary with each value being a `list`. This is because HTTP allows a single key to be reused to send multiple values.
+> The `request.cookies` object is one of a few types that is a dictionary with each value being a `list`. This is because HTTP allows a single key to be reused to send multiple values.
 >
 > Most of the time you will want to use the `.get()` method to access the first element and not a `list`. If you do want a `list` of all items, you can use `.getlist()`.
->
-> *Added in v23.3*
 
 ## Writing
 
-When returning a response, cookies can be set on the `Response` object: `response.cookies`. This object is an instance of `CookieJar` which is a special sort of dictionary that automatically will write the response headers for you.
+When returning a response, cookies can be set on the response object with `response.add_cookie()`. The cookies of a response are kept in `response.cookies`, an instance of `CookieJar`, which writes the `Set-Cookie` headers for you.
 
 ```python
 @app.route("/cookie")
@@ -35,24 +33,24 @@ async def test(request):
     return response
 ```
 
-Response cookies can be set like dictionary values and have the following parameters available:
+`add_cookie()` takes the name and the value of the cookie, and the following parameters:
 
 - `path: str` - The subset of URLs to which this cookie applies. Defaults to `/`.
-- `domain: str` - Specifies the domain for which the cookie is valid. An explicitly specified domain must always start with a dot.
+- `domain: str` - Specifies the domain for which the cookie is valid. A leading dot is not required.
 - `max_age: int` - Number of seconds the cookie should live for.
-- `expires: datetime` - The time for the cookie to expire on the client’s browser. Usually it is better to use max-age instead.
+- `expires: datetime` - The time for the cookie to expire on the client’s browser. Usually it is better to use `max_age` instead.
 - `secure: bool` - Specifies whether the cookie will only be sent via HTTPS. Defaults to `True`.
 - `httponly: bool` - Specifies whether the cookie cannot be read by JavaScript.
 - `samesite: str` - Available values: Lax, Strict, and None. Defaults to `Lax`.
 - `comment: str` - A comment (metadata).
 - `host_prefix: bool` - Whether to add the `__Host-` prefix to the cookie.
 - `secure_prefix: bool` - Whether to add the `__Secure-` prefix to the cookie.
-- `partitioned: bool` - Whether to mark the cookie as partitioned.
+- `partitioned: bool` - Whether to mark the cookie as partitioned. It requires `host_prefix=True`.
 
 To better understand the implications and usage of these values, it might be helpful to read the [MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies) on [setting cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie).
 
 > [!TIP]
-> By default, Sanic will set the `secure` flag to `True` to ensure that cookies are only sent over HTTPS as a sensible default. This should not be impactful for local development since secure cookies over HTTP should still be sent to `localhost`. For more information, you should read the [MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies) on [secure cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#Secure).
+> The `secure` flag is `True` by default, so that cookies are only sent over HTTPS. This should not be impactful for local development since secure cookies over HTTP should still be sent to `localhost`. For more information, you should read the [MDN documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies#restrict_access_to_cookies) on [secure cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#Secure).
 
 ## Deleting
 
@@ -72,12 +70,6 @@ async def test(request):
     return response
 ```
 
-*Don't forget to add `path` or `domain` if needed!*
+*Add `path` or `domain` if the cookie was set with them.*
 
-## Eating
-
-Sanic likes cookies
-
-🍪
-
-<!-- from: guide/content/en/guide/basics/cookies.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/cookies.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

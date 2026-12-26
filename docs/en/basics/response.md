@@ -3,10 +3,10 @@
 All [handlers](handlers.md) *usually* return a response object, and [middleware](middleware.md) may optionally return a response object.
 
 To clarify that statement:
-- unless the handler is a streaming endpoint handling its own pattern for sending bytes to the client, the return value must be an instance of [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) (to learn more about this exception see [streaming responses](../advanced/streaming.md#response-streaming)). In **most** use cases, you will need to return a response.
+- unless the handler is a streaming endpoint handling its own pattern for sending bytes to the client, the return value must be an instance of `sanic.response.HTTPResponse` (to learn more about this exception see [streaming responses](../advanced/streaming.md#response-streaming)). In **most** use cases, you will need to return a response.
 - if a middleware does return a response object, that will be used instead of whatever the handler would do (see [middleware](middleware.md) to learn more).
 
-A most basic handler would look like the following. The [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) object will allow you to set the status, body, and headers to be returned to the client.
+A very basic handler looks like the following. With an `HTTPResponse` object you set the status, body, and headers that are returned to the client.
 
 ```python
 from sanic import HTTPResponse, Sanic
@@ -34,7 +34,7 @@ from sanic import text
 
 @app.route("/")
 async def handler(request):
-    return text("Hi 😎")
+    return text("Hi")
 ```
 
 ### HTML
@@ -47,7 +47,7 @@ from sanic import html
 
 @app.route("/")
 async def handler(request):
-    return html('<!DOCTYPE html><html lang="en"><meta charset="UTF-8"><div>Hi 😎</div>')
+    return html('<!DOCTYPE html><html lang="en"><meta charset="UTF-8"><div>Hi</div>')
 ```
 
 ### JSON
@@ -63,9 +63,13 @@ async def handler(request):
     return json({"foo": "bar"})
 ```
 
-By default, Sanic ships with [`ujson`](https://github.com/ultrajson/ultrajson) as its JSON encoder of choice. If `ujson` is not installed, it will fall back to the standard library `json` module.
+The default encoder is [`orjson`](https://github.com/ijl/orjson). What it does not take, such as integers beyond 64 bits, named tuples and the argument `indent`, is encoded with [`ujson`](https://github.com/ultrajson/ultrajson). Both are installed with oldman-sanic.
 
-It is super simple to change this if you want.
+> [!NOTE]
+> **Different from Sanic**
+> Sanic encodes with `ujson` only. Here, characters outside ASCII are sent as UTF-8, not as `\u` escapes, and NaN and infinity are sent as `null`. Sanic writes `NaN` and `Infinity`, which are not valid JSON.
+
+You can use another encoder.
 
 ```python
 from sanic import json
@@ -95,16 +99,16 @@ async def handler(request):
     return await file("/path/to/whatever.png")
 ```
 
-Sanic will examine the file, and try and guess its mime type and use an appropriate value for the content type. You could be explicit, if you would like:
+The MIME type of the file is guessed and used as the content type. You can also set it yourself:
 
 ```python
-file("/path/to/whatever.png", mime_type="image/png")
+await file("/path/to/whatever.png", mime_type="image/png")
 ```
 
 You can also choose to override the file name:
 
 ```python
-file("/path/to/whatever.png", filename="super-awesome-incredible.png")
+await file("/path/to/whatever.png", filename="super-awesome-incredible.png")
 ```
 
 ### File Streaming
@@ -176,8 +180,7 @@ async def create_new(request):
 
 ## Returning JSON data
 
-Starting in v22.12, When you use the `sanic.json` convenience method, it will return a subclass of `HTTPResponse` called [`sanic.response.types.JSONResponse`](https://sanic.dev/api/sanic.response.html). This object will
-have several convenient methods available to modify common JSON body.
+The `sanic.json` convenience method returns a subclass of `HTTPResponse` called `sanic.response.types.JSONResponse`. It has methods to modify the JSON body.
 
 ```python
 from sanic import json
@@ -189,7 +192,7 @@ resp = json(...)
 - `resp.append(<value>)` - Append a value to the body like `list.append` (only works if the root JSON is an array)
 - `resp.extend(<value>)` - Extend a value to the body like `list.extend` (only works if the root JSON is an array)
 - `resp.update(<value>)` - Update the body with a value like `dict.update` (only works if the root JSON is an object)
-- `resp.pop()` - Pop a value like `list.pop` or `dict.pop` (only works if the root JSON is an array or an object)
+- `resp.pop(<key>)` - Remove and return the value at a key of an object, or at an index of an array, like `dict.pop` or `list.pop` (the argument is required)
 
 > [!WARNING]
 > The raw Python object is stored on the `JSONResponse` object as `raw_body`. While it is safe to overwrite this value with a new one, you should **not** attempt to mutate it. You should instead use the methods listed above.
@@ -197,16 +200,16 @@ resp = json(...)
 ```python
 resp = json({"foo": "bar"})
 
-# This is OKAY
+# This is okay
 resp.raw_body = {"foo": "bar", "something": "else"}
 
 # This is better
 resp.set_body({"foo": "bar", "something": "else"})
 
-# This is also works well
+# This also works well
 resp.update({"something": "else"})
 
-# This is NOT OKAY
+# This is not okay
 resp.raw_body.update({"something": "else"})
 ```
 
@@ -214,20 +217,18 @@ resp.raw_body.update({"something": "else"})
 # Or, even treat it like a list
 resp = json(["foo", "bar"])
 
-# This is OKAY
+# This is okay
 resp.raw_body = ["foo", "bar", "something", "else"]
 
 # This is better
 resp.extend(["something", "else"])
 
-# This is also works well
+# This also works well
 resp.append("something")
 resp.append("else")
 
-# This is NOT OKAY
+# This is not okay
 resp.raw_body.append("something")
 ```
 
-*Added in v22.9*
-
-<!-- from: guide/content/en/guide/basics/response.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/response.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
