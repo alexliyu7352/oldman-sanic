@@ -198,6 +198,7 @@ class ValidationConverter(DetailedConverter):
 | `RESPONSE_TIMEOUT` | `60` | How long a handler may take until its response starts, in seconds |
 | `UNIX_SOCKET_MODE` | `0o666` | Permissions of the unix socket that the server creates |
 | `USE_UVLOOP` | on, except on Windows | Use `uvloop` as the event loop |
+| `WEBSOCKET_HANDLER_GRACE` | `10` | A WebSocket handler that lets another task read the messages is cancelled so many seconds after the connection has ended and that task has finished; `0`: never |
 | `WEBSOCKET_MAX_SIZE` | `1048576` | Largest size of a WebSocket message, in bytes |
 | `WEBSOCKET_PING_INTERVAL` | `20` | A ping is sent to the client every so many seconds |
 | `WEBSOCKET_PING_TIMEOUT` | `20` | The connection is closed if the answer to a ping takes longer, in seconds |
@@ -205,7 +206,7 @@ class ValidationConverter(DetailedConverter):
 
 > [!NOTE]
 > **Different from Sanic**
-> `HTTP_AUTO_HEAD`, `HTTP_AUTO_OPTIONS`, `UNIX_SOCKET_MODE` and `WORKER_HEALTH_TIMEOUT` exist in oldman-sanic only. The settings of the startup banner (`MOTD`, `MOTD_DISPLAY`), the inspector (`INSPECTOR` and those that begin with `INSPECTOR_`) and TLS (`LOCALHOST`, `TLS_CERT_PASSWORD` and those that begin with `LOCAL_`) are accepted and do nothing.
+> `HTTP_AUTO_HEAD`, `HTTP_AUTO_OPTIONS`, `UNIX_SOCKET_MODE`, `WEBSOCKET_HANDLER_GRACE` and `WORKER_HEALTH_TIMEOUT` exist in oldman-sanic only. The settings of the startup banner (`MOTD`, `MOTD_DISPLAY`), the inspector (`INSPECTOR` and those that begin with `INSPECTOR_`) and TLS (`LOCALHOST`, `TLS_CERT_PASSWORD` and those that begin with `LOCAL_`) are accepted and do nothing.
 
 The server under oldman-sanic has more settings, whose names begin with `NATIVE_`: the number of its threads, the CPUs that it uses, its limits, and io_uring. [oldman-server's documentation](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings) lists them. They are set like the others, for example with the environment variable `SANIC_NATIVE_REACTOR_BACKEND=io_uring`.
 
@@ -233,4 +234,4 @@ If a proxy stands in front of the application, let the server wait longer than t
 
 See [Proxy headers](../advanced/proxy-headers.md).
 
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

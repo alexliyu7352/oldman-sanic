@@ -57,4 +57,4 @@ Three sources are put together. Where they differ, a later one in this list repl
 2. The [docstring](openapi-autodoc.md) of the handler
 3. The [decorators](openapi-decorators.md) of the handler
 
-<!-- from: guide/content/en/plugins/sanic-ext/openapi/basics.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/openapi/basics.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

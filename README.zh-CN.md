@@ -85,7 +85,7 @@ async def test(request):
 保存为 `hello.py`，用 `sanic hello.app` 运行：
 
 ```
-Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.4: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
+Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.5: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
 Srv 0 2026-12-25 12:45:19 -0800 INFO: Starting native worker [1436284]
 ```
 
@@ -110,7 +110,7 @@ Connection: keep-alive
    ```
 
    有必须修改的地方时退出码为 1。`--json` 输出供其他程序读取的列表。
-2. 把 `oldman-sanic` 加入项目的依赖，照原来的方式启动：`python server.py` 或 `sanic server:app --workers 4`。日志第一行显示当前的服务器：`oldman-server 0.1.4: ...`。
+2. 把 `oldman-sanic` 加入项目的依赖，照原来的方式启动：`python server.py` 或 `sanic server:app --workers 4`。日志第一行显示当前的服务器：`oldman-server 0.1.5: ...`。
 3. 需要换回原版时，执行 `pip uninstall oldman-sanic`；如果环境里装有 Sanic，再执行 `pip install --force-reinstall --no-deps sanic==<版本>`，因为两个包的 `sanic` 命令同名，卸载其中一个会删除它。只想对比而不卸载时，设置环境变量 `OLDMAN_SANIC=off`，程序就在原版 Sanic 上运行。
 
 ## 支持的功能

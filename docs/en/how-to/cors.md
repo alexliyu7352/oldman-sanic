@@ -111,4 +111,4 @@ Also, check out some resources from the community:
 
 - [Awesome Sanic](https://github.com/mekicha/awesome-sanic/blob/master/README.md#frontend)
 
-<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

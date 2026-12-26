@@ -26,4 +26,4 @@ async def handler(request):
 
 Text is escaped.
 
-<!-- from: guide/content/en/plugins/sanic-ext/templating/html5tagger.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/templating/html5tagger.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

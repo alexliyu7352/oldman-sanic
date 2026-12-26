@@ -338,4 +338,4 @@ async def create_items(request):
     ...
 ```
 
-<!-- from: guide/content/en/plugins/sanic-ext/openapi/decorators.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/openapi/decorators.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -227,4 +227,4 @@ An application that injects nothing pays nothing for this extension. If anything
 
 A handler that is added with `app.amend()` in a listener gets its dependencies only if one of these conditions was true before the start. Otherwise a warning is logged, and the requests to it fail with the status 500.
 
-<!-- from: guide/content/en/plugins/sanic-ext/injection.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/injection.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

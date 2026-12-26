@@ -310,4 +310,4 @@ curl http://127.0.0.1:8000
 {"cities":[{"id":1,"name":"Kabul","population":1780000},{"id":2,"name":"Tirana","population":270000}]}
 ```
 
-<!-- from: guide/content/en/guide/how-to/orm.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/how-to/orm.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

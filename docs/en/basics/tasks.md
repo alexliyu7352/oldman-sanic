@@ -125,6 +125,6 @@ async def feed(request, ws):
 
 > [!NOTE]
 > **Different from Sanic**
-> When the client closes the WebSocket, the end reaches the task that waits in `ws.recv()`, here `receiver`. The handler above learns of it at its next `ws.send()`. Sanic cancels the handler at the close.
+> When the client closes the WebSocket, the end reaches the task that waits in `ws.recv()`, here `receiver`. The handler above learns of it at its next `ws.send()`. If it sends nothing, it is cancelled 10 seconds after the task has ended; [`WEBSOCKET_HANDLER_GRACE`](../running/configuration.md) is this time. Sanic cancels the handler at the close.
 
-<!-- from: guide/content/en/guide/basics/tasks.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/basics/tasks.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

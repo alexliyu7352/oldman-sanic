@@ -30,7 +30,7 @@ sanic path.to.server:app --dev
 The server logs messages like these while it starts:
 
 ```text
-Main  19:52:14 INFO: oldman-server 0.1.4: logging_example on http://127.0.0.1:8000 (debug mode, 1 worker)
+Main  19:52:14 INFO: oldman-server 0.1.5: logging_example on http://127.0.0.1:8000 (debug mode, 1 worker)
 Main  19:52:14 DEBUG: Creating multiprocessing context using 'spawn'
 Main  19:52:14 DEBUG: Starting a process: Sanic-Server-0-0
 Main  19:52:14 DEBUG: Starting a process: Sanic-Reloader-0

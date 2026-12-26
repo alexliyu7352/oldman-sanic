@@ -72,4 +72,4 @@ pip install "oldman-sanic[ext]"
 
 If they are installed, applications load them when they start. `app.extend()` configures them, and `app.ext` is the object that they add to the application.
 
-<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

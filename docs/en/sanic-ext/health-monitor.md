@@ -65,4 +65,4 @@ With `HEALTH = True` workers are monitored too, unless `WORKER_HEALTH_TIMEOUT` i
 >
 > Sanic Extensions start a process of their own that watches the workers. It asks a blocked worker to stop, so that one goes on until its code is done, next to the new one. If the time was shorter than the interval between two reports, it restarted workers that were not blocked.
 
-<!-- from: guide/content/en/plugins/sanic-ext/health-monitor.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/health-monitor.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

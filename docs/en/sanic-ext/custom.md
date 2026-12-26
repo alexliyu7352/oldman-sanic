@@ -78,4 +78,4 @@ app.extend(extensions=[MyCustomExtension])
 
 With `built_in_extensions=False`, `extend()` adds only yours, and not those of the package.
 
-<!-- from: guide/content/en/plugins/sanic-ext/custom.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/custom.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -84,4 +84,4 @@ async def handler(_):
 
 `HTTP_ALL_METHODS = False` switches this off.
 
-<!-- from: guide/content/en/plugins/sanic-ext/http/methods.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/http/methods.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -37,4 +37,4 @@ There are pages for Redoc and for Swagger UI. By default these addresses exist:
 
 `API_TITLE`, `API_VERSION` and `API_DESCRIPTION` are described in [OpenAPI](openapi-basics.md#title-version-and-description).
 
-<!-- from: guide/content/en/plugins/sanic-ext/openapi/ui.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/openapi/ui.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -125,4 +125,4 @@ or for the whole application:
 app.config.OAS_AUTODOC = False
 ```
 
-<!-- from: guide/content/en/plugins/sanic-ext/openapi/autodoc.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/openapi/autodoc.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

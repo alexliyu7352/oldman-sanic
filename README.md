@@ -85,7 +85,7 @@ async def test(request):
 Saved as `hello.py`, it is run with `sanic hello.app`:
 
 ```
-Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.4: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
+Main  2026-12-25 12:45:19 -0800 INFO: oldman-server 0.1.5: my-hello-world-app on http://127.0.0.1:8000 (production mode, 1 worker)
 Srv 0 2026-12-25 12:45:19 -0800 INFO: Starting native worker [1436284]
 ```
 
@@ -110,7 +110,7 @@ Connection: keep-alive
    ```
 
    The exit status is 1 if something has to be changed. `--json` prints the list for other programs.
-2. Add `oldman-sanic` to the project's requirements and start it as before, with `python server.py` or `sanic server:app --workers 4`. The first line of the log names the server: `oldman-server 0.1.4: ...`.
+2. Add `oldman-sanic` to the project's requirements and start it as before, with `python server.py` or `sanic server:app --workers 4`. The first line of the log names the server: `oldman-server 0.1.5: ...`.
 3. To go back, run `pip uninstall oldman-sanic`, then `pip install --force-reinstall --no-deps sanic==<version>` if Sanic is installed: both packages have a `sanic` command under the same name, and uninstalling one removes it. To compare without uninstalling, set `OLDMAN_SANIC=off` in the environment: the program then runs on Sanic's own package.
 
 ## What works

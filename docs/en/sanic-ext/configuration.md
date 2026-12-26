@@ -67,4 +67,4 @@ The default is
 
 A dictionary of your own replaces all of it.
 
-<!-- from: guide/content/en/plugins/sanic-ext/configuration.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

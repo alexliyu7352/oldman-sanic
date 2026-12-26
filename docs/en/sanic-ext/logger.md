@@ -41,4 +41,4 @@ app.config.LOGGERS = [
 
 It needs handlers of its own. Records that it leaves to the root logger of Python are written in the worker.
 
-<!-- from: guide/content/en/plugins/sanic-ext/logger.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/logger.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

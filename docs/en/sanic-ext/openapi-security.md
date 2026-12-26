@@ -87,4 +87,4 @@ async def handler3(request):
 
 Several decorators, as here, mean that one of the schemes is enough. `@openapi.secured("foo", "bar")` means that both are needed.
 
-<!-- from: guide/content/en/plugins/sanic-ext/openapi/security.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/openapi/security.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

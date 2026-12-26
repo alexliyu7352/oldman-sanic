@@ -97,4 +97,4 @@ They are accepted, and the log names what to use instead: `HEALTH_MAX_MISSES`, `
 - `openapi.component()` accepts dictionaries, responses and bodies. A class that is a component is referred to wherever it is used.
 - Examples, headers and links are part of the document. They were left out without a message.
 
-<!-- from: guide/content/en/plugins/sanic-ext/getting-started.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

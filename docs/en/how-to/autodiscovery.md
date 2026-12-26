@@ -29,7 +29,7 @@ autodiscover(
 app.route("/")(lambda _: empty())
 ```
 ```text
-Main  20:01:56 INFO: oldman-server 0.1.4: auto on http://127.0.0.1:8000 (debug mode, 1 worker)
+Main  20:01:56 INFO: oldman-server 0.1.5: auto on http://127.0.0.1:8000 (debug mode, 1 worker)
 Main  20:01:57 DEBUG: Creating multiprocessing context using 'spawn'
 Main  20:01:57 DEBUG: Starting a process: Sanic-Server-0-0
 Main  20:01:57 DEBUG: Starting a process: Sanic-Reloader-0

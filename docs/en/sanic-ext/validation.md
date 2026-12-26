@@ -103,4 +103,4 @@ async def handler(request, n: int):
 
 [`openapi.body(..., validate=True)`](openapi-decorators.md#validation-of-the-body) describes the body and validates it.
 
-<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

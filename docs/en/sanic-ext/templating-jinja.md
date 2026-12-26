@@ -114,4 +114,4 @@ With [automatic reload](../running/development.md#automatic-reloader), the serve
 
 Set them before the first use of `app.ext`.
 
-<!-- from: guide/content/en/plugins/sanic-ext/templating/jinja.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/templating/jinja.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -135,4 +135,4 @@ The server always adds the headers of these routes, whatever middleware the appl
 
 Blueprints and static files have the argument too. If a route has both `cors=` and `@cors`, `cors=` applies.
 
-<!-- from: guide/content/en/plugins/sanic-ext/http/cors.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/http/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

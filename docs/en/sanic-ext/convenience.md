@@ -68,4 +68,4 @@ async def handler(request: CountedRequest):
 
 The number is also in the [state of the worker](../running/manager.md#worker-state), as `request_count`.
 
-<!-- from: guide/content/en/plugins/sanic-ext/convenience.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/plugins/sanic-ext/convenience.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
