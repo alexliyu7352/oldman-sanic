@@ -165,10 +165,32 @@ class OperationStore(defaultdict):
     def __new__(cls) -> Any:
         if not cls._singleton:
             cls._singleton = super().__new__(cls)
+            cls._singleton._replaced = defaultdict(set)
         return cls._singleton
 
     def __init__(self):
         super().__init__(OperationBuilder)
+
+    def replace(self, func, handler) -> OperationBuilder:
+        """`handler` takes the place of `func`, and has its description. If
+        another one takes its place as well, that has a description of its
+        own."""
+        if func in self._replaced:
+            self[func] = OperationBuilder()
+        self._replaced[func].add(handler)
+        self[handler] = self[func]
+        return self[handler]
+
+    def of(self, handler, handlers) -> OperationBuilder:
+        """The description of one of the `handlers` of all routes. A function
+        that was replaced has that of the replacement if this is on no route:
+        some decorators return the function that they were given."""
+        replacements = [*self._replaced.get(handler, ())]
+        for replacement in replacements:
+            if replacement in handlers:
+                return OperationBuilder()
+            replacements += self._replaced.get(replacement, ())
+        return self[handler]
 
     @classmethod
     def reset(cls):

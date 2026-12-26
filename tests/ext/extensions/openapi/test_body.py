@@ -81,3 +81,42 @@ def test_body(app: Sanic):
         assert properties["name"]["type"] == "string"
         assert properties["age"]["type"] == "integer"
         assert properties["email"]["type"] == "string"
+
+
+def test_body_in_a_decorator_that_returns_the_handler(app: Sanic):
+    def described(func):
+        openapi.summary("The summary")(func)
+        openapi.body({"application/json": str})(func)
+        openapi.tag("later")(func)
+        return func
+
+    @app.post("/")
+    @described
+    async def handler(_): ...
+
+    operation = get_spec(app)["paths"]["/"]["post"]
+    assert operation["summary"] == "The summary"
+    assert operation["tags"] == ["later"]
+    assert "requestBody" in operation
+
+
+def test_bodies_of_one_handler_on_several_routes(app: Sanic):
+    async def create(_): ...
+
+    for name, model in (("a", int), ("b", str), ("c", None)):
+        handler = create
+        if model:
+            described = openapi.definition(
+                body={"application/json": model}, tag=f"tag {name}"
+            )
+            handler = openapi.body({"text/plain": model})(described(create))
+        app.add_route(handler, f"/{name}", methods=["POST"], name=name)
+
+    paths = get_spec(app)["paths"]
+    for name, schema in (("a", "integer"), ("b", "string")):
+        operation = paths[f"/{name}"]["post"]
+        assert operation["tags"] == [f"tag {name}"]
+        content = operation["requestBody"]["content"]
+        assert content["text/plain"]["schema"]["type"] == schema
+    assert "tags" not in paths["/c"]["post"]
+    assert "requestBody" not in paths["/c"]["post"]

@@ -148,13 +148,19 @@ def blueprint_factory(config: Config):
         # Operations
         # --------------------------------------------------------------- #
         operations = {}
+        routes = [*get_all_routes(app, bp.url_prefix)]
+        handlers = {
+            handler
+            for *_, method_handlers, _ in routes
+            for _, handler in method_handlers
+        }
         for (
             uri,
             route_name,
             route_parameters,
             method_handlers,
             host,
-        ) in get_all_routes(app, bp.url_prefix):
+        ) in routes:
             # --------------------------------------------------------------- #
             # Methods
             # --------------------------------------------------------------- #
@@ -181,7 +187,7 @@ def blueprint_factory(config: Config):
                     and func in store
                 ):
                     _handler = func
-                operation = store[_handler]
+                operation = store.of(_handler, handlers)
                 blueprint_name = blueprints.get(route_name)
 
                 if (
