@@ -58,6 +58,23 @@ def test_origins(bare_app: Sanic, origins):
 
 # oldman-server adds the headers. A regular expression is one of the settings
 # that it does not have: then the middleware of the extension does.
+@pytest.mark.parametrize("of_the_route", (False, True))
+@pytest.mark.parametrize("nothing", ("", " ", ",", [], [""], None))
+def test_no_origin(bare_app: Sanic, nothing, of_the_route):
+    bare_app.config.CORS_ORIGINS = ORIGIN if of_the_route else nothing
+    Extend(bare_app)
+
+    async def handler(request):
+        return text("")
+
+    bare_app.add_route(
+        cors(origin=nothing)(handler) if of_the_route else handler, "/"
+    )
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.status == 200
+    assert "access-control-allow-origin" not in response.headers
+
+
 BOTH = pytest.mark.parametrize("origins", (ORIGIN, compile(ORIGIN)))
 
 

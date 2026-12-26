@@ -161,6 +161,8 @@ def _policy(app: Sanic, own: SimpleNamespace) -> Optional[CORS]:
         or any(not isinstance(each, str) or "*" in each for each in origins)
     ):
         raise ValueError
+    if origins != "*" and not any(each.strip() for each in origins):
+        return None  # such as os.getenv("ORIGINS", "").split(",")
     if not settings.automatic_options:
         raise ValueError  # the application answers preflight requests
 
