@@ -466,6 +466,12 @@ def Component(
     if not spec.has_component(field, name):
         prop_info = hints[field]
         type_ = prop_info.__args__[1]
+        if isinstance(obj, dict) and "content" in obj and hasattr(type_, "make"):
+            # A response or a request body as it is to be in the document,
+            # if necessary with classes in it
+            obj = type_(**obj)
+        if isinstance(obj, (Response, RequestBody)) and obj.fields["content"]:
+            obj = type(obj).make(**obj.fields)
         if isinstance(obj, Definition) or (
             isinstance(obj, dict) and not contains_annotations(obj)
         ):

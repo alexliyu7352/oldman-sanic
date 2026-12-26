@@ -8,10 +8,19 @@ from attrs import define
 from sanic import Sanic
 
 from sanic_ext import openapi
-from sanic_ext.extensions.openapi.definitions import Parameter, Response
+from sanic_ext.extensions.openapi.definitions import (
+    Parameter,
+    RequestBody,
+    Response,
+)
 from sanic_ext.extensions.openapi.types import String
 
 from .utils import get_spec
+
+
+UUID_CONTENT = {
+    "application/json": {"schema": {"type": "string", "format": "uuid"}}
+}
 
 
 @pytest.mark.parametrize(
@@ -40,6 +49,29 @@ from .utils import get_spec
             Response(description="Not there"),
             "responses",
             {"description": "Not there"},
+        ),
+        (
+            Response({"application/json": UUID}, 404, "Not there"),
+            "responses",
+            {"description": "Not there", "content": UUID_CONTENT},
+        ),
+        (
+            {
+                "description": "Not there",
+                "content": {"application/json": {"schema": UUID}},
+            },
+            "responses",
+            {"description": "Not there", "content": UUID_CONTENT},
+        ),
+        (
+            RequestBody({"application/json": UUID}, required=True),
+            "requestBodies",
+            {"content": UUID_CONTENT, "required": True},
+        ),
+        (
+            Parameter("limit"),
+            "parameters",
+            {"name": "limit", "in": "query", "schema": {"type": "string"}},
         ),
     ),
 )
