@@ -339,6 +339,14 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
             extensions._finalize()
         super().finalize()
 
+    async def _answer_options(self, request, exception, run_middleware):
+        """With Sanic Extensions, middleware finds a route in these requests."""
+        if getattr(self, "_ext", None) and request.route is None:
+            from sanic_ext.extensions.http.methods import route_options
+
+            route_options(request, exception.allowed_methods)
+        await super()._answer_options(request, exception, run_middleware)
+
     async def _startup(self):
         _environment.in_worker()
         # The first application of a process to start compiles what all of them

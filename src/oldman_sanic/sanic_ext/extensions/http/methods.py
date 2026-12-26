@@ -1,9 +1,10 @@
 from collections.abc import Sequence
+from copy import copy
 from typing import Union
 
-from sanic import Sanic
+from sanic import Request, Sanic
 from sanic.constants import HTTPMethod
-from sanic.exceptions import SanicException
+from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
 from sanic.response import raw
 
 from sanic_ext.config import PRIORITY
@@ -24,6 +25,29 @@ def add_http_methods(
     app.router.ALLOWED_METHODS = tuple(
         [*app.router.ALLOWED_METHODS, *methods]  # type: ignore
     )
+
+
+def route_options(request: Request, methods: Sequence[str]) -> None:
+    """Gives a route to an OPTIONS request that the server answers itself, for
+    middleware: the one that a preflight request asks for, or any that the
+    path has for this host.
+
+    Without the middleware of its blueprint: that for requests does not run,
+    so that for responses must not either."""
+    wanted = request.headers.get("access-control-request-method", "")
+    for method in (wanted.strip().upper(), *methods):
+        if method in methods and method != "OPTIONS":
+            try:
+                route, _, match_info = request.app.router.get(
+                    request.path, method, request._get_routing_host()
+                )
+            except (NotFound, MethodNotAllowed):
+                continue
+            request.route = route = copy(route)
+            route.extra = copy(route.extra)
+            route.extra.response_middleware = ()
+            request.match_info = {**match_info}
+            return
 
 
 def add_auto_trace(app: Sanic) -> None:

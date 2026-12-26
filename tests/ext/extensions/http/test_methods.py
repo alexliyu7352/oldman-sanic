@@ -1,5 +1,7 @@
 import asyncio
 
+from re import compile
+
 import pytest
 
 from sanic import Blueprint, Sanic
@@ -217,6 +219,74 @@ def test_switched_off(bare_app: Sanic, method, in_config):
     for each, on in (("head", 200), ("options", 204)):
         _, response = bare_app.test_client.request("/", http_method=each)
         assert response.status == (405 if each == method else on)
+
+
+def test_options_has_a_route(bare_app: Sanic):
+    """Middleware reads request.route: whether it is public, for example."""
+    bare_app.config.CORS_ORIGINS = compile("https://a[.]example$")
+    Extend(bare_app)
+    seen = []
+    blueprint = Blueprint("things", url_prefix="/things")
+
+    @bare_app.on_request
+    async def request_middleware(request):
+        assert request.match_info == {"number": 1}
+        seen.append((request.route.name, request.route.ctx.open))
+        if not request.route.ctx.open:
+            return empty(401)
+
+    @bare_app.on_response
+    async def response_middleware(request, response):
+        seen.append((request.endpoint, request.route.path))
+
+    @blueprint.on_request
+    async def of_the_blueprint(request):
+        request.ctx.started = True
+
+    @blueprint.on_response
+    async def of_the_blueprint_too(request, response):
+        assert request.ctx.started
+
+    @blueprint.get("/<number:int>", host="a.example", ctx_open=False)
+    async def get(_, number: int):
+        return text("")
+
+    @blueprint.post("/<number:int>", host="a.example", ctx_open=True)
+    async def post(_, number: int):
+        return text("")
+
+    @blueprint.get("/<number:int>", host="b.example", ctx_open=True)
+    async def elsewhere(_, number: int):
+        return text("")
+
+    bare_app.blueprint(blueprint)
+
+    def options(method=None, host="a.example"):
+        seen.clear()
+        headers = {"host": host}
+        if method:
+            headers["origin"] = "https://a.example"
+            headers["access-control-request-method"] = method
+        _, response = bare_app.test_client.options("/things/1", headers=headers)
+        name = f"{bare_app.name}.things."
+        endpoint, path = seen[-1]
+        assert path == "things/<number:int>"
+        return (
+            response.status,
+            [each.removeprefix(name) for each, _ in seen],
+            response.headers.get("access-control-allow-origin"),
+        )
+
+    origin = "https://a.example"
+    assert options() == (401, ["get", "get"], None)
+    assert options("GET") == (401, ["get", "get"], origin)
+    assert options("POST") == (204, ["post", "post"], origin)
+    assert options("PATCH") == (401, ["get", "get"], origin)
+    assert options("GET", host="b.example") == (
+        204,
+        ["elsewhere", "elsewhere"],
+        origin,
+    )
 
 
 def test_described(bare_app: Sanic):
