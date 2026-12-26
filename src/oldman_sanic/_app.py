@@ -352,9 +352,11 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         return nullcontext()
 
     def finalize(self):
-        if extensions := getattr(self, "_ext", None):
-            extensions._finalize()
-        super().finalize()
+        try:
+            if extensions := getattr(self, "_ext", None):
+                extensions._finalize()
+        finally:  # after app.amend(), the application serves in any case
+            super().finalize()
 
     async def _answer_options(self, request, exception, run_middleware):
         """With Sanic Extensions, middleware finds a route in these requests."""

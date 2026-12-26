@@ -193,11 +193,7 @@ def _policies(
 
 
 def _check_automatic_options(app: Sanic) -> None:
-    if (
-        app.ctx.cors.automatic_options
-        and not app.config.HTTP_AUTO_OPTIONS
-        and not app.state.is_running  # app.amend(): it must not be left half done
-    ):
+    if app.ctx.cors.automatic_options and not app.config.HTTP_AUTO_OPTIONS:
         raise InitError(
             "Configuration mismatch. If CORS_AUTOMATIC_OPTIONS is set to "
             "True, then HTTP_AUTO_OPTIONS must be True as well."

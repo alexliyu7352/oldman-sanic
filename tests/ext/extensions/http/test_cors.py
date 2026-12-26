@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from oldman_server import CORS
 from sanic import Blueprint, Request, Sanic, text
+from sanic_testing.reusable import ReusableClient
 
 from sanic_ext import Extend, cors
 from sanic_ext.exceptions import InitError
@@ -894,6 +895,40 @@ def test_routes_that_come_later(bare_app: Sanic, origins, as_later, listener):
 def test_deprecated(bare_app: Sanic, name):
     with pytest.warns(DeprecationWarning, match=f"CORS_{name} is deprecated"):
         Extend(bare_app, config={f"cors_{name}".upper(): False})
+
+
+@pytest.mark.parametrize("when", ("after_server_start", "serving"))
+def test_without_automatic_options_later(bare_app: Sanic, when):
+    """app.amend() raises, and the application goes on serving."""
+    bare_app.config.HTTP_AUTO_OPTIONS = False
+    Extend(bare_app)
+    errors = []
+
+    @bare_app.get("/")
+    async def handler(_):
+        return text("")
+
+    async def add(*_):
+        try:
+            with bare_app.amend():
+                own = cors(origin=ORIGIN)(handler)
+                bare_app.add_route(own, "/later", name="later")
+        except InitError as error:
+            errors.append(error)
+        return text("")
+
+    if when == "serving":
+        bare_app.add_route(add, "/add")
+    else:
+        bare_app.after_server_start(add)
+
+    with ReusableClient(bare_app) as client:
+        client.get("/add")
+        for path in ("/", "/later"):
+            _, response = client.get(path, headers={"origin": ORIGIN})
+            assert response.status == 200
+            assert "access-control-allow-origin" not in response.headers
+    assert len(errors) == 1
 
 
 def test_origin_in_capitals(bare_app: Sanic):
