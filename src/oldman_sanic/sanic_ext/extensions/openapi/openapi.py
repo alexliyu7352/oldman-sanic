@@ -345,7 +345,7 @@ def response(
                 "other arguments."
             )
 
-        kwargs = {**response.fields}
+        kwargs = {**kwargs, **response.fields}
         status = kwargs.pop("status")
         content = kwargs.pop("content")
         description = kwargs.pop("description")

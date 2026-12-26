@@ -270,8 +270,9 @@ class Parameter(Definition):
         allowEmptyValue: Optional[bool] = None,
         **kwargs,
     ):
-        if "content" in kwargs:
-            kwargs["content"] = MediaType.all(kwargs["content"])
+        content = kwargs.pop("content", None)
+        if content is not None:
+            kwargs["content"] = MediaType.all(content)
             schema = None
         super().__init__(
             name=name,

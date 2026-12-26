@@ -9,6 +9,7 @@ from sanic.exceptions import SanicException
 from sanic.views import HTTPMethodView
 
 from sanic_ext import openapi
+from sanic_ext.extensions.openapi.definitions import Response
 
 from .utils import get_path, get_spec
 
@@ -888,3 +889,24 @@ def test_definition_decorator_tag_obj_multi(app):
     async def handler(_): ...
 
     assert list(get_path(app, "/")["tags"]) == ["foo", "bar"]
+
+
+def test_arguments_beside_an_object(app: Sanic):
+    @app.get("/")
+    @openapi.response(
+        response=Response({"text/plain": str}, 200, "Fine"),
+        **{"x-internal": True},
+    )
+    @openapi.parameter("n", int, content=None)
+    async def handler(_): ...
+
+    operation = get_path(app, "/")
+    assert operation["responses"]["200"]["x-internal"] is True
+    assert operation["responses"]["200"]["description"] == "Fine"
+    assert operation["parameters"] == [
+        {
+            "in": "query",
+            "name": "n",
+            "schema": {"type": "integer", "format": "int32"},
+        }
+    ]
