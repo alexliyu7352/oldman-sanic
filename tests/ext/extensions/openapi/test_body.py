@@ -154,7 +154,7 @@ FORM = "application/x-www-form-urlencoded"
 @pytest.mark.parametrize("component", (False, True))
 @pytest.mark.parametrize("definition", (False, True))
 def test_validation_of_a_described_body(
-    app: Sanic, model, kind, component, definition
+    app: Sanic, caplog, model, kind, component, definition
 ):
     content = openapi.Component(model) if component else model
     if kind is dict:
@@ -180,10 +180,14 @@ def test_validation_of_a_described_body(
         assert isinstance(body, model)
         return json(body.n)
 
+    assert "No request can pass" not in caplog.text
     _, response = app.test_client.post("/", json={"n": 3})
     assert (response.status, response.json) == (200, 3)
-    _, response = app.test_client.post("/", json={"n": "x"})
-    assert response.status == 400
+    for value in ("x", "3"):  # in JSON, a text is no number
+        _, response = app.test_client.post("/", json={"n": value})
+        assert response.status == 400
+    body = get_spec(app)["paths"]["/"]["post"]["requestBody"]
+    assert "schema" in body["content"]["*/*" if kind is None else JSON]
 
 
 def test_validation_with_another_class_than_the_description(app: Sanic):
@@ -212,6 +216,20 @@ def test_validation_without_a_single_model(app: Sanic, caplog, content):
     with caplog.at_level(logging.WARNING):
         openapi.body(content, validate=True)
     assert "needs a body that is described with one class" in caplog.text
+
+
+class Plain:
+    n: int
+
+
+@pytest.mark.parametrize("model", (str, Plain))
+def test_validation_with_a_class_that_is_no_model(app: Sanic, model):
+    @app.post("/")
+    @openapi.body({JSON: model}, validate=True)
+    async def handler(_, body): ...
+
+    _, response = app.test_client.post("/", json={"n": 3})
+    assert response.status == 400
 
 
 @pytest.mark.parametrize("model", (Amount, PydanticAmount, MsgspecAmount))

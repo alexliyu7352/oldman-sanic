@@ -55,3 +55,5 @@ def _validate_instance(model, body, allow_coerce, strict=None):
 
 def _validate_annotations(model, body, schema, allow_multiple, allow_coerce):
     return check_data(model, body, schema, allow_multiple, allow_coerce)
+    if model.__name__ not in schema:
+        raise TypeError(f"{model.__name__} cannot be used to validate requests")
