@@ -13,6 +13,7 @@ from sanic.log import logger
 from sanic_ext.config import PRIORITY
 
 
+LISTS = (list, set, frozenset, tuple)
 WILDCARD_PATTERN = re.compile(r".*")
 ORIGIN_HEADER = "access-control-allow-origin"
 ALLOW_HEADERS_HEADER = "access-control-allow-headers"
@@ -86,16 +87,20 @@ def add_cors(app: Sanic) -> None:
 def cors(
     *,
     origin: Union[str, Default] = _default,
-    expose_headers: Union[list[str], Default] = _default,
-    allow_headers: Union[list[str], Default] = _default,
-    allow_methods: Union[list[str], Default] = _default,
+    expose_headers: Union[str, list[str], Default] = _default,
+    allow_headers: Union[str, list[str], Default] = _default,
+    allow_methods: Union[str, list[str], Default] = _default,
     supports_credentials: Union[bool, Default] = _default,
     max_age: Union[str, int, timedelta, Default] = _default,
 ):
     def decorator(f):
         f.__cors__ = SimpleNamespace(
             _cors_origin=origin,
-            _cors_expose_headers=expose_headers,
+            _cors_expose_headers=(
+                _parse_list(expose_headers)
+                if expose_headers is not _default
+                else expose_headers
+            ),
             _cors_supports_credentials=supports_credentials,
             _cors_allow_origins=(
                 _parse_allow_origins(origin)
@@ -103,12 +108,12 @@ def cors(
                 else origin
             ),
             _cors_allow_headers=(
-                _parse_allow_headers(allow_headers)
+                _parse_list(allow_headers)
                 if allow_headers is not _default
                 else allow_headers
             ),
             _cors_allow_methods=(
-                _parse_allow_methods(allow_methods)
+                _parse_list(allow_methods)
                 if allow_methods is not _default
                 else allow_methods
             ),
@@ -317,8 +322,8 @@ def _parse_allow_origins(
             origins = [origin.strip() for origin in value.split(",")]
     elif isinstance(value, re.Pattern):
         origins = [value]
-    elif isinstance(value, list):
-        origins = value
+    elif isinstance(value, LISTS):
+        origins = [*value]
 
     return tuple(
         pattern
@@ -329,38 +334,19 @@ def _parse_allow_origins(
 
 
 def _get_expose_headers(app: Sanic) -> frozenset[str]:
-    expose_headers = (
-        (
-            app.config.CORS_EXPOSE_HEADERS
-            if isinstance(
-                app.config.CORS_EXPOSE_HEADERS, (list, set, frozenset, tuple)
-            )
-            else app.config.CORS_EXPOSE_HEADERS.split(",")
-        )
-        if app.config.CORS_EXPOSE_HEADERS
-        else tuple()
-    )
-    return frozenset(header.lower() for header in expose_headers)
+    return _parse_list(app.config.CORS_EXPOSE_HEADERS)
 
 
 def _get_allow_headers(app: Sanic) -> frozenset[str]:
-    return _parse_allow_headers(app.config.CORS_ALLOW_HEADERS)
+    return _parse_list(app.config.CORS_ALLOW_HEADERS)
 
 
-def _parse_allow_headers(value: str) -> frozenset[str]:
-    allow_headers = (
-        (
-            value
-            if isinstance(
-                value,
-                (list, set, frozenset, tuple),
-            )
-            else value.split(",")
-        )
-        if value
-        else tuple()
-    )
-    return frozenset(header.lower() for header in allow_headers)
+def _parse_list(value) -> frozenset[str]:
+    if not value:
+        return frozenset()
+    if not isinstance(value, LISTS):
+        value = value.split(",")
+    return frozenset(item.strip().lower() for item in value)
 
 
 def _get_max_age(app: Sanic) -> str:
@@ -375,23 +361,7 @@ def _parse_max_age(value) -> str:
 
 
 def _get_allow_methods(app: Sanic) -> frozenset[str]:
-    return _parse_allow_methods(app.config.CORS_METHODS)
-
-
-def _parse_allow_methods(value) -> frozenset[str]:
-    allow_methods = (
-        (
-            value
-            if isinstance(
-                value,
-                (list, set, frozenset, tuple),
-            )
-            else value.split(",")
-        )
-        if value
-        else tuple()
-    )
-    return frozenset(method.lower() for method in allow_methods)
+    return _parse_list(app.config.CORS_METHODS)
 
 
 def _is_request_with_credentials(request: Request) -> bool:
