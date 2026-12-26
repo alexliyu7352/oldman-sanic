@@ -7,7 +7,7 @@ English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/
 | | |
 |---|---|
 | Build | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
-| Docs | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md) |
+| Docs | [![User guide](https://img.shields.io/badge/user%20guide-oldman--sanic-blue)](https://oldman-sanic.go5.si) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md) |
 | Package | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
 | Support | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
 | Stats | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
@@ -16,7 +16,7 @@ oldman-sanic is a **Python 3.12+** web server and web framework with `async`/`aw
 
 It is maintained continuously, and problems that are still open in Sanic are fixed here.
 
-[Source code](https://github.com/alexliyu7352/oldman-sanic) | [Sanic's user guide](https://sanic.dev/) | [Issues](https://github.com/alexliyu7352/oldman-sanic/issues) | [Releases](https://github.com/alexliyu7352/oldman-sanic/releases)
+[Source code](https://github.com/alexliyu7352/oldman-sanic) | [Documentation](https://oldman-sanic.go5.si) | [Issues](https://github.com/alexliyu7352/oldman-sanic/issues) | [Releases](https://github.com/alexliyu7352/oldman-sanic/releases)
 
 ## Performance
 

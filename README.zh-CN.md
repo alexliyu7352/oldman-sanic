@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | 构建 | [![CI](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alexliyu7352/oldman-sanic/actions/workflows/ci.yml) |
-| 文档 | [![User guide](https://img.shields.io/badge/user%20guide-sanic-ff0068)](https://sanic.dev/) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/benchmarks.md) |
+| 文档 | [![User guide](https://img.shields.io/badge/user%20guide-oldman--sanic-blue)](https://oldman-sanic.go5.si/zh-Hans) [![Differences](https://img.shields.io/badge/differences-from%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md) [![Benchmarks](https://img.shields.io/badge/benchmarks-vs%20Sanic-blue)](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/benchmarks.md) |
 | 安装包 | [![PyPI](https://img.shields.io/pypi/v/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Python versions](https://img.shields.io/pypi/pyversions/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![Wheel](https://img.shields.io/pypi/wheel/oldman-sanic.svg)](https://pypi.org/project/oldman-sanic/) [![License](https://img.shields.io/pypi/l/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/blob/main/LICENSE) [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/) |
 | 支持 | [![Issues](https://img.shields.io/github/issues/alexliyu7352/oldman-sanic.svg)](https://github.com/alexliyu7352/oldman-sanic/issues) |
 | 统计 | [![Monthly downloads](https://img.shields.io/pypi/dm/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) [![Weekly downloads](https://img.shields.io/pypi/dw/oldman-sanic.svg)](https://pepy.tech/project/oldman-sanic) |
@@ -16,7 +16,7 @@ oldman-sanic 用来运行为 [Sanic](https://github.com/sanic-org/sanic) 编写�
 
 本项目持续维护，并修复 Sanic 中尚未解决的问题。
 
-[源代码](https://github.com/alexliyu7352/oldman-sanic) | [Sanic 用户指南](https://sanic.dev/) | [问题反馈](https://github.com/alexliyu7352/oldman-sanic/issues) | [版本发布](https://github.com/alexliyu7352/oldman-sanic/releases)
+[源代码](https://github.com/alexliyu7352/oldman-sanic) | [文档](https://oldman-sanic.go5.si/zh-Hans) | [问题反馈](https://github.com/alexliyu7352/oldman-sanic/issues) | [版本发布](https://github.com/alexliyu7352/oldman-sanic/releases)
 
 ## 性能
 
