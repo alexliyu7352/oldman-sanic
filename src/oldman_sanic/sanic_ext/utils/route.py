@@ -55,22 +55,11 @@ def remove_nulls_from_kwargs(**kwargs):
 
 
 def get_blueprinted_routes(app):
+    """The names of the routes, as get_all_routes() has them, each with that
+    of its blueprint."""
     for blueprint in app.blueprints.values():
-        if not hasattr(blueprint, "routes"):
-            continue
-
         for route in blueprint.routes:
-            if hasattr(route.handler, "view_class"):
-                # before sanic 21.3, route.handler could be a number of
-                # different things, so have to type check
-                for http_method in route.methods:
-                    _handler = getattr(
-                        route.handler.view_class, http_method.lower(), None
-                    )
-                    if _handler:
-                        yield (blueprint.name, _handler)
-            else:
-                yield (blueprint.name, route.handler)
+            yield (route.name.split(".", 1)[1], blueprint.name)
 
 
 def get_all_routes(app, skip_prefix):
@@ -111,7 +100,7 @@ def get_all_routes(app, skip_prefix):
                     continue
 
                 method_handlers = [
-                    (method, route.handler) for method in route.methods
+                    (method, route.handler) for method in sorted(route.methods)
                 ]
 
                 _, name = route.name.split(".", 1)

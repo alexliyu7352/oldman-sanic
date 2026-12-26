@@ -142,14 +142,12 @@ def blueprint_factory(config: Config):
         # Blueprint Tags
         # --------------------------------------------------------------- #
 
-        for blueprint_name, handler in get_blueprinted_routes(app):
-            operation = OperationStore()[handler]
-            if not operation.tags:
-                operation.tag(blueprint_name)
+        blueprints = dict(get_blueprinted_routes(app))
 
         # --------------------------------------------------------------- #
         # Operations
         # --------------------------------------------------------------- #
+        operations = {}
         for (
             uri,
             route_name,
@@ -179,9 +177,22 @@ def blueprint_factory(config: Config):
                 ):
                     _handler = func
                 operation = store[_handler]
+                blueprint_name = blueprints.get(route_name)
 
-                if operation._exclude or "openapi" in operation.tags:
+                if (
+                    operation._exclude
+                    or "openapi" in operation.tags
+                    or blueprint_name == "openapi"
+                ):
                     continue
+
+                # One for each path and method. The same handler there again
+                # is on another host, which is added to it.
+                operation = operations.setdefault(
+                    (uri, method, _handler), operation.copy()
+                )
+                if blueprint_name:
+                    operation._default["tags"] = [blueprint_name]
 
                 docstring = inspect.getdoc(_handler)
 

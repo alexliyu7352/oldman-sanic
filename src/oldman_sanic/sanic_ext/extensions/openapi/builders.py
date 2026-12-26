@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
+from copy import copy
 from typing import TYPE_CHECKING, Optional, Union, cast
 
 from sanic_ext.extensions.openapi.constants import (
@@ -60,6 +61,14 @@ class OperationBuilder:
         self._exclude = False
         self._allow_autodoc = True
         self._app: Optional[Sanic] = None
+
+    def copy(self) -> OperationBuilder:
+        """For one method of one route, whose own values are added to it: a
+        handler may serve several."""
+        other = copy(self)
+        other.parameters = [*self.parameters]
+        other._default = {**self._default}
+        return other
 
     def name(self, value: str):
         self.operationId = value
@@ -285,7 +294,7 @@ class SpecificationBuilder:
         self.license(name, url)
 
     def operation(self, path: str, method: str, operation: OperationBuilder):
-        for _tag in operation.tags:
+        for _tag in operation._build_merged_dict().get("tags", []):
             if _tag in self._tags.keys():
                 continue
 
