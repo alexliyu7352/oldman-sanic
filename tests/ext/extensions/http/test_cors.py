@@ -181,6 +181,20 @@ def test_wildcard_of_a_route_with_credentials(bare_app: Sanic):
     assert response.headers["access-control-allow-origin"] == "*"
 
 
+def test_every_origin_without_credentials(bare_app: Sanic):
+    """"*" is one answer for all, which a cache can keep."""
+    Extend(bare_app, cors_origins=compile("https://b[.]example$"))
+
+    @bare_app.get("/")
+    @cors(origin="*")
+    async def handler(_):
+        return text("")
+
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == "*"
+    assert "vary" not in response.headers
+
+
 def test_every_origin_with_credentials(bare_app: Sanic):
     """"*" stays a name that no request with cookies has: other websites
     cannot send all kinds of requests for a user."""
@@ -388,6 +402,7 @@ def test_no_other_origin(bare_app: Sanic, beside, of_the_route):
 
     for origin, allowed in (
         (ORIGIN, True),
+        ("HTTPS://b.example", False),
         ("https://a.example.evil.example", False),
         ("https://aXexample", False),
         ("https://evil.example?https://a.example", False),

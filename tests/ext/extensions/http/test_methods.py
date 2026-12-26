@@ -272,6 +272,7 @@ def test_options_has_a_route(bare_app: Sanic):
     @blueprint.on_response
     async def of_the_blueprint_too(request, response):
         assert request.ctx.started
+        response.headers["x-things"] = "1"
 
     @blueprint.get("/<number:int>", host="a.example", ctx_open=False)
     async def get(_, number: int):
@@ -313,6 +314,12 @@ def test_options_has_a_route(bare_app: Sanic):
         ["elsewhere", "elsewhere"],
         origin,
     )
+    # The route itself still has the middleware of the blueprint
+    _, response = bare_app.test_client.post(
+        "/things/1", headers={"host": "a.example"}
+    )
+    assert response.status == 200
+    assert response.headers["x-things"] == "1"
 
 
 def test_described(bare_app: Sanic):

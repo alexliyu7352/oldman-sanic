@@ -48,7 +48,7 @@ Connection: keep-alive
 
 The answer to an origin that is not allowed has none of these headers except `Vary`. The handler is called nevertheless: it is the browser that keeps the answer from the page.
 
-The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake.
+The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake. A handler of your own for `OPTIONS` does not see them either. With `CORS_AUTOMATIC_OPTIONS = False` it does.
 
 If a handler or a middleware writes `Access-Control-Allow-Origin` itself, for an origin that the settings do not allow, it is kept, and `CORS_EXPOSE_HEADERS` and `CORS_SUPPORTS_CREDENTIALS` apply to that response too.
 
