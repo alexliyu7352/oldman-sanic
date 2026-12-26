@@ -14,6 +14,7 @@ from sanic.helpers import Default, _default
 from sanic.log import logger
 
 from sanic_ext.config import Config, add_fallback_config
+from sanic_ext.exceptions import ExtensionNotFound
 from sanic_ext.extensions.base import Extension
 from sanic_ext.extensions.health.extension import HealthExtension
 from sanic_ext.extensions.http.extension import HTTPExtension
@@ -222,6 +223,11 @@ class Extend:
         return self._openapi
 
     def template(self, template_name: str, **kwargs):
+        if not hasattr(self, "templating"):
+            raise ExtensionNotFound(
+                "The Templating extension does not appear to be enabled. "
+                "Perhaps jinja2 is not installed."
+            )
         return self.templating.template(template_name, **kwargs)
 
     @classmethod

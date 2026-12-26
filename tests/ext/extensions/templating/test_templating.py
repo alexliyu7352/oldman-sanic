@@ -1,8 +1,11 @@
 from pathlib import Path
 
+import pytest
+
 from sanic import Sanic
 
-from sanic_ext import render
+from sanic_ext import Extend, render
+from sanic_ext.exceptions import ExtensionNotFound
 
 
 def test_default_templates():
@@ -165,3 +168,10 @@ def test_default_context():
 
     _, response = app.test_client.get("/4?test=passing")
     assert response.text == "passing"
+
+
+def test_template_without_the_extension(bare_app: Sanic):
+    Extend(bare_app, built_in_extensions=False)
+
+    with pytest.raises(ExtensionNotFound, match="jinja2 is not installed"):
+        bare_app.ext.template("foo.html")
