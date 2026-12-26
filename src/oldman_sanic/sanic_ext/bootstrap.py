@@ -93,6 +93,8 @@ class Extend:
         self.extensions: list[Extension] = []
         self.sanic_version = sanic_version
         app._ext = self
+        # Set up before its own start, for that of another application
+        self.early = False
         app.ctx._dependencies = SimpleNamespace()
 
         if not isinstance(config, Config):

@@ -1,6 +1,9 @@
 from re import compile
+from socket import socket
 
 import pytest
+
+from httpx import AsyncClient
 
 from oldman_server import CORS
 from sanic import Blueprint, Sanic, text
@@ -10,6 +13,13 @@ from sanic_ext.exceptions import InitError
 
 
 ORIGIN = "https://a.example"
+
+
+@pytest.fixture
+def free_port():
+    with socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def _preflight(bare_app, path="/", headers="x-two", origin=ORIGIN):
@@ -645,3 +655,36 @@ def test_without_automatic_options(bare_app: Sanic, of, automatic):
         "/", headers={"origin": ORIGIN, "access-control-request-method": "GET"}
     )
     assert response.status == 405
+
+
+def test_settings_of_an_application_that_is_set_up_early(
+    bare_app: Sanic, free_port
+):
+    """That is so for all applications of a process when one starts."""
+    other, responses = Sanic("other"), []
+    for app in (bare_app, other):
+        app.add_route(lambda _: text(""), "/")
+    other.prepare(host="127.0.0.1", port=free_port)
+
+    @bare_app.before_server_start
+    async def set_origins(_):
+        other.config.CORS_ORIGINS = ORIGIN
+
+    @bare_app.after_server_start
+    async def ask(_):
+        async with AsyncClient() as client:
+            url = f"http://127.0.0.1:{free_port}/"
+            response = await client.get(url, headers={"origin": ORIGIN})
+            responses.append(response)
+
+    bare_app.test_client.get("/")
+    assert responses[0].headers["access-control-allow-origin"] == ORIGIN
+
+
+def test_settings_are_read_when_the_extensions_are_set_up(bare_app: Sanic):
+    bare_app.config.CORS_ORIGINS = ORIGIN
+    bare_app.extend()
+    bare_app.config.CORS_ORIGINS = "*"
+    bare_app.add_route(lambda _: text(""), "/")
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == ORIGIN

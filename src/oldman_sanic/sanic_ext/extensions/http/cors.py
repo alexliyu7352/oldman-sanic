@@ -73,6 +73,10 @@ def add_cors(app: Sanic) -> Callable[[], None]:
             _add_other_headers(request, response, route)
 
     def finalize() -> None:
+        if app._ext.early:
+            app._ext.early = False
+            _setup_cors_settings(app)  # a listener may have changed them
+
         for route in handed_over:
             route.extra.cors = None
         handed_over.clear()

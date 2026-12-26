@@ -371,7 +371,8 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         for app in (self, *self._app_registry.values()):
             if app is self or (isinstance(app, Sanic) and app.state.server_info):
                 if getattr(app, "_ext", None) is None:
-                    setup_ext(app)
+                    if extensions := setup_ext(app):
+                        extensions.early = app is not self
                 if extensions := getattr(app, "_ext", None):
                     extensions._before_startup()
         _apart.check()
