@@ -62,7 +62,7 @@ Applications that were written for sanic-ext 25.12.0 need no change. Some things
 **Done by the server**
 
 - `HEAD` and `OPTIONS` requests are answered [without additional routes](http-methods.md). `HTTP_AUTO_HEAD` and `HTTP_AUTO_OPTIONS` still switch them.
-- The [CORS](http-cors.md) headers are added after the handler, without running Python code, to error responses too. Preflight requests are answered before the middleware. Some settings need the slower way in Python.
+- The [CORS](http-cors.md) headers are added after the handler, without running Python code, to error responses too. Preflight requests are answered before the middleware. An application with response middleware, and some settings, need the [slower way in Python](http-cors.md#when-python-adds-the-headers).
 - The [health monitor](health-monitor.md) is that of the worker manager, which ends a blocked worker at once.
 
 **Deprecated settings**

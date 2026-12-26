@@ -50,6 +50,8 @@ The answer to an origin that is not allowed has none of these headers except `Va
 
 The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake.
 
+If a handler or a middleware writes `Access-Control-Allow-Origin` itself, for an origin that the settings do not allow, it is kept, and `CORS_EXPOSE_HEADERS` and `CORS_SUPPORTS_CREDENTIALS` apply to that response too.
+
 ## Configuration
 
 | Key | Type | Default | Description |
@@ -73,10 +75,11 @@ The headers are added by oldman-server, the server under oldman-sanic. When the 
 > [!NOTE]
 > An application without CORS settings gets those of the server, `OLDMAN_SERVER_CORS_*`, if you set these [environment variables](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors).
 
-### Settings that the server does not have
+### When Python adds the headers
 
-With one of the following, a middleware written in Python adds the headers of the whole application, as in Sanic Extensions. Browsers treat both alike, but each request takes more time, and preflight requests pass through the middleware of the application.
+In the following cases a middleware written in Python adds the headers of the whole application, as in Sanic Extensions. Each request takes more time, and preflight requests pass through the middleware of the application.
 
+- The application has response middleware, and it runs after the extensions': it may remove the headers or allow fewer origins. That is so for all response middleware without a priority, unless `app.extend()` was called before it was added. Routes with [`cors=`](#cors-the-interface-of-oldman-server) are not concerned: the server adds their headers in any case, and after all middleware.
 - A regular expression as an origin. It has to match the beginning of the origin, so end it with `$`. Subdomains do not need one: see `cors=` below.
 - An origin that is not of the form `scheme://host[:port]`, such as `"null"`.
 - Every origin (`"*"`) on a route with `supports_credentials=True`, and `"*"` in `CORS_METHODS` or `CORS_EXPOSE_HEADERS` together with credentials.
@@ -114,6 +117,8 @@ async def internal(request):
 ```
 
 `https://*.example.com` allows every subdomain of `example.com`. The arguments of `CORS` are `origins`, `credentials`, `methods`, `headers`, `expose` and `max_age`. One that you leave out has the value of the application's setting. `cors=False` switches CORS off for the route.
+
+The server always adds the headers of these routes, whatever middleware the application has. Middleware cannot change them.
 
 Blueprints and static files have the argument too. If a route has both `cors=` and `@cors`, `cors=` applies.
 

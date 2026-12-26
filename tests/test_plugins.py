@@ -204,6 +204,49 @@ def test_background_logger(serve, env, tmp_path, single):
     assert "Traceback" not in output
 
 
+CREATE_SERVER = """
+import asyncio, os
+from sanic import Sanic
+from sanic.response import text
+from sanic_ext import cors
+
+app = Sanic("CreateServer")
+app.config.CORS_ORIGINS = "https://a.example"
+
+@app.get("/")
+async def index(request):
+    return text("")
+
+@app.get("/b")
+@cors(origin="https://b.example")
+async def other(request):
+    return text("")
+
+async def main(port):
+    server = await app.create_server(port=port, return_asyncio_server=True)
+    await server.startup()
+    await server.before_start()
+    await server.after_start()
+    print("ready", flush=True)
+    await server.serve_forever()
+
+asyncio.run(main(int(os.environ["PORT"])))
+"""
+
+
+@needs("sanic_ext")
+def test_cors_with_create_server(serve):
+    with serve(CREATE_SERVER) as server:
+        end = time.monotonic() + 10  # it listens before the startup
+        while "ready" not in server.output():
+            assert time.monotonic() < end, server.output()
+            time.sleep(0.05)
+        for path, origin in (("/", "https://a.example"), ("/b", "https://b.example")):
+            status, headers, _ = server.request(path, {"origin": origin})
+            assert status == 200
+            assert headers.get_all("access-control-allow-origin") == [origin]
+
+
 BLOCKED = """
 import os, time
 from sanic import Sanic

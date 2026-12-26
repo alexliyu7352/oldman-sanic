@@ -20,24 +20,28 @@ def settings(server_config) -> None:
     )
 
 
-def hand_over(config, policy) -> None:
+def hand_over(config, policy, complete=None) -> None:
     """The default policy of the application that has this configuration, or
-    None for the server's own."""
-    # Not an item of the configuration, which is a dict
+    None for the server's own. complete(request, response) adds the headers of
+    the settings where only a handler allows the origin."""
+    # Not items of the configuration, which is a dict
     object.__setattr__(config, "_cors_policy", policy)
+    object.__setattr__(config, "_cors_complete", complete)
 
 
-def _only_once(response, lines) -> None:
+def _join(request, response, lines) -> None:
+    """What the server adds takes the place of what the handler has written,
+    as with the response middleware of Sanic Extensions."""
     headers = response.headers
     for name, _ in lines:
         if name != "Vary" and name in headers:
             headers.popall(name)
+    complete = vars(request.app.config).get("_cors_complete")
+    if complete and "access-control-allow-origin" in headers:
+        complete(request, response)
 
 
 class Table(cors.CorsTable):
-    """What the server adds takes the place of what the handler has written,
-    as with the response middleware of Sanic Extensions."""
-
     __slots__ = ()
 
     def __init__(self, *args):
@@ -50,7 +54,7 @@ class Table(cors.CorsTable):
         request = Request._current.get(None)
         response = request and request.stream and request.stream.response
         if response:
-            _only_once(response, lines)
+            _join(request, response, lines)
         return lines
 
 
@@ -67,14 +71,21 @@ def _in_the_native_host() -> None:
 
     @wraps(encode)
     def _encode_headers(self, response):
-        if "access-control-allow-origin" in response.headers:
+        headers = response.headers
+        if (
+            "access-control-allow-origin" in headers
+            or "access-control-allow-credentials" in headers
+            or "access-control-expose-headers" in headers
+        ):
             request = Request._current.get(None)
             table = request and request.app._cors_table
             if table:
                 code = getattr(getattr(request.route, "extra", None), "cors_code", 0)
                 origin = request.headers.get("origin")
-                _only_once(
-                    response, cors.CorsTable.response_headers(table, code, origin)
+                _join(
+                    request,
+                    response,
+                    cors.CorsTable.response_headers(table, code, origin),
                 )
         return encode(self, response)
 

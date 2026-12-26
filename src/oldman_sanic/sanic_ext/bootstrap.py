@@ -134,11 +134,11 @@ class Extend:
             if isinstance(extension, InjectionExtension):
                 extension.finalize_injection()
 
-    def _finalize(self):
+    def _finalize(self, begin=False):
         """The routes of the application are complete, now or once more."""
         for extension in self.extensions:
             if isinstance(extension, HTTPExtension) and extension.cors:
-                extension.finalize_cors()
+                extension.finalize_cors(begin)
 
     def _display(self):
         if "SANIC_WORKER_IDENTIFIER" in os.environ:

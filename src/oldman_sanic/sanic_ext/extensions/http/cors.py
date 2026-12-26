@@ -3,6 +3,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
+from itertools import chain
 from types import SimpleNamespace
 from typing import Any, Optional, Union
 
@@ -12,6 +13,7 @@ from sanic import HTTPResponse, Request, Sanic
 from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
 from sanic.helpers import Default, _default
 from sanic.log import logger
+from sanic.middleware import Middleware
 from sanic_routing import Route
 from sanic_routing.group import RouteGroup
 
@@ -47,48 +49,90 @@ class CORSSettings:
     supports_credentials: bool
 
 
-def add_cors(app: Sanic) -> Callable[[], None]:
+def add_cors(app: Sanic) -> Callable[..., None]:
     """Returns the function to call when the routes are complete.
 
     oldman-server adds the headers itself, without running Python for a
-    response. If it cannot express one of the policies, such as a regular
-    expression for the origins, the middleware adds all of them, except those
-    of routes with cors=, which only the server knows."""
+    response. The middleware adds all of them, except those of routes with
+    cors=, which only the server knows,
+
+    - if the server cannot express one of the policies, such as a regular
+      expression for the origins,
+    - if the application has response middleware that runs after this one: it
+      may remove the headers, or allow fewer origins,
+    - if no origin is allowed, but the application may allow some itself. The
+      other headers are added to such a response."""
     _setup_cors_settings(app)
     app.on_response(_add_cors_headers)
     middleware = app.response_middleware[0]
     handed_over: list[Route] = []
+    known: list[Middleware] = []
+    begun = False
 
-    def finalize() -> None:
+    def complete(request: Request, response: HTTPResponse) -> None:
+        """The server does not allow the origin, but the handler does."""
+        route = _route(request)
+        if not route or route.extra.cors is None or route in handed_over:
+            _add_other_headers(request, response, route)
+
+    def finalize(begin: bool = False) -> None:
+        """begin: the server takes the policies now, before the start."""
+        nonlocal begun, known
+        fixed = begun or app.state.is_started
+        begun = begun or begin
         for route in handed_over:
             route.extra.cors = None
         handed_over.clear()
 
         default, groups, refused = _policies(app)
-        if refused:
-            if not app.state.is_started:
-                _check_automatic_options(app)
+        allows = default or any(policy for _, policy in groups)
+        others = [
+            each
+            for each in chain(
+                app.response_middleware,
+                *app.named_response_middleware.values(),
+            )
+            if each is not middleware
+        ]
+        if fixed:
+            if middleware in app.response_middleware:
+                return
+            if refused:
+                logger.warning(
+                    "CORS headers cannot be added for the routes "
+                    f"{', '.join(refused)}: with these settings, a route has "
+                    "to be there when the server starts."
+                )
+            if allows and any(each not in known for each in others):
+                logger.warning(
+                    "Response middleware that is added after the start of the "
+                    "server cannot change the CORS headers."
+                )
+        else:
+            known = others
+            if refused or allows:
+                in_python = refused or any(
+                    each.order > middleware.order for each in others
+                )
+                if in_python:
+                    _check_automatic_options(app)
+            else:
+                in_python = _may_allow_itself(app) or any(
+                    each.order < middleware.order for each in others
+                )
+            if in_python:
                 hand_over(app.config, None)
                 if middleware not in app.response_middleware:
                     app.response_middleware.appendleft(middleware)
                 return
             if middleware in app.response_middleware:
-                return
-            # Too late: the server has begun to add them.
-            logger.warning(
-                "CORS headers cannot be added for the routes "
-                f"{', '.join(refused)}: with these settings, a route has to "
-                "be there when the server starts."
-            )
+                app.response_middleware.remove(middleware)
 
-        if middleware in app.response_middleware:
-            if app.state.is_started:
-                return
-            app.response_middleware.remove(middleware)
         hand_over(
             app.config,
             default
             and dict(zip(CORS.__slots__, default._fields(), strict=True)),
+            complete,
         )
         for group, policy in groups:
             for route in group:
@@ -97,6 +141,17 @@ def add_cors(app: Sanic) -> Callable[[], None]:
                     handed_over.append(route)
 
     return finalize
+
+
+def _may_allow_itself(app: Sanic) -> bool:
+    """Whether a handler that writes access-control-allow-origin itself gets
+    other headers from the settings, or for a preflight request."""
+    settings = app.ctx.cors
+    return bool(
+        settings.supports_credentials
+        or settings.expose_headers
+        or any("OPTIONS" in route.methods for route in app.router.routes)
+    )
 
 
 def _policies(
@@ -200,28 +255,35 @@ def _route(request: Request):
 
 
 async def _add_cors_headers(request, response):
-    preflight = (
-        request.app.ctx.cors.automatic_options and request.method == "OPTIONS"
-    )
-
-    if preflight and not request.headers.get(REQUEST_METHOD_HEADER):
-        logger.info(
-            "No Access-Control-Request-Method header found on request. "
-            "CORS headers will not be applied."
-        )
-        return
-
     route = _route(request)
     if route and route.extra.cors is not None:
         return
 
-    if not _add_origin_header(request, response, route):
-        return
+    if _is_preflight(request) and not request.headers.get(
+        REQUEST_METHOD_HEADER
+    ):
+        logger.info(
+            "No Access-Control-Request-Method header found on request. "
+            "CORS headers will not be applied."
+        )
+    elif (
+        _add_origin_header(request, response, route)
+        or ORIGIN_HEADER in response.headers  # the application allows it
+    ):
+        _add_other_headers(request, response, route)
 
+
+def _is_preflight(request) -> bool:
+    return (
+        request.app.ctx.cors.automatic_options and request.method == "OPTIONS"
+    )
+
+
+def _add_other_headers(request, response, route) -> None:
     _add_expose_header(request, response, route)
     _add_credentials_header(request, response, route)
 
-    if preflight:
+    if _is_preflight(request) and request.headers.get(REQUEST_METHOD_HEADER):
         _add_max_age_header(request, response, route)
         _add_allow_header(request, response, route)
         _add_methods_header(request, response, route)

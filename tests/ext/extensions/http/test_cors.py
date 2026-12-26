@@ -3,7 +3,7 @@ from re import Pattern, compile
 import pytest
 
 from oldman_server import CORS
-from sanic import Sanic, text
+from sanic import Blueprint, Sanic, text
 
 from sanic_ext import Extend, cors
 
@@ -201,6 +201,150 @@ def test_headers_of_the_handler(bare_app: Sanic, origins):
         headers = response.headers
         assert headers.get_list("access-control-allow-origin") == [expected]
         assert _names(headers, "vary") == {"accept-language", "origin"}
+
+
+@BOTH
+def test_other_headers_for_an_origin_of_the_handler(bare_app: Sanic, origins):
+    """The handler allows an origin that the settings do not."""
+    Extend(
+        bare_app,
+        cors_origins=origins,
+        cors_supports_credentials=True,
+        cors_expose_headers="x-one",
+    )
+    _allow_in_a_handler(bare_app)
+
+
+def test_other_headers_without_an_origin_in_the_settings(bare_app: Sanic):
+    Extend(
+        bare_app, cors_supports_credentials=True, cors_expose_headers="x-one"
+    )
+    _allow_in_a_handler(bare_app)
+
+
+def _allow_in_a_handler(app):
+    other = "https://c.example"
+
+    @app.route("/", methods=["GET", "OPTIONS"])
+    async def handler(_):
+        return text("", headers={"access-control-allow-origin": other})
+
+    _, response = app.test_client.get("/", headers={"origin": other})
+    headers = response.headers
+    assert headers.get_list("access-control-allow-origin") == [other]
+    assert headers.get_list("access-control-allow-credentials") == ["true"]
+    assert headers.get_list("access-control-expose-headers") == ["x-one"]
+
+    _, response = app.test_client.options(
+        "/",
+        headers={"origin": other, "access-control-request-method": "GET"},
+    )
+    headers = response.headers
+    assert headers.get_list("access-control-allow-origin") == [other]
+    assert "GET" in headers["access-control-allow-methods"]
+
+
+@BOTH
+@pytest.mark.parametrize(
+    "header,value",
+    (
+        ("access-control-allow-credentials", "true"),
+        ("access-control-expose-headers", "x-one"),
+    ),
+)
+def test_no_header_twice(bare_app: Sanic, origins, header, value):
+    """A browser takes "true, true" for no permission."""
+    Extend(
+        bare_app,
+        cors_origins=origins,
+        cors_supports_credentials=True,
+        cors_expose_headers="x-one",
+    )
+
+    @bare_app.get("/")
+    async def handler(_):
+        return text("", headers={header: value})
+
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers.get_list(header) == [value]
+
+
+@BOTH
+@pytest.mark.parametrize("of", ("application", "blueprint", "priority"))
+def test_middleware_that_removes_the_header(bare_app: Sanic, origins, of):
+    """It runs after that of the extension, which is added last, or because
+    of its priority, and has the last word: also for a preflight request."""
+    bare_app.config.CORS_ORIGINS = origins
+    if of == "priority":
+        Extend(bare_app)
+    bp = Blueprint("bp")
+
+    async def remove(request, response):
+        if request.path == "/private":
+            response.headers.pop("access-control-allow-origin", None)
+
+    async def handler(_):
+        return text("")
+
+    for path in ("/", "/private"):
+        bp.add_route(handler, path, methods=["PUT"], name=f"r{len(path)}")
+    if of == "blueprint":
+        bp.on_response(remove)
+    else:
+        bare_app.on_response(remove, priority=1 if of == "priority" else 0)
+    bare_app.blueprint(bp)
+
+    for path, there in (("/", True), ("/private", False)):
+        for method in ("PUT", "OPTIONS"):
+            if of == "blueprint" and method == "OPTIONS":
+                continue  # the answer to it has no route, so not this one
+            _, response = bare_app.test_client.request(
+                path,
+                http_method=method,
+                headers={
+                    "origin": ORIGIN,
+                    "access-control-request-method": "PUT",
+                },
+            )
+            assert response.status in (200, 204)
+            headers = response.headers
+            assert ("access-control-allow-origin" in headers) is there
+
+
+@pytest.mark.parametrize("cors_of", ("settings", "route", "nothing"))
+@pytest.mark.parametrize("first", (True, False))
+def test_middleware_beside_other_middleware(bare_app: Sanic, cors_of, first):
+    """Only what can change the headers, or what they depend on, needs it."""
+    if first:
+        Extend(bare_app, cors_origins=ORIGIN * (cors_of == "settings"))
+    bare_app.config.CORS_ORIGINS = ORIGIN * (cors_of == "settings")
+
+    @bare_app.on_response
+    async def other(request, response): ...
+
+    async def handler(_):
+        return text("")
+
+    if cors_of == "route":
+        handler = cors(origin=ORIGIN)(handler)
+    bare_app.add_route(handler, "/")
+    bare_app.test_client.get("/")
+    # Middleware that is added first runs last.
+    needed = first if cors_of == "nothing" else not first
+    assert len(bare_app.response_middleware) == 1 + needed
+
+
+def test_middleware_that_comes_later(bare_app: Sanic, caplog):
+    Extend(bare_app, cors_origins=ORIGIN)
+    bare_app.add_route(lambda _: text(""), "/")
+
+    @bare_app.after_server_start
+    async def add(app):
+        with app.amend():
+            app.on_response(lambda request, response: None)
+
+    bare_app.test_client.get("/")
+    assert "cannot change the CORS headers" in caplog.text
 
 
 @BOTH
