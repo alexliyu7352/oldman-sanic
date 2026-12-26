@@ -93,7 +93,7 @@ If response middleware raises an exception, the error response has no CORS heade
 A handler that calls `await request.respond()` gets a response that has the headers already, in all cases. It can change them before it sends the response.
 
 > [!NOTE]
-> Two rare ways to respond do not have the headers of the server in sight: `request.stream.respond()`, called directly, and a response class whose own `send()` or `processed_headers` reads them. The server adds the headers to these responses when it writes them. A function that replaces `Request.respond` in the class itself is not called for the responses that handlers return.
+> Two rare ways to respond do not have the headers of the server in sight: `request.stream.respond()`, called directly, and a response class whose own `send()` or `processed_headers` reads them. The server adds the headers to these responses when it writes them. If a function replaces `Request.respond` in the class itself, the native host does not call it for the responses that handlers return.
 
 ## Settings of a route
 
