@@ -109,6 +109,8 @@ async def my_signal_handler(request, response):
 > **与 Sanic 不同**
 > Sanic 总会分发这五个信号。
 
+应用启动时，没有处理函数的 `http.*` 信号会从处理请求的代码中移除。之后用 `app.amend()` 为其中某个信号添加的处理函数不会被调用。Sanic 也是如此。只有 `http.routing.after` 例外：在 Sanic 中，如果安装了 Sanic Extensions，之后添加的处理函数会被调用，因为扩展在每个应用中都为它登记了自己的处理函数。
+
 还有一个包含所有内置信号的 `Enum`，编辑器可以补全名称，你也无需把它们当作字符串记住。
 
 ```python
@@ -272,5 +274,5 @@ assert app_counter == 1
 assert bp_counter == 2
 ```
 
-<!-- source: en/advanced/signals.md @ dc027618 -->
-<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/advanced/signals.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

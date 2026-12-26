@@ -232,7 +232,7 @@ Mayim 只单向工作：你写 SQL 查询，它把查询结果的各行转换成
 ### 依赖
 
 ```shell
-pip install "mayim[sqlite]" sanic-ext pydantic
+pip install "mayim[sqlite]" "oldman-sanic[ext]"
 ```
 
 `mayim[postgres]` 与 `mayim[mysql]` 用于其他数据库。
@@ -310,5 +310,5 @@ curl http://127.0.0.1:8000
 {"cities":[{"id":1,"name":"Kabul","population":1780000},{"id":2,"name":"Tirana","population":270000}]}
 ```
 
-<!-- source: en/how-to/orm.md @ dc027618 -->
-<!-- from: guide/content/en/guide/how-to/orm.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/how-to/orm.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/how-to/orm.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

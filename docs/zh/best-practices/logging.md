@@ -185,5 +185,5 @@ app = Sanic('logging_example', log_config=LOGGING_CONFIG_DEFAULTS)
 
 如果你偏好 Sanic 较早的日志格式，请使用 `sanic.logging.formatter.LegacyFormatter` 和 `sanic.logging.formatter.LegacyAccessFormatter` 格式器。
 
-<!-- source: en/best-practices/logging.md @ 66eb9726 -->
+<!-- source: en/best-practices/logging.md @ 13e4319e -->
 <!-- from: guide/content/en/guide/best-practices/logging.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

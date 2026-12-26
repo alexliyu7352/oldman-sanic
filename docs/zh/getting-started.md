@@ -57,7 +57,7 @@ sanic server --host=0.0.0.0 --workers=4
 
 ## Sanic Extensions
 
-[Sanic Extensions](sanic-ext/getting-started.md) 是一个独立的包，提供许多 API 都需要的功能：
+[Sanic Extensions](sanic-ext/getting-started.md) 为 API 增加了许多常用的功能：
 
 - **OpenAPI** 文档，支持 Redoc 与 Swagger
 - **CORS** 标头
@@ -67,12 +67,10 @@ sanic server --host=0.0.0.0 --workers=4
 - 端点响应的序列化器
 
 ```sh
-pip install oldman-sanic sanic-ext pydantic
+pip install "oldman-sanic[ext]"
 ```
 
-sanic-ext 25.12.0 需要 `pydantic`，但不会自动安装它。
+装好之后，应用启动时会加载它们。`app.extend()` 用来配置它们，`app.ext` 是它们加到应用上的对象。
 
-安装了这个包之后，应用启动时会加载它。`app.extend()` 用来配置它，`app.ext` 是它加到应用上的对象。
-
-<!-- source: en/getting-started.md @ c7300eda -->
-<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/getting-started.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

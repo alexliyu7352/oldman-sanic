@@ -126,7 +126,7 @@ async def feed(request, ws):
 
 > [!NOTE]
 > **与 Sanic 不同**
-> 客户端关闭 WebSocket 时，结束信号会到达正在 `ws.recv()` 中等待的任务，也就是这里的 `receiver`。上面的处理函数要到下一次调用 `ws.send()` 时才会察觉。Sanic 则会在关闭时取消处理函数。
+> 客户端关闭 WebSocket 时，结束信号会到达正在 `ws.recv()` 中等待的任务，也就是这里的 `receiver`。上面的处理函数要到下一次调用 `ws.send()` 时才会察觉。如果它不再发送，那么在这个任务结束后 10 秒，处理函数会被取消；[`WEBSOCKET_HANDLER_GRACE`](../running/configuration.md) 就是这段时间。Sanic 则会在关闭时取消处理函数。
 
-<!-- source: en/basics/tasks.md @ dc027618 -->
-<!-- from: guide/content/en/guide/basics/tasks.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/basics/tasks.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/basics/tasks.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -196,5 +196,5 @@ Srv 0 20:01:57 DEBUG: something @ nested
 Srv 0 20:01:57 DEBUG: something @ level3
 ```
 
-<!-- source: en/how-to/autodiscovery.md @ 580c712b -->
+<!-- source: en/how-to/autodiscovery.md @ 13e4319e -->
 <!-- from: guide/content/en/guide/how-to/autodiscovery.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

@@ -198,6 +198,7 @@ class ValidationConverter(DetailedConverter):
 | `RESPONSE_TIMEOUT` | `60` | 处理函数在开始响应之前所用的最长时间，单位为秒 |
 | `UNIX_SOCKET_MODE` | `0o666` | 服务器创建的 unix socket 的权限 |
 | `USE_UVLOOP` | 默认开启，Windows 除外 | 使用 `uvloop` 作为事件循环 |
+| `WEBSOCKET_HANDLER_GRACE` | `10` | 让另一个任务读取消息的 WebSocket 处理函数，会在连接结束且该任务完成之后的这么多秒被取消；`0`：从不取消 |
 | `WEBSOCKET_MAX_SIZE` | `1048576` | WebSocket 消息的最大大小，单位为字节 |
 | `WEBSOCKET_PING_INTERVAL` | `20` | 每隔这么多秒向客户端发送一次 ping |
 | `WEBSOCKET_PING_TIMEOUT` | `20` | 如果 ping 的回应超过这么多秒，就关闭连接 |
@@ -205,7 +206,7 @@ class ValidationConverter(DetailedConverter):
 
 > [!NOTE]
 > **与 Sanic 不同**
-> `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
+> `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE`、`WEBSOCKET_HANDLER_GRACE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
 
 oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：线程数、所用的 CPU、各项限制，以及 io_uring。[oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)列出了它们。它们的设置方式与其他设置相同，例如用环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`。
 
@@ -233,5 +234,5 @@ HTTP/1.1 在响应之后保持连接打开，这样客户端无需重新连接�
 
 参见[代理标头](../advanced/proxy-headers.md)。
 
-<!-- source: en/running/configuration.md @ 66eb9726 -->
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/running/configuration.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

@@ -7,7 +7,17 @@
 >
 > 不过，如果你想自己实现一个版本，可以把下面这个有限的例子当作起点。
 
-还有一种更简单的办法：oldman-sanic 下的服务器可以自己添加 CORS 标头，应用中无需任何代码。它通过环境变量配置：
+还有两种更简单的办法，都不需要 Sanic Extensions：由 oldman-sanic 下的服务器自己添加 CORS 标头。路由可以在声明中写明自己的策略：
+
+```python
+from oldman_server import CORS
+
+@app.get("/report", cors=CORS(origins="https://mydomain.com", credentials=True))
+async def report(request):
+    return text("...")
+```
+
+也可以用环境变量为整个应用设置，无需修改代码：
 
 ```sh
 OLDMAN_SERVER_CORS_ORIGINS="https://mydomain.com" \
@@ -15,7 +25,7 @@ OLDMAN_SERVER_CORS_ALLOW_CREDENTIALS=true \
 sanic server:app
 ```
 
-它会为来自指定源的请求添加标头，错误响应也会添加，并直接回应它们的预检请求。`app.config` 中的 `CORS_*` 值不会配置服务器。所有设置见 [oldman-server 的配置说明](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#cors)。
+它会为来自指定源的请求添加标头，错误响应也会添加，并直接回应它们的预检请求。`app.config` 中的 `CORS_*` 值供 Sanic Extensions 使用，没有它就不起作用。所有设置见 [oldman-server 的配置说明](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#cors)。
 
 ### `server.py`
 
@@ -101,5 +111,5 @@ Connection: keep-alive
 
 - [Awesome Sanic](https://github.com/mekicha/awesome-sanic/blob/master/README.md#frontend)
 
-<!-- source: en/how-to/cors.md @ 580c712b -->
-<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/how-to/cors.md @ 13e4319e -->
+<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
