@@ -1,69 +1,90 @@
-# CORS protection
+# CORS
 
-Cross-Origin Resource Sharing (aka CORS) is a *huge* topic by itself. The documentation here cannot go into enough detail about *what* it is. You are highly encouraged to do some research on your own to understand the security problem presented by it, and the theory behind the solutions. [MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS) are a great first step.
+A browser does not let a page of one origin read the answers of another one, unless that one allows it with *Cross-Origin Resource Sharing* (CORS) headers. An application needs them if its pages are at `https://portal.example.com`, for example, and its API is at `https://api.example.com`. MDN has [an introduction](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS).
 
-In super brief terms, CORS protection is a framework that browsers use to facilitate how and when a web page can access information from another domain. It is extremely relevant to anyone building a single-page application. Often times your frontend might be on a domain like `https://portal.myapp.com`, but it needs to access the backend from `https://api.myapp.com`.
+The names of the settings are those of [sanic-cors](https://github.com/ashleysommer/sanic-cors), so an application can often change over without changing its configuration.
 
-The implementation here is heavily inspired by [`sanic-cors`](https://github.com/ashleysommer/sanic-cors), which is in turn based upon [`flask-cors`](https://github.com/corydolphin/flask-cors). It is therefore very likely that you can achieve a near drop-in replacement of `sanic-cors` with `sanic-ext`.
+## Basic use
 
-## Basic implementation
-
-As shown in the example in the [auto-endpoints example](http-methods.md#options), Sanic Extensions will automatically enable CORS protection without further action. But, it does not offer too much out of the box.
-
-At a *bare minimum*, it is **highly** recommended that you set `config.CORS_ORIGINS` to the intended origin(s) that will be accessing the application.
+The extensions handle CORS by default, but no origin is allowed until you set `CORS_ORIGINS`.
 
 ```python
 from sanic import Sanic, text
-from sanic_ext import Extend
 
-app = Sanic(__name__)
+app = Sanic("MyApp")
 app.config.CORS_ORIGINS = "http://foobar.com,http://bar.com"
-Extend(app)
 
 @app.get("/")
 async def hello_world(request):
     return text("Hello, world.")
 ```
 
+A request from an allowed origin is answered with the header:
+
 ```
-$ curl localhost:8000 -X OPTIONS -i
+$ curl localhost:8000 -i -H "Origin: http://bar.com"
+HTTP/1.1 200 OK
+content-type: text/plain; charset=utf-8
+Access-Control-Allow-Origin: http://bar.com
+Vary: Origin
+Content-Length: 13
+Connection: keep-alive
+
+Hello, world.
+```
+
+For some requests the browser first asks with `OPTIONS`, which is called a preflight request:
+
+```
+$ curl localhost:8000 -i -X OPTIONS -H "Origin: http://bar.com" -H "Access-Control-Request-Method: GET"
 HTTP/1.1 204 No Content
-allow: GET,HEAD,OPTIONS
-access-control-allow-origin: http://foobar.com
-connection: keep-alive
+Access-Control-Allow-Methods: GET, HEAD, POST, PUT, PATCH, DELETE
+Access-Control-Allow-Headers: *
+Access-Control-Max-Age: 5
+Access-Control-Allow-Origin: http://bar.com
+Vary: Origin
+Connection: keep-alive
 ```
+
+The answer to an origin that is not allowed has none of these headers except `Vary`. The handler is called nevertheless: it is the browser that keeps the answer from the page.
+
+The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake.
 
 ## Configuration
 
-The true power of CORS protection, however, comes into play once you start configuring it. Here is a table of all of the options.
-
-| Key | Type | Default| Description |
+| Key | Type | Default | Description |
 |--|--|--|--|
-| `CORS_ALLOW_HEADERS` | `str` or `List[str]` | `"*"` | The list of headers that will appear in `access-control-allow-headers`. |
-| `CORS_ALWAYS_SEND` | `bool` | `True` | When `True`, will always set a value for `access-control-allow-origin`. When `False`, will only set it if there is an `Origin` header. |
-| `CORS_AUTOMATIC_OPTIONS` | `bool` | `True` | When the incoming preflight request is received, whether to automatically set values for `access-control-allow-headers`, `access-control-max-age`, and `access-control-allow-methods` headers. If `False` these values will only be set on routes that are decorated with the `@cors` decorator. |
-| `CORS_EXPOSE_HEADERS` | `str` or `List[str]` | `""` | Specific list of headers to be set in `access-control-expose-headers` header. |
-| `CORS_MAX_AGE` | `str`, `int`, `timedelta` | `0` | The maximum number of seconds the preflight response may be cached using the `access-control-max-age` header. A falsey value will cause the header to not be set. |
-| `CORS_METHODS` | `str` or `List[str]` | `""` | The HTTP methods that the allowed origins can access, as set on the `access-control-allow-methods` header. |
-| `CORS_ORIGINS` | `str`, `List[str]`, `re.Pattern` | `"*"` | The origins that are allowed to access the resource, as set on the `access-control-allow-origin` header. |
-| `CORS_SEND_WILDCARD` | `bool` | `False` | If `True`, will send the wildcard `*` origin instead of the `origin` request header. |
-| `CORS_SUPPORTS_CREDENTIALS` | `bool` | `False` | Whether to set the `access-control-allow-credentials` header. |
-| `CORS_VARY_HEADER` | `bool` | `True` | Whether to add `vary` header, when appropriate. |
+| `CORS` | `bool` | `True` | Whether the extensions handle CORS |
+| `CORS_ORIGINS` | `str`, `List[str]`, `re.Pattern` | `""` | The origins that are allowed. `"*"` allows all of them. |
+| `CORS_ALLOW_HEADERS` | `str` or `List[str]` | `"*"` | The request headers that are allowed: `access-control-allow-headers` |
+| `CORS_METHODS` | `str` or `List[str]` | `""` | The methods that are allowed: `access-control-allow-methods`. If empty, all of them. |
+| `CORS_EXPOSE_HEADERS` | `str` or `List[str]` | `""` | The response headers that a page can read: `access-control-expose-headers` |
+| `CORS_MAX_AGE` | `str`, `int`, `timedelta` | `5` | For how many seconds the browser may keep the answer to a preflight request: `access-control-max-age`. With `0` the header is not sent. |
+| `CORS_SUPPORTS_CREDENTIALS` | `bool` | `False` | Whether requests with cookies are allowed: `access-control-allow-credentials`. Not together with the origin `"*"`. |
+| `CORS_AUTOMATIC_OPTIONS` | `bool` | `True` | Whether preflight requests are answered. With `False`, the application does it. |
+| `CORS_SEND_WILDCARD` | `bool` | `False` | Whether to answer with `*` also where `@cors(supports_credentials=True)` is used while every origin is allowed. Browsers refuse such an answer to a request with cookies. |
+| `CORS_ALWAYS_SEND`, `CORS_VARY_HEADER` | `bool` | `True` | Deprecated: they have no effect. |
 
-*For the sake of brevity, where the above says `List[str]` any instance of a `list`, `set`, `frozenset`, or `tuple` will be acceptable. Alternatively, if the value is a `str`, it can be a comma delimited list.*
+`List[str]` can be a `list`, `set`, `frozenset` or `tuple`. A string can be a list with commas.
 
-## Route level overrides
+> [!CAUTION]
+> With `"*"`, every website can read the answers of the application in the browsers of its visitors. Use it for public data only.
 
-It may sometimes be necessary to override app-wide settings for a specific route. To allow for this, you can use the `@sanic_ext.cors()` decorator to set different route-specific values.
+> [!NOTE]
+> An application without CORS settings gets those of the server, `OLDMAN_SERVER_CORS_*`, if you set these [environment variables](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors).
 
-The values that can be overridden with this decorator are:
+### Settings that the server does not have
 
-- `origin`
-- `expose_headers`
-- `allow_headers`
-- `allow_methods`
-- `supports_credentials`
-- `max_age`
+With one of the following, a middleware written in Python adds the headers of the whole application, as in Sanic Extensions. Browsers treat both alike, but each request takes more time, and preflight requests pass through the middleware of the application.
+
+- A regular expression as an origin. It has to match the beginning of the origin, so end it with `$`. Subdomains do not need one: see `cors=` below.
+- An origin that is not of the form `scheme://host[:port]`, such as `"null"`.
+- Every origin (`"*"`) on a route with `supports_credentials=True`, and `"*"` in `CORS_METHODS` or `CORS_EXPOSE_HEADERS` together with credentials.
+- `CORS_AUTOMATIC_OPTIONS = False`.
+
+## Settings of a route
+
+The decorator `cors` replaces settings for one route. Its arguments are `origin`, `expose_headers`, `allow_headers`, `allow_methods`, `supports_credentials` and `max_age`.
 
 ```python
 from sanic_ext import cors
@@ -75,5 +96,25 @@ app.config.CORS_ORIGINS = "https://foo.com"
 async def hello_world(request):
     return text("Hello, world.")
 ```
+
+## `cors=`, the interface of oldman-server
+
+A route can have its CORS policy in its declaration. Prefer this in new code: `@cors` is there for applications that were written for Sanic Extensions.
+
+```python
+from oldman_server import CORS
+
+@app.get("/report", cors=CORS(origins="https://*.example.com", credentials=True))
+async def report(request):
+    return text("Report")
+
+@app.get("/internal", cors=False)
+async def internal(request):
+    return text("Internal")
+```
+
+`https://*.example.com` allows every subdomain of `example.com`. The arguments of `CORS` are `origins`, `credentials`, `methods`, `headers`, `expose` and `max_age`. One that you leave out has the value of the application's setting. `cors=False` switches CORS off for the route.
+
+Blueprints and static files have the argument too. If a route has both `cors=` and `@cors`, `cors=` applies.
 
 <!-- from: guide/content/en/plugins/sanic-ext/http/cors.md, Sanic 25.12.1; not verified -->

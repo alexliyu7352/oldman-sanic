@@ -1,4 +1,3 @@
-from ...exceptions import InitError
 from ..base import Extension
 from .cors import add_cors
 from .methods import add_auto_handlers, add_http_methods
@@ -23,12 +22,4 @@ class HTTPExtension(Extension):
             )
 
         if self.cors:
-            add_cors(self.app)
-        else:
-            return
-
-        if self.app.ctx.cors.automatic_options and not self.auto_options:
-            raise InitError(
-                "Configuration mismatch. If CORS_AUTOMATIC_OPTIONS is set to "
-                "True, then you must run SanicExt with auto_options=True"
-            )
+            self.finalize_cors = add_cors(self.app)

@@ -128,6 +128,12 @@ class Extend:
             self.extensions.append(extension)
             started.add(ext)
 
+    def _finalize(self):
+        """The routes of the application are complete."""
+        for extension in self.extensions:
+            if isinstance(extension, HTTPExtension) and extension.cors:
+                extension.finalize_cors()
+
     def _display(self):
         if "SANIC_WORKER_IDENTIFIER" in os.environ:
             return

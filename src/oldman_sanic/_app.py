@@ -334,6 +334,11 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         _check_directory_view(directory_view)
         return super().static(*args, **kwargs)
 
+    def finalize(self):
+        if extensions := getattr(self, "_ext", None):
+            extensions._finalize()
+        super().finalize()
+
     async def _startup(self):
         _environment.in_worker()
         if getattr(self, "_ext", None) is None:

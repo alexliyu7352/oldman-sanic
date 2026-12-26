@@ -237,6 +237,46 @@ def test_cors_is_the_applications(serve, env, source):
         assert headers.get_all(name) == [origin]
 
 
+HANDLERS_WITH_CORS = """
+from sanic import Sanic
+from sanic.response import text
+
+app = Sanic("Twice")
+OWN = {"Access-Control-Allow-Origin": "*", "x-own": "1"}
+
+@app.get("/")
+async def index(request):
+    return text("x", headers=OWN)
+
+@app.get("/stream")
+async def stream(request):
+    response = await request.respond(headers=OWN)
+    await response.send("x")
+    await response.eof()
+"""
+
+
+@pytest.mark.parametrize(
+    "by_the_server", [True, pytest.param(False, marks=needs("sanic_ext"))]
+)
+def test_one_header_if_the_handler_has_one(serve, env, by_the_server):
+    """oldman-server adds the headers of its policy, whether that comes from
+    its own settings or from those of Sanic Extensions."""
+    origin, other = "https://a.example", "https://b.example"
+    source = "import os\n" + HANDLERS_WITH_CORS
+    if by_the_server:
+        env = {**env, "OLDMAN_SERVER_CORS_ORIGINS": origin}
+    else:
+        source += f'app.config.CORS_ORIGINS = "{origin}"\n'
+    with serve(source + END, env=env) as server:
+        for path in ("/", "/stream"):
+            for each, expected in ((origin, origin), (other, "*")):
+                _, headers, _ = server.request(path, headers={"Origin": each})
+                name = "access-control-allow-origin"
+                assert headers.get_all(name) == [expected]
+                assert headers["x-own"] == "1"
+
+
 @needs("sanic_ext")
 def test_an_extension_that_creates_a_queue(serve, env):
     """At its start, in the main process: with the start method that the

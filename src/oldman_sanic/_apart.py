@@ -5,12 +5,13 @@ oldman-server reads one of them from the application's configuration, it reads
 its own; or not at all, and what it does with it is done here."""
 
 import oldman_server
-from oldman_server import app, cors
+from oldman_server import app
 from oldman_server.headers import trusted_networks, trusted_peer, trusted_sources
 from oldman_server.mixins import startup
 from oldman_server.request import Request
 from oldman_server.request import types as request_types
 
+from oldman_sanic import _cors
 from oldman_sanic._environment import OURS
 
 NAMES = {
@@ -24,7 +25,7 @@ EXPECTED = {"PRELOAD", "TRUSTED_PROXIES"}
 
 # oldman-server's own values, of all its settings.
 _server = oldman_server.Config(None, OURS)
-_cors_settings, _preload = cors._settings, startup._preload
+_preload = startup._preload
 _server_forwarded = Request.forwarded.fget
 
 
@@ -53,7 +54,7 @@ def _forwarded(request):
     return _server_forwarded(request)
 
 
-cors._settings = lambda config: _cors_settings(_server)
+_cors.settings(_server)
 startup._preload = lambda libraries: None
 app.trusted_sources = lambda trusted: ()
 request_types.trusted_peer = lambda connection, trusted: True

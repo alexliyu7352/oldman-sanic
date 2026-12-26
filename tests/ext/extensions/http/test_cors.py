@@ -1,7 +1,8 @@
-from re import compile
+from re import Pattern, compile
 
 import pytest
 
+from oldman_server import CORS
 from sanic import Sanic, text
 
 from sanic_ext import Extend, cors
@@ -55,17 +56,27 @@ def test_origins(bare_app: Sanic, origins):
             )
 
 
+# oldman-server adds the headers. A regular expression is one of the settings
+# that it does not have: then the middleware of the extension does.
+BOTH = pytest.mark.parametrize("origins", (ORIGIN, compile(ORIGIN)))
+
+
+def _names(headers, name):
+    return {each.strip().lower() for each in headers[name].split(",")}
+
+
+@BOTH
 @pytest.mark.parametrize(
     "as_list", (", ".join, ",".join, list, tuple, set, frozenset)
 )
 @pytest.mark.parametrize("of_the_route", (False, True))
-def test_lists(bare_app: Sanic, as_list, of_the_route):
+def test_lists(bare_app: Sanic, as_list, of_the_route, origins):
     values = dict(
         allow_headers=as_list(["X-One", "X-Two"]),
         allow_methods=as_list(["PUT", "GET"]),
         expose_headers=as_list(["X-Three", "X-Four"]),
     )
-    bare_app.config.CORS_ORIGINS = ORIGIN
+    bare_app.config.CORS_ORIGINS = origins
     if not of_the_route:
         bare_app.config.CORS_ALLOW_HEADERS = values["allow_headers"]
         bare_app.config.CORS_METHODS = values["allow_methods"]
@@ -77,10 +88,159 @@ def test_lists(bare_app: Sanic, as_list, of_the_route):
 
     if of_the_route:
         handler = cors(**values)(handler)
-    bare_app.add_route(handler, "/", methods=["GET", "POST"])
+    bare_app.add_route(handler, "/", methods=["GET", "PUT", "POST"])
 
     headers = _preflight(bare_app)
-    assert headers["access-control-allow-headers"] == "x-two"
-    assert headers["access-control-allow-methods"] == "GET"
-    exposed = headers["access-control-expose-headers"]
-    assert set(exposed.split(",")) == {"x-three", "x-four"}
+    assert "x-two" in _names(headers, "access-control-allow-headers")
+    assert _names(headers, "access-control-allow-methods") == {"get", "put"}
+    assert _names(headers, "access-control-expose-headers") == {
+        "x-three",
+        "x-four",
+    }
+
+
+@pytest.mark.parametrize(
+    "settings,there",
+    (
+        ({}, False),
+        ({"origins": ORIGIN}, False),
+        ({"origins": "*"}, False),
+        ({"origins": [ORIGIN], "supports_credentials": True}, False),
+        ({"origins": [ORIGIN, compile(ORIGIN)]}, True),
+        ({"origins": "https://*.example"}, True),
+        ({"origins": "null"}, True),
+        ({"origins": ORIGIN, "automatic_options": False}, True),
+    ),
+)
+def test_middleware_only_if_needed(bare_app: Sanic, settings, there):
+    Extend(bare_app, **{f"cors_{key}": settings[key] for key in settings})
+
+    @bare_app.get("/")
+    async def handler(_):
+        return text("")
+
+    bare_app.test_client.get("/")
+    assert bool(bare_app.response_middleware) is there
+
+
+@BOTH
+def test_credentials(bare_app: Sanic, origins):
+    """"*" in the answer to a preflight request, which has no credentials
+    itself, would be a name for the request that has them."""
+    Extend(bare_app, cors_origins=origins, cors_supports_credentials=True)
+
+    @bare_app.put("/")
+    async def handler(_):
+        return text("")
+
+    _, response = bare_app.test_client.options(
+        "/",
+        headers={
+            "origin": ORIGIN,
+            "access-control-request-method": "PUT",
+            "access-control-request-headers": "authorization, x-two",
+        },
+    )
+    headers = response.headers
+    assert headers["access-control-allow-credentials"] == "true"
+    assert headers["access-control-allow-origin"] == ORIGIN
+    assert "put" in _names(headers, "access-control-allow-methods")
+    assert _names(headers, "access-control-allow-headers") == {
+        "authorization",
+        "x-two",
+    }
+
+
+def test_wildcard_of_a_route_with_credentials(bare_app: Sanic):
+    """Not every website may read what is for a user."""
+    Extend(bare_app, cors_origins="*", cors_send_wildcard=True)
+
+    @bare_app.get("/")
+    @cors(supports_credentials=True)
+    async def handler(_):
+        return text("")
+
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == "*"
+
+
+@BOTH
+def test_headers_of_the_handler(bare_app: Sanic, origins):
+    """One access-control-allow-origin, and its other values for a cache."""
+    Extend(bare_app, cors_origins=origins)
+
+    @bare_app.get("/")
+    async def handler(_):
+        return text(
+            "",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "vary": "accept-language",
+            },
+        )
+
+    for origin, expected in ((ORIGIN, ORIGIN), ("https://c.example", "*")):
+        _, response = bare_app.test_client.get("/", headers={"origin": origin})
+        headers = response.headers
+        assert headers.get_list("access-control-allow-origin") == [expected]
+        assert _names(headers, "vary") == {"accept-language", "origin"}
+
+
+@BOTH
+def test_policy_of_the_server(bare_app: Sanic, origins):
+    """cors= of a route is that of oldman-server, and goes before."""
+    Extend(bare_app, cors_origins=origins)
+
+    async def handler(_):
+        return text("")
+
+    other = "https://c.example"
+    for path, policy in (("/own", CORS(origins=other)), ("/off", False)):
+        bare_app.add_route(handler, path, name=path[1:], cors=policy)
+
+    for path, origin, expected in (
+        ("/own", other, other),
+        ("/own", ORIGIN, None),
+        ("/off", ORIGIN, None),
+    ):
+        _, response = bare_app.test_client.get(path, headers={"origin": origin})
+        assert response.headers.get("access-control-allow-origin") == expected
+
+
+@BOTH
+@pytest.mark.parametrize("as_later", (str, compile))
+def test_routes_that_come_later(bare_app: Sanic, origins, as_later):
+    """What adds the headers is decided before the server starts."""
+    Extend(bare_app, cors_origins=origins)
+
+    @bare_app.get("/")
+    @cors(expose_headers="x-one")
+    async def handler(_):
+        return text("")
+
+    other = "https://c.example"
+
+    @bare_app.after_server_start
+    async def add(app):
+        if app.router.find_route_by_view_name("later"):
+            return
+        with app.amend():
+            later = cors(origin=as_later(other))(lambda _: text(""))
+            app.add_route(later, "/later", name="later")
+
+    possible = isinstance(origins, Pattern) or as_later is str
+    for path, origin, expected in (
+        ("/", ORIGIN, [ORIGIN]),
+        ("/later", ORIGIN, []),
+        ("/later", other, [other] if possible else []),
+    ):
+        _, response = bare_app.test_client.get(path, headers={"origin": origin})
+        assert response.status == 200
+        headers = response.headers
+        assert headers.get_list("access-control-allow-origin") == expected
+
+
+@pytest.mark.parametrize("name", ("ALWAYS_SEND", "VARY_HEADER"))
+def test_deprecated(bare_app: Sanic, name):
+    with pytest.warns(DeprecationWarning, match=f"CORS_{name} is deprecated"):
+        Extend(bare_app, config={f"cors_{name}".upper(): False})

@@ -1,16 +1,23 @@
 import re
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, Optional, Union
 
+from oldman_server.cors import CORS, DEFAULT_METHODS
+from oldman_server.cors import _policy as check
 from sanic import HTTPResponse, Request, Sanic
-from sanic.exceptions import SanicException
+from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
 from sanic.helpers import Default, _default
 from sanic.log import logger
+from sanic_routing import Route
+from sanic_routing.group import RouteGroup
 
-from sanic_ext.config import PRIORITY
+from oldman_sanic._cors import hand_over
+from sanic_ext.config import replaced
+from sanic_ext.exceptions import InitError
 
 
 LISTS = (list, set, frozenset, tuple)
@@ -24,14 +31,15 @@ REQUEST_METHOD_HEADER = "access-control-request-method"
 REQUEST_HEADERS_HEADER = "access-control-request-headers"
 MAX_AGE_HEADER = "access-control-max-age"
 VARY_HEADER = "vary"
+WITHOUT_EFFECT = ("CORS_ALWAYS_SEND", "CORS_VARY_HEADER")
 
 
 @dataclass(frozen=True)
 class CORSSettings:
+    origins: Any
     allow_headers: frozenset[str]
     allow_methods: frozenset[str]
     allow_origins: tuple[re.Pattern, ...]
-    always_send: bool
     automatic_options: bool
     expose_headers: frozenset[str]
     max_age: str
@@ -39,49 +47,182 @@ class CORSSettings:
     supports_credentials: bool
 
 
-def add_cors(app: Sanic) -> None:
-    _setup_cors_settings(app)
+def add_cors(app: Sanic) -> Callable[[], None]:
+    """Returns the function to call when the routes are complete.
 
-    @app.on_response
-    async def _add_cors_headers(request, response):
-        preflight = (
-            request.app.ctx.cors.automatic_options
-            and request.method == "OPTIONS"
+    oldman-server adds the headers itself, without running Python for a
+    response. If it cannot express one of the policies, such as a regular
+    expression for the origins, the middleware adds all of them, except those
+    of routes with cors=, which only the server knows."""
+    _setup_cors_settings(app)
+    app.on_response(_add_cors_headers)
+    middleware = app.response_middleware[0]
+    handed_over: list[Route] = []
+
+    def finalize() -> None:
+        for route in handed_over:
+            route.extra.cors = None
+        handed_over.clear()
+
+        default, groups, refused = _policies(app)
+        if refused:
+            if not app.state.is_started:
+                _check_automatic_options(app)
+                hand_over(app.config, None)
+                if middleware not in app.response_middleware:
+                    app.response_middleware.appendleft(middleware)
+                return
+            if middleware in app.response_middleware:
+                return
+            # Too late: the server has begun to add them.
+            logger.warning(
+                "CORS headers cannot be added for the routes "
+                f"{', '.join(refused)}: with these settings, a route has to "
+                "be there when the server starts."
+            )
+
+        if middleware in app.response_middleware:
+            if app.state.is_started:
+                return
+            app.response_middleware.remove(middleware)
+        hand_over(
+            app.config,
+            default
+            and dict(zip(CORS.__slots__, default._fields(), strict=True)),
+        )
+        for group, policy in groups:
+            for route in group:
+                if route.extra.cors is None and (policy or default):
+                    route.extra.cors = policy or False
+                    handed_over.append(route)
+
+    return finalize
+
+
+def _policies(
+    app: Sanic,
+) -> tuple[
+    Optional[CORS], list[tuple[RouteGroup, Optional[CORS]]], list[str]
+]:
+    """The policy of the application, those of its routes with @cors(), and
+    the names of what the server cannot express."""
+    groups = []
+    refused = []
+
+    def policy(name: str, own: SimpleNamespace) -> Optional[CORS]:
+        try:
+            return _policy(app, own)
+        except ValueError:
+            refused.append(name)
+            return None
+
+    default = policy(app.name, SimpleNamespace())
+    for group in app.router.groups.values():
+        own = SimpleNamespace()
+        for route in group:
+            if cors := getattr(route.handler, "__cors__", None):
+                for key, value in cors.__dict__.items():
+                    setattr(own, key, value)
+
+        for route in group:
+            route.ctx._cors = own
+        if vars(own):
+            groups.append((group, policy(route.name, own)))
+
+    return default, groups, refused
+
+
+def _check_automatic_options(app: Sanic) -> None:
+    if app.ctx.cors.automatic_options and not app.config.HTTP_AUTO_OPTIONS:
+        raise InitError(
+            "Configuration mismatch. If CORS_AUTOMATIC_OPTIONS is set to "
+            "True, then HTTP_AUTO_OPTIONS must be True as well."
         )
 
-        if preflight and not request.headers.get(REQUEST_METHOD_HEADER):
-            logger.info(
-                "No Access-Control-Request-Method header found on request. "
-                "CORS headers will not be applied."
-            )
-            return
 
-        _add_origin_header(request, response)
+def _policy(app: Sanic, own: SimpleNamespace) -> Optional[CORS]:
+    """That of a route with these values of @cors(), or of the application.
+    None if no origin is allowed, ValueError if the server cannot have it."""
+    settings = app.ctx.cors
 
-        if ORIGIN_HEADER not in response.headers:
-            return
+    def value(key, default):
+        value = getattr(own, key, _default)
+        return default if value is _default else value
 
-        _add_expose_header(request, response)
-        _add_credentials_header(request, response)
-        _add_vary_header(request, response)
+    origins = value("_cors_origin", settings.origins)
+    if not origins:
+        return None
+    if isinstance(origins, str) and origins != "*":
+        origins = origins.split(",")
+    # Text stands for itself, where the server has https://*.example.com for
+    # every subdomain.
+    if origins != "*" and (
+        not isinstance(origins, LISTS)
+        or any(not isinstance(each, str) or "*" in each for each in origins)
+    ):
+        raise ValueError
+    if not settings.automatic_options:
+        raise ValueError  # the application answers preflight requests
 
-        if preflight:
-            _add_max_age_header(request, response)
-            _add_allow_header(request, response)
-            _add_methods_header(request, response)
+    def names(key, default):
+        names = value(key, default)
+        return ["*"] if "*" in names else sorted(names)
 
-    @app.before_server_start(priority=PRIORITY)
-    async def _assign_cors_settings(app):
-        for group in app.router.groups.values():
-            _cors = SimpleNamespace()
-            for route in group:
-                cors = getattr(route.handler, "__cors__", None)
-                if cors:
-                    for key, value in cors.__dict__.items():
-                        setattr(_cors, key, value)
+    policy = CORS(
+        origins,
+        credentials=value(
+            "_cors_supports_credentials", settings.supports_credentials
+        ),
+        methods=names("_cors_allow_methods", settings.allow_methods)
+        or DEFAULT_METHODS,
+        headers=names("_cors_allow_headers", settings.allow_headers),
+        expose=names("_cors_expose_headers", settings.expose_headers),
+        max_age=value("_cors_max_age", settings.max_age) or 0,
+    )
+    check(dict(zip(CORS.__slots__, policy._fields(), strict=True)), "")
+    return policy
 
-            for route in group:
-                route.ctx._cors = _cors
+
+def _route(request: Request):
+    """The route of a request. A preflight request, which the server answers
+    without one, has that of the request that it asks for."""
+    method = request.headers.get(REQUEST_METHOD_HEADER)
+    if request.route or request.method != "OPTIONS" or not method:
+        return request.route
+    try:
+        return request.app.router.get(
+            request.path, method.strip().upper(), request._get_routing_host()
+        )[0]
+    except (NotFound, MethodNotAllowed):
+        return None
+
+
+async def _add_cors_headers(request, response):
+    preflight = (
+        request.app.ctx.cors.automatic_options and request.method == "OPTIONS"
+    )
+
+    if preflight and not request.headers.get(REQUEST_METHOD_HEADER):
+        logger.info(
+            "No Access-Control-Request-Method header found on request. "
+            "CORS headers will not be applied."
+        )
+        return
+
+    route = _route(request)
+    if route and route.extra.cors is not None:
+        return
+
+    if not _add_origin_header(request, response, route):
+        return
+
+    _add_expose_header(request, response, route)
+    _add_credentials_header(request, response, route)
+
+    if preflight:
+        _add_max_age_header(request, response, route)
+        _add_allow_header(request, response, route)
+        _add_methods_header(request, response, route)
 
 
 def cors(
@@ -134,6 +275,10 @@ def _setup_cors_settings(app: Sanic) -> None:
             "http://www.w3.org/TR/cors/#resource-requests"
         )
 
+    for name in WITHOUT_EFFECT:
+        if not app.config[name]:
+            replaced(f"{name} is deprecated: it has no effect.")
+
     allow_headers = _get_allow_headers(app)
     allow_methods = _get_allow_methods(app)
     allow_origins = _get_allow_origins(app)
@@ -141,68 +286,66 @@ def _setup_cors_settings(app: Sanic) -> None:
     max_age = _get_max_age(app)
 
     app.ctx.cors = CORSSettings(
+        origins=app.config.CORS_ORIGINS,
         allow_headers=allow_headers,
         allow_methods=allow_methods,
         allow_origins=allow_origins,
-        always_send=app.config.CORS_ALWAYS_SEND,
         automatic_options=app.config.CORS_AUTOMATIC_OPTIONS,
         expose_headers=expose_headers,
         max_age=max_age,
-        send_wildcard=(
-            app.config.CORS_SEND_WILDCARD and WILDCARD_PATTERN in allow_origins
-        ),
+        send_wildcard=app.config.CORS_SEND_WILDCARD,
         supports_credentials=app.config.CORS_SUPPORTS_CREDENTIALS,
     )
 
 
-def _get_from_cors_ctx(request: Request, key: str, default: Any = None):
-    if request.route:
-        value = getattr(request.route.ctx._cors, key, default)
+def _get_from_cors_ctx(route, key: str, default: Any = None):
+    if route:
+        value = getattr(route.ctx._cors, key, default)
         if value is not _default:
             return value
     return default
 
 
-def _add_origin_header(request: Request, response: HTTPResponse) -> None:
-    request_origin = request.headers.get("origin")
-    origin_value = ""
+def _add_origin_header(
+    request: Request, response: HTTPResponse, route
+) -> bool:
+    """Whether the origin of the request is allowed."""
+    settings = request.app.ctx.cors
     allow_origins = _get_from_cors_ctx(
-        request,
-        "_cors_allow_origins",
-        request.app.ctx.cors.allow_origins,
+        route, "_cors_allow_origins", settings.allow_origins
     )
-    fallback_origin = _get_from_cors_ctx(
-        request,
-        "_cors_origin",
-        request.app.config.CORS_ORIGINS,
-    )
+    if not allow_origins:
+        return False
 
-    if request_origin:
-        if request.app.ctx.cors.send_wildcard:
-            origin_value = "*"
-        else:
-            for pattern in allow_origins:
-                if pattern.match(request_origin):
-                    origin_value = request_origin
-                    break
-    elif request.app.ctx.cors.always_send:
-        if WILDCARD_PATTERN in allow_origins:
-            origin_value = "*"
-        else:
-            if isinstance(fallback_origin, str) and "," not in fallback_origin:
-                origin_value = fallback_origin
-            else:
-                origin_value = request.app.config.get("SERVER_NAME", "")
+    # With credentials a browser refuses "*": CORS_SEND_WILDCARD keeps them
+    # from being allowed for every origin.
+    if WILDCARD_PATTERN in allow_origins and (
+        settings.send_wildcard
+        or not _get_from_cors_ctx(
+            route, "_cors_supports_credentials", settings.supports_credentials
+        )
+    ):
+        response.headers[ORIGIN_HEADER] = "*"
+        return True
 
-    if origin_value:
-        response.headers[ORIGIN_HEADER] = origin_value
+    # Also where the origin is not allowed, or there is none: a cache must not
+    # give that response to another origin.
+    response.headers.add(VARY_HEADER, "origin")
+    origin = request.headers.get("origin")
+    if not origin or not any(each.match(origin) for each in allow_origins):
+        return False
+
+    response.headers[ORIGIN_HEADER] = origin
+    return True
 
 
-def _add_expose_header(request: Request, response: HTTPResponse) -> None:
+def _add_expose_header(
+    request: Request, response: HTTPResponse, route
+) -> None:
     with_credentials = _is_request_with_credentials(request)
     headers = None
     expose_headers = _get_from_cors_ctx(
-        request, "_cors_expose_headers", request.app.ctx.cors.expose_headers
+        route, "_cors_expose_headers", request.app.ctx.cors.expose_headers
     )
     # MDN: The value "*" only counts as a special wildcard value for requests
     # without credentials (requests without HTTP cookies or HTTP
@@ -220,88 +363,77 @@ def _add_expose_header(request: Request, response: HTTPResponse) -> None:
         response.headers[EXPOSE_HEADER] = ",".join(headers)
 
 
-def _add_credentials_header(request: Request, response: HTTPResponse) -> None:
-    supports_credentials = _get_from_cors_ctx(
-        request,
-        "_cors_supports_credentials",
-        request.app.ctx.cors.supports_credentials,
-    )
-    if supports_credentials:
+def _add_credentials_header(
+    request: Request, response: HTTPResponse, route
+) -> None:
+    if _with_credentials(request, route):
         response.headers[CREDENTIALS_HEADER] = "true"
 
 
-def _add_allow_header(request: Request, response: HTTPResponse) -> None:
-    with_credentials = _is_request_with_credentials(request)
-    request_headers = {
-        h.strip().lower()
-        for h in request.headers.get(REQUEST_HEADERS_HEADER, "").split(",")
-    }
-    allow_headers = _get_from_cors_ctx(
-        request, "_cors_allow_headers", request.app.ctx.cors.allow_headers
+def _with_credentials(request: Request, route) -> bool:
+    """A preflight request has no credentials, whether or not the request that
+    it asks for does. For a request that has them, "*" is a name like any
+    other in these headers, so they need the names."""
+    return _get_from_cors_ctx(
+        route,
+        "_cors_supports_credentials",
+        request.app.ctx.cors.supports_credentials,
     )
 
-    # MDN: The value "*" only counts as a special wildcard value for requests
-    # without credentials (requests without HTTP cookies or HTTP
-    # authentication information). In requests with credentials,
-    # it is treated as the literal header name "*" without special semantics.
-    # Note that the Authorization header can't be wildcarded and always needs
-    # to be listed explicitly.
-    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Headers
-    if not with_credentials and "*" in allow_headers:
-        allow_headers = ["*"]
+
+def _add_allow_header(
+    request: Request, response: HTTPResponse, route
+) -> None:
+    allow_headers = _get_from_cors_ctx(
+        route, "_cors_allow_headers", request.app.ctx.cors.allow_headers
+    )
+    if "*" not in allow_headers or _with_credentials(request, route):
+        request_headers = {
+            h.strip().lower()
+            for h in request.headers.get(REQUEST_HEADERS_HEADER, "").split(",")
+        }
+        if "*" not in allow_headers:
+            request_headers &= allow_headers
+        allow_headers = request_headers
     else:
-        allow_headers = request_headers & allow_headers
+        allow_headers = ["*"]
 
     if allow_headers:
-        response.headers[ALLOW_HEADERS_HEADER] = ",".join(allow_headers)
+        response.headers[ALLOW_HEADERS_HEADER] = ",".join(sorted(allow_headers))
 
 
-def _add_max_age_header(request: Request, response: HTTPResponse) -> None:
+def _add_max_age_header(
+    request: Request, response: HTTPResponse, route
+) -> None:
     max_age = _get_from_cors_ctx(
-        request, "_cors_max_age", request.app.ctx.cors.max_age
+        route, "_cors_max_age", request.app.ctx.cors.max_age
     )
     if max_age:
         response.headers[MAX_AGE_HEADER] = max_age
 
 
-def _add_methods_header(request: Request, response: HTTPResponse) -> None:
-    # MDN: The value "*" only counts as a special wildcard value for requests
-    # without credentials (requests without HTTP cookies or HTTP
-    # authentication information). In requests with credentials, it
-    # is treated as the literal method name "*" without
-    # special semantics.
-    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Methods
+def _add_methods_header(
+    request: Request, response: HTTPResponse, route
+) -> None:
     methods = None
-    with_credentials = _is_request_with_credentials(request)
     allow_methods = _get_from_cors_ctx(
-        request, "_cors_allow_methods", request.app.ctx.cors.allow_methods
+        route, "_cors_allow_methods", request.app.ctx.cors.allow_methods
     )
 
-    if not with_credentials and "*" in allow_methods:
+    if "*" in allow_methods and not _with_credentials(request, route):
         methods = {"*"}
-    elif request.route:
-        group = request.app.router.groups.get(request.route.segments)
+    elif route:
+        group = request.app.router.groups.get(route.segments)
         if group:
-            group_methods = {method.lower() for method in group.methods}
-            if allow_methods:
-                methods = group_methods & allow_methods
-            else:
-                methods = group_methods
+            methods = {method.lower() for method in group.methods}
+            methods |= {"options"}
+            if "get" in methods and request.app.config.HTTP_AUTO_HEAD:
+                methods |= {"head"}
+            if allow_methods and "*" not in allow_methods:
+                methods &= allow_methods
 
     if methods:
-        response.headers[ALLOW_METHODS_HEADER] = ",".join(methods).upper()
-
-
-def _add_vary_header(request: Request, response: HTTPResponse) -> None:
-    # Add Vary: Origin if the Access-Control-Allow-Origin header is not
-    # a wildcard '*'. This is necessary because the response varies based
-    # on the request Origin header when:
-    # 1. Multiple origins are configured
-    # 2. A regex pattern is used that can match multiple origins
-    # 3. Even with a single literal origin, the response varies based on
-    #    whether the Origin header matches (no CORS headers if no match)
-    if response.headers.get(ORIGIN_HEADER) != "*":
-        response.headers[VARY_HEADER] = "origin"
+        response.headers[ALLOW_METHODS_HEADER] = ",".join(sorted(methods)).upper()
 
 
 def _get_allow_origins(app: Sanic) -> tuple[re.Pattern, ...]:
