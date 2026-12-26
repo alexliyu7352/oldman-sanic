@@ -109,6 +109,8 @@ The five signals `http.lifecycle.begin`, `http.lifecycle.read_head`, `http.lifec
 > **Different from Sanic**
 > Sanic always dispatches these five signals.
 
+When the application starts, the `http.*` signals that have no handler are removed from the code that serves a request. A handler that is added for one of them later, with `app.amend()`, is not called. The same is true in Sanic. Only for `http.routing.after` it is different there if Sanic Extensions is installed, because that has a handler of its own in every application.
+
 There is also an `Enum` with all the built-in signals, so that an editor can complete the names and you do not need to remember them as strings.
 
 ```python
