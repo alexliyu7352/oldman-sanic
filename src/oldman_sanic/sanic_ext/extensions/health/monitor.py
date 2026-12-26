@@ -108,10 +108,15 @@ class HealthMonitor:
     def __init__(self, app: Sanic):
         self.run = True
         self.monitor_publisher = app.manager.monitor_publisher
+        self.settings = (self.MAX_MISSES, self.MISSED_THRESHHOLD)
 
     def __call__(self, process_names, health_queue) -> None:
         signal_func(SIGINT, self.stop)
         signal_func(SIGTERM, self.stop)
+        # This is a new process, where setup() was not called
+        HealthMonitor.MAX_MISSES, HealthMonitor.MISSED_THRESHHOLD = (
+            self.settings
+        )
 
         now = datetime.now()
         health_state = {
