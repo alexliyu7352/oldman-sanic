@@ -157,6 +157,12 @@ class OperationBuilder:
     def autodoc(self, docstring: str):
         y = YamlStyleParametersParser(docstring)
         self._autodoc = y.to_openAPI_3()
+        if tags := self._autodoc.pop("tags", None):
+            # Names: not the objects that the list of all tags has
+            self._autodoc["tags"] = [
+                str(tag.get("name", "") if isinstance(tag, dict) else tag)
+                for tag in (tags if isinstance(tags, list) else [tags])
+            ]
 
     def exclude(self, flag: bool = True):
         self._exclude = flag

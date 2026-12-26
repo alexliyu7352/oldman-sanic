@@ -1,3 +1,5 @@
+import pytest
+
 from sanic import Request, Sanic, text
 
 from sanic_ext.extensions.openapi import openapi
@@ -33,3 +35,37 @@ def test_tag(app: Sanic):
         assert f"/test{i}" in spec["paths"]
         tag = spec["paths"][f"/test{i}"]["get"]["tags"][0]
         assert tag == TAG_NAME
+
+
+@pytest.mark.parametrize(
+    "written,expected",
+    (
+        ("tags: session", ["session"]),
+        ("tags: [session, 2]", ["session", "2"]),
+        ("tags:\n  - name: session", ["session"]),
+        ("tags:", None),
+        ("", None),
+        ("just text", None),
+    ),
+)
+@pytest.mark.parametrize("websocket", (False, True))
+def test_unusual_blocks_in_a_docstring(
+    app: Sanic, written, expected, websocket
+):
+    async def handler(*_): ...
+
+    handler.__doc__ = f"The summary\n\nopenapi:\n---\n{written}\n"
+    if websocket:
+
+        async def feed(request, ws): ...
+
+        feed.__doc__ = handler.__doc__
+        app.add_websocket_route(feed, "/")
+    else:
+        app.add_route(handler, "/")
+
+    spec = get_spec(app)
+    operation = spec["paths"]["/"]["get"]
+    assert operation["summary"] == "The summary"
+    assert operation.get("tags") == expected
+    assert spec["tags"] == [{"name": name} for name in expected or ()]

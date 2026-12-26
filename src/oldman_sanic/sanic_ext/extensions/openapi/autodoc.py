@@ -71,7 +71,8 @@ class YamlStyleParametersParser(OpenAPIDocstringParser):
             UserWarning if the yaml couldn't be parsed
         """
         try:
-            return yaml.safe_load(doc)
+            parsed = yaml.safe_load(doc)
+            return parsed if isinstance(parsed, dict) else {}
         except Exception as e:
             warnings.warn(f"error parsing openAPI yaml, ignoring it. ({e})")
             return {}
