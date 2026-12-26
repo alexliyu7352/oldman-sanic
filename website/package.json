@@ -1,0 +1,33 @@
+{
+  "name": "oldman-sanic-docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Documentation site of oldman-sanic, built from docs/<language>/",
+  "type": "module",
+  "packageManager": "pnpm@9.12.3",
+  "scripts": {
+    "stage": "uv run --no-project --python 3.12 python stage.py stage",
+    "check": "uv run --no-project --python 3.12 python stage.py check",
+    "test": "uv run --no-project --python 3.12 python test_stage.py",
+    "verify": "uv run --no-project --python 3.12 python stage.py verify",
+    "dev": "pnpm stage && astro dev",
+    "build": "pnpm test && pnpm stage && astro build --force && pnpm verify",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/starlight": "^0.43.4",
+    "@astrojs/starlight-tailwind": "^5.0.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/public-sans": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "devDependencies": {
+    "beautiful-mermaid": "1.1.3"
+  }
+}

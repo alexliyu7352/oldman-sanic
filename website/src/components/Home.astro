@@ -1,0 +1,220 @@
+---
+// The homepage. What it claims and the numbers are those of README.md; change both together.
+// The texts are in src/i18n/; the look is Tailwind on the variables of the pages (src/styles/global.css).
+
+import { Code } from "@astrojs/starlight/components";
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { localized, translator, type Key } from "../i18n/index.ts";
+import { BENCHMARKS, DIFFERENCES, NAME, README, REPOSITORY } from "../site.ts";
+
+const { locale } = Astro.props as { locale?: string };
+const t = translator(locale);
+const to = (path: string) => localized(locale, path);
+
+const QUICK_START = `pip install oldman-sanic
+oldman-sanic check .
+sanic server:app --workers 4`;
+
+const HELLO = `from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("my-hello-world-app")
+
+
+@app.route("/")
+async def test(request):
+    return json({"hello": "world"})`;
+
+const CHECK = `oldman-sanic check path/to/project   # lists files and lines
+sanic server:app                     # on oldman-sanic
+OLDMAN_SANIC=off sanic server:app    # on Sanic's own package`;
+
+/** What the package does: text on one side, code or a list on the other, and the next one the other way round. */
+const FEATURES: { id: string; title: Key; text: Key[]; link: { href: string; label: Key }; code?: { title: Key; lang: string; source: string }; list?: Key[] }[] = [
+  {
+    id: "same",
+    title: "home.same.title",
+    text: ["home.same.text", "home.same.tests"],
+    link: { href: `${REPOSITORY}/blob/main/tests/upstream/known.toml`, label: "home.same.link" },
+    code: { title: "home.same.code", lang: "python", source: HELLO },
+  },
+  {
+    id: "check",
+    title: "home.check.title",
+    text: ["home.check.text", "home.check.back"],
+    link: { href: `${README}#migrating-an-existing-project`, label: "home.check.link" },
+    code: { title: "home.check.code", lang: "sh", source: CHECK },
+  },
+  {
+    id: "fixed",
+    title: "home.fixed.title",
+    text: ["home.fixed.text"],
+    link: { href: `${REPOSITORY}/issues`, label: "home.fixed.link" },
+    list: ["home.fixed.task", "home.fixed.head", "home.fixed.range", "home.fixed.unquote", "home.fixed.priority"],
+  },
+];
+
+/** Requests per second with 36 workers, from the table in the README. */
+const BENCHMARK: { name: Key; ours: number; sanic: number }[] = [
+  { name: "home.speed.json", ours: 1_287_701, sanic: 406_630 },
+  { name: "home.speed.echo", ours: 1_247_443, sanic: 367_880 },
+  { name: "home.speed.urls", ours: 1_270_356, sanic: 392_569 },
+];
+const fastest = Math.max(...BENCHMARK.map(({ ours }) => ours));
+
+const MISSING = ["tls", "asgi", "directory", "inspector"] as const;
+const GUIDES = ["basics", "best-practices", "running", "deployment", "sanic-ext"] as const;
+
+const title = `${NAME}: ${t("home.hero.title")}`;
+const frontmatter = {
+  title: NAME,
+  description: t("home.meta.description"),
+  template: "splash" as const,
+  tableOfContents: false as const,
+  pagefind: false,
+  head: [
+    { tag: "title" as const, content: title },
+    { tag: "meta" as const, attrs: { property: "og:title", content: title } },
+  ],
+};
+
+const headingType = "font-semibold tracking-tight text-balance";
+const heading = `text-ink ${headingType}`;
+const sectionTitle = `text-2xl md:text-3xl ${heading}`;
+const link = "text-link underline-offset-4 wrap-anywhere hover:underline [&:not(:hover)]:no-underline";
+const button = "rounded-lg border px-5 py-2.5 text-sm font-semibold no-underline transition-colors";
+const note = "text-sm leading-relaxed text-muted";
+const noteOnDark = "text-sm leading-relaxed text-gray-400";
+---
+
+<StarlightPage frontmatter={frontmatter}>
+  <div class="not-content mx-auto max-w-6xl text-body">
+    {/* The first screen is dark in both themes: the logo's slate, with its arch, from one edge of the window to the other.
+        It begins under the fixed header. The code on it is darker than elsewhere, to stand out from it. */}
+    <header class="relative isolate grid items-center gap-10 pt-2 pb-44 text-gray-300 md:pt-20 md:pb-56 lg:grid-cols-2 lg:gap-16">
+      <div class="absolute -top-40 bottom-0 left-1/2 -z-10 w-screen -translate-x-1/2 overflow-hidden bg-gray-900" aria-hidden="true">
+        <svg class="absolute bottom-0 left-1/2 h-[82%] -translate-x-1/2 stroke-gray-400 stroke-80" viewBox="-700 -640 1400 640" fill="none">
+          <path class="opacity-6" d="M-600 0A600 600 0 0 1 600 0" />
+          <path class="opacity-9" d="M-490 0A490 490 0 0 1 490 0" />
+        </svg>
+      </div>
+      <div class="motion-safe:animate-rise">
+        <h1 id="_top" class={`text-4xl leading-tight text-white md:text-5xl ${headingType}`}>{t("home.hero.title")}</h1>
+        <p class="mt-5 max-w-xl text-lg leading-relaxed text-pretty">{t("home.hero.lead")}</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a class={`border-white bg-white text-gray-900 hover:border-gray-200 hover:bg-gray-200 ${button}`} href={to("/docs/getting-started")}>{t("home.hero.start")}</a>
+          <a class={`border-gray-600 text-white hover:bg-gray-800 ${button}`} href={REPOSITORY}>{t("home.hero.github")}</a>
+        </div>
+        <p class={`mt-6 ${noteOnDark}`}>{t("home.hero.requirements")}</p>
+      </div>
+      <div class="min-w-0 [--code-line:var(--color-gray-700)] [--code:var(--color-gray-950)] motion-safe:animate-rise motion-safe:[animation-delay:100ms]">
+        <Code code={QUICK_START} lang="sh" title={t("home.quickStart.title")} />
+        <p class={`mt-3 ${noteOnDark}`}>{t("home.quickStart.caption")}</p>
+      </div>
+    </header>
+
+    {/* The measurement lies half on the dark first screen, half on the page. */}
+    <section class="relative -mt-32 mb-16 grid gap-8 rounded-xl bg-canvas p-6 shadow-2xl md:-mt-40 md:p-10 lg:grid-cols-[4fr_5fr] lg:gap-16 dark:ring-1 dark:ring-gray-700" aria-labelledby="speed">
+      <div>
+        <h2 id="speed" class={`text-2xl ${heading}`}>{t("home.speed.title")}</h2>
+        <p class="mt-4 leading-relaxed text-pretty">{t("home.speed.text")}</p>
+        <p class={`mt-4 ${note}`}>{t("home.speed.method")}</p>
+        <p class="mt-4"><a class={link} href={BENCHMARKS}>{t("home.speed.link")}</a></p>
+      </div>
+      <figure class="self-center">
+        <figcaption class="font-semibold text-ink">{t("home.speed.chart")}</figcaption>
+        <dl class="mt-5 space-y-5">
+          {
+            BENCHMARK.map(({ name, ours, sanic }) => (
+              <div>
+                <dt class="text-sm text-muted">{t(name)}</dt>
+                {[
+                  { who: "oldman-server", rps: ours, bar: "bg-link", text: "font-semibold text-ink" },
+                  { who: "Sanic", rps: sanic, bar: "bg-gray-400 dark:bg-gray-600", text: "text-body" },
+                ].map(({ who, rps, bar, text }) => (
+                  <dd class="mt-1.5 grid grid-cols-[6.5rem_1fr_5.5rem] items-center gap-3 text-sm">
+                    <span class={text}>{who}</span>
+                    <span class={`block h-4 rounded-r ${bar}`} style={`width: ${(rps / fastest) * 100}%`} aria-hidden="true" />
+                    <span class={`text-end tabular-nums ${text}`}>{rps.toLocaleString("en-US")}</span>
+                  </dd>
+                ))}
+              </div>
+            ))
+          }
+        </dl>
+      </figure>
+    </section>
+
+    <section class="border-t border-line pt-12 md:pt-16" aria-labelledby="why">
+      <h2 id="why" class={sectionTitle}>{t("home.why.title")}</h2>
+      <div class="divide-y divide-line">
+        {
+          FEATURES.map(({ id, title, text, link: more, code, list }, index) => (
+            <section class:list={["grid items-center gap-8 py-10 md:py-14 lg:gap-16", index % 2 ? "lg:grid-cols-[5fr_4fr]" : "lg:grid-cols-[4fr_5fr]"]} aria-labelledby={id}>
+              <div class:list={{ "lg:order-2": index % 2 }}>
+                <h3 id={id} class={`text-xl md:text-2xl ${heading}`}>{t(title)}</h3>
+                {text.map((key) => (
+                  <p class="mt-4 leading-relaxed text-pretty">{t(key)}</p>
+                ))}
+                <p class="mt-4"><a class={link} href={more.href}>{t(more.label)}</a></p>
+              </div>
+              <div class="min-w-0">
+                {code && <Code code={code.source} lang={code.lang} title={t(code.title)} />}
+                {list && (
+                  <ul class="list-none divide-y divide-line border-y border-line p-0 text-sm leading-relaxed">
+                    {list.map((key) => (
+                      <li class="py-3">{t(key)}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="grid gap-6 border-t border-line py-12 md:py-16 lg:grid-cols-[16rem_1fr] lg:gap-16" aria-labelledby="missing">
+      <div>
+        <h2 id="missing" class={sectionTitle}>{t("home.missing.title")}</h2>
+        <p class="mt-3 text-sm leading-relaxed">{t("home.missing.text")}</p>
+        <p class="mt-3 text-sm"><a class={link} href={DIFFERENCES}>{t("home.missing.link")}</a></p>
+      </div>
+      <table class="w-full border-collapse self-start text-start text-sm">
+        <thead>
+          <tr class="border-b border-line text-xs text-muted">
+            <th scope="col" class="w-2/5 py-3 pe-4 text-start font-medium">{t("home.missing.feature")}</th>
+            <th scope="col" class="py-3 text-start font-medium">{t("home.missing.instead")}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line [&_td]:py-3.5 [&_td]:align-top [&_th]:py-3.5 [&_th]:pe-4 [&_th]:align-top">
+          {
+            MISSING.map((id) => (
+              <tr>
+                <th scope="row" class="text-start font-semibold text-ink">{t(`home.missing.${id}.feature`)}</th>
+                <td>{t(`home.missing.${id}.instead`)}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="grid gap-6 border-t border-line py-12 md:py-16 lg:grid-cols-[16rem_1fr] lg:gap-16" aria-labelledby="guides">
+      <h2 id="guides" class={sectionTitle}>{t("home.guides.title")}</h2>
+      <ul class="list-none divide-y divide-line border-y border-line p-0">
+        {
+          GUIDES.map((id) => (
+            <li>
+              <a class="group grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 rounded-lg px-2 py-4 leading-relaxed text-body no-underline transition-colors hover:bg-hover md:grid-cols-[12rem_1fr_auto]" href={to(`/docs/${id}`)}>
+                <strong class="font-semibold text-ink">{t(`home.guides.${id}.title`)}</strong>
+                <span class="text-sm max-md:order-last max-md:col-span-2">{t(`home.guides.${id}.text`)}</span>
+                <span class="text-muted transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </div>
+</StarlightPage>

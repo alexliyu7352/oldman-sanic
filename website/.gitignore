@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+
+# Assembled by stage.py from docs/: the pages, their pictures and the menu.
+src/content/docs/
+src/assets/docs/
+src/sidebar.json
