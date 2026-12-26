@@ -150,11 +150,6 @@ def blueprint_factory(config: Config):
         # --------------------------------------------------------------- #
         operations = {}
         routes = [*get_all_routes(app, bp.url_prefix)]
-        handlers = {
-            handler
-            for *_, method_handlers, _ in routes
-            for _, handler in method_handlers
-        }
         methods = defaultdict(set)
         for uri, _, _, method_handlers, _ in routes:
             methods[uri].update(method for method, _ in method_handlers)
@@ -196,7 +191,7 @@ def blueprint_factory(config: Config):
                     and func in store
                 ):
                     _handler = func
-                operation = store.of(_handler, handlers)
+                operation = store[_handler]
                 blueprint_name = blueprints.get(route_name)
 
                 if (

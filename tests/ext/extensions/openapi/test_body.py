@@ -1,6 +1,7 @@
 import logging
 
 from dataclasses import dataclass
+from functools import wraps
 
 import pytest
 
@@ -8,6 +9,7 @@ from msgspec import Struct
 from pydantic import BaseModel
 from sanic import Request, Sanic
 from sanic.response import json, text
+from sanic.views import HTTPMethodView
 
 from sanic_ext import openapi
 from sanic_ext.extensions.openapi.definitions import MediaType, RequestBody
@@ -223,3 +225,96 @@ def test_validation_of_a_form(app: Sanic, model):
     assert (response.status, response.json) == (200, 3)
     _, response = app.test_client.post("/", data={"n": "x"})
     assert response.status == 400
+
+
+def _paths(app):
+    return {
+        path: operations["post"]
+        for path, operations in get_spec(app)["paths"].items()
+    }
+
+
+@pytest.mark.parametrize("later", (False, True))
+def test_other_uses_of_a_handler_with_a_body(app: Sanic, later):
+    """They have a description of their own, before or after."""
+
+    async def create(_): ...
+
+    def add_plain():
+        openapi.exclude()(create)
+        app.add_route(create, "/plain", methods=["POST"], name="plain")
+
+    if not later:
+        plain = openapi.summary("Plain")(create)
+        app.add_route(plain, "/plain", methods=["POST"], name="plain")
+    body = openapi.tag("one")(openapi.body({"text/plain": int})(create))
+    app.add_route(body, "/body", methods=["POST"], name="body")
+    if later:
+        add_plain()
+
+    paths = _paths(app)
+    assert paths["/body"]["tags"] == ["one"]
+    assert "requestBody" in paths["/body"]
+    if later:
+        assert "/plain" not in paths
+    else:
+        assert "requestBody" not in paths["/plain"]
+        assert "tags" not in paths["/plain"]
+
+
+def test_body_of_the_method_of_a_base_class(app: Sanic):
+    class Base(HTTPMethodView):
+        async def post(self, _): ...
+
+    class Special(Base):
+        post = openapi.summary("Special")(
+            openapi.body({"text/plain": int})(Base.post)
+        )
+
+    app.add_route(Base.as_view(), "/base")
+    app.add_route(Special.as_view(), "/special")
+
+    paths = _paths(app)
+    assert paths["/special"]["summary"] == "Special"
+    assert paths["/base"]["summary"] != "Special"
+    assert "requestBody" not in paths["/base"]
+
+
+def test_body_inside_another_decorator(app: Sanic):
+    async def create(_): ...
+
+    hidden = openapi.exclude()(openapi.body({"text/plain": int})(create))
+
+    @wraps(hidden)
+    async def outer(*args):
+        return await hidden(*args)
+
+    app.add_route(outer, "/outer", methods=["POST"], name="outer")
+    app.add_route(create, "/plain", methods=["POST"], name="plain")
+    paths = _paths(app)
+    assert "requestBody" not in paths["/plain"]
+
+
+def test_body_in_a_decorator_for_several_applications(app: Sanic):
+    """An application factory with a handler of the module."""
+
+    def described(func):
+        openapi.summary("The summary")(func)
+        openapi.body({"text/plain": int})(
+            openapi.body({"application/json": str})(func)
+        )
+        openapi.description("The description")(func)
+        return func
+
+    async def handler(_): ...
+
+    for name in ("/one", "/two"):
+        app.add_route(
+            described(handler), name, methods=["POST"], name=name[1:]
+        )
+    paths = _paths(app)
+    for name in ("/one", "/two"):
+        operation = paths[name]
+        assert operation["summary"] == "The summary"
+        assert operation["description"] == "The description"
+        assert "requestBody" in operation

@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
+from contextlib import suppress
 from copy import copy
 from typing import TYPE_CHECKING, Optional, Union, cast
+from weakref import WeakKeyDictionary, ref
 
 from sanic_ext.extensions.openapi.constants import (
     SecuritySchemeAuthorization,
@@ -164,34 +166,40 @@ class OperationStore(defaultdict):
     _singleton = None
 
     def __new__(cls) -> Any:
-        if not cls._singleton:
+        if cls._singleton is None:  # it may be empty
             cls._singleton = super().__new__(cls)
-            cls._singleton._replaced = defaultdict(set)
+            cls._singleton._wrappers = WeakKeyDictionary()
+            cls._singleton._wrapped = WeakKeyDictionary()
         return cls._singleton
 
     def __init__(self):
         super().__init__(OperationBuilder)
 
-    def replace(self, func, handler) -> OperationBuilder:
-        """`handler` takes the place of `func`, and has its description. If
-        another one takes its place as well, that has a description of its
-        own."""
-        if func in self._replaced:
-            self[func] = OperationBuilder()
-        self._replaced[func].add(handler)
-        self[handler] = self[func]
-        return self[handler]
+    def __contains__(self, handler):
+        return super().__contains__(handler) or handler in self._wrappers
 
-    def of(self, handler, handlers) -> OperationBuilder:
-        """The description of one of the `handlers` of all routes. A function
-        that was replaced has that of the replacement if this is on no route:
-        some decorators return the function that they were given."""
-        replacements = [*self._replaced.get(handler, ())]
-        for replacement in replacements:
-            if replacement in handlers:
-                return OperationBuilder()
-            replacements += self._replaced.get(replacement, ())
-        return self[handler]
+    def __missing__(self, handler) -> OperationBuilder:
+        if handler in self._wrappers:
+            return self._wrappers[handler]
+        if handler in self._wrapped:
+            wrapper, operation = self._wrapped[handler]
+            if wrapper() is None:
+                self[handler] = operation
+                return operation
+        return super().__missing__(handler)
+
+    def wrap(self, func, wrapper) -> OperationBuilder:
+        """The description of `func` becomes that of the function that calls
+        it. Some decorators throw this away and return `func`: then `func` has
+        it again. Therefore there are only weak references to a wrapper."""
+        operation = self[func]
+        self.pop(func, None)
+        if func in self._wrappers:
+            del self._wrappers[func]
+        self._wrappers[wrapper] = operation
+        with suppress(TypeError):  # an object that cannot have any
+            self._wrapped[func] = (ref(wrapper), operation)
+        return operation
 
     @classmethod
     def reset(cls):

@@ -259,7 +259,7 @@ def body(
                 retval = await retval
             return retval
 
-        OperationStore().replace(func, handler).body(body_content, **params)
+        OperationStore().wrap(func, handler).body(body_content, **params)
         return handler
 
     return inner
