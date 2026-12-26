@@ -48,7 +48,7 @@ Connection: keep-alive
 
 The answer to an origin that is not allowed has none of these headers except `Vary`. The handler is called nevertheless: it is the browser that keeps the answer from the page.
 
-The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake. A handler of your own for `OPTIONS` does not see them either. With `CORS_AUTOMATIC_OPTIONS = False` it does.
+The headers are added by oldman-server, the server under oldman-sanic. When the application starts, it turns the settings into the finished header lines, and appends them to each response that it writes, without running any Python code. Error responses have them as well, except where the server refuses a request before it has read its headers, such as one with a very long URL. Preflight requests are answered before the middleware, so an authentication middleware cannot refuse them by mistake. A handler of your own for `OPTIONS` does not see them either. With `CORS_AUTOMATIC_OPTIONS = False` it does.
 
 If a handler or a middleware writes `Access-Control-Allow-Origin` itself, for an origin that the settings do not allow, it is kept, and `CORS_EXPOSE_HEADERS` and `CORS_SUPPORTS_CREDENTIALS` apply to that response too.
 
@@ -69,6 +69,8 @@ If a handler or a middleware writes `Access-Control-Allow-Origin` itself, for an
 
 `List[str]` can be a `list`, `set`, `frozenset` or `tuple`. A string can be a list with commas.
 
+For requests with cookies, a browser takes `*` in the allowed headers and methods for a name. With `CORS_SUPPORTS_CREDENTIALS`, the answer to a preflight request therefore has the headers that the browser asked for and the methods of the route in its place, so `"*"` allows all of them there too. Sanic Extensions sends `*`, and the browser refuses the request.
+
 > [!CAUTION]
 > With `"*"`, every website can read the answers of the application in the browsers of its visitors. Use it for public data only.
 
@@ -86,10 +88,12 @@ In the following cases a middleware written in Python adds the headers of the wh
 - Every origin (`"*"`) on a route with `supports_credentials=True`, and `"*"` in `CORS_METHODS` or `CORS_EXPOSE_HEADERS` together with credentials.
 - `CORS_AUTOMATIC_OPTIONS = False`.
 
+If response middleware raises an exception, the error response has no CORS headers in these cases: no other response middleware runs for it.
+
 A handler that calls `await request.respond()` gets a response that has the headers already, in all cases. It can change them before it sends the response.
 
 > [!NOTE]
-> Two rare ways to respond do not have the headers of the server in sight: `request.stream.respond()`, called directly, and a response class whose own `send()` reads them. The server adds the headers to these responses when it writes them.
+> Two rare ways to respond do not have the headers of the server in sight: `request.stream.respond()`, called directly, and a response class whose own `send()` or `processed_headers` reads them. The server adds the headers to these responses when it writes them. A function that replaces `Request.respond` in the class itself is not called for the responses that handlers return.
 
 ## Settings of a route
 

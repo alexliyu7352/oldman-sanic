@@ -346,7 +346,8 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
     def _until_served(self):
         """Sanic Extensions completes the routes after the listeners of
         before_server_start: they have the middleware that one of these adds
-        without app.amend()."""
+        without app.amend(). (Here that of after_server_start listeners too.
+        With Sanic it is for requests without a route only.)"""
         if getattr(self, "_ext", None) and not self.state.is_running:
             return self.amend()
         return nullcontext()

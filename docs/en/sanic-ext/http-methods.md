@@ -75,6 +75,8 @@ Without the extensions, routes can have the methods [GET](../basics/routing.md#g
 ```python
 from sanic.response import empty
 
+app.extend()  # before the first of these routes
+
 @app.route("/", methods=["trace", "connect"])
 async def handler(_):
     return empty()
