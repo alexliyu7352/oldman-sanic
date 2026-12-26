@@ -16,7 +16,7 @@ classifiers = [
 ]
 # oldman-server: the versions this one is tested with; it relies on more than
 # the public interface (oldman_sanic/_logs.py, _app.py).
-dependencies = ["oldman-server>=0.1.4,<0.2", "ujson>=5.10"]
+dependencies = ["oldman-server>=0.1.5,<0.2", "ujson>=5.10"]
 
 # Sanic Extensions are in this package. A program has them if sanic-ext is
 # installed, of any version: the finder in _startup.py asks for that.

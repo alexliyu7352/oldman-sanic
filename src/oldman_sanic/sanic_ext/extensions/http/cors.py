@@ -13,7 +13,6 @@ from sanic import HTTPResponse, Request, Sanic
 from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
 from sanic.helpers import Default, _default
 from sanic.log import logger
-from sanic.middleware import Middleware
 from sanic_routing import Route
 from sanic_routing.group import RouteGroup
 
@@ -49,8 +48,8 @@ class CORSSettings:
     supports_credentials: bool
 
 
-def add_cors(app: Sanic) -> Callable[..., None]:
-    """Returns the function to call when the routes are complete.
+def add_cors(app: Sanic) -> Callable[[], None]:
+    """Returns the function to call whenever the routes are complete.
 
     oldman-server adds the headers itself, without running Python for a
     response. The middleware adds all of them, except those of routes with
@@ -66,8 +65,6 @@ def add_cors(app: Sanic) -> Callable[..., None]:
     app.on_response(_add_cors_headers)
     middleware = app.response_middleware[0]
     handed_over: list[Route] = []
-    known: list[Middleware] = []
-    begun = False
 
     def complete(request: Request, response: HTTPResponse) -> None:
         """The server does not allow the origin, but the handler does."""
@@ -75,59 +72,39 @@ def add_cors(app: Sanic) -> Callable[..., None]:
         if not route or route.extra.cors is None or route in handed_over:
             _add_other_headers(request, response, route)
 
-    def finalize(begin: bool = False) -> None:
-        """begin: the server takes the policies now, before the start."""
-        nonlocal begun, known
-        fixed = begun or app.state.is_started
-        begun = begun or begin
+    def finalize() -> None:
         for route in handed_over:
             route.extra.cors = None
         handed_over.clear()
 
         default, groups, refused = _policies(app)
-        allows = default or any(policy for _, policy in groups)
         others = [
-            each
+            each.order
             for each in chain(
                 app.response_middleware,
                 *app.named_response_middleware.values(),
             )
             if each is not middleware
         ]
-        if fixed:
-            if middleware in app.response_middleware:
-                return
-            if refused:
-                logger.warning(
-                    "CORS headers cannot be added for the routes "
-                    f"{', '.join(refused)}: with these settings, a route has "
-                    "to be there when the server starts."
-                )
-            if allows and any(each not in known for each in others):
-                logger.warning(
-                    "Response middleware that is added after the start of the "
-                    "server cannot change the CORS headers."
-                )
-        else:
-            known = others
-            if refused or allows:
-                in_python = refused or any(
-                    each.order > middleware.order for each in others
-                )
-                if in_python:
-                    _check_automatic_options(app)
-            else:
-                in_python = _may_allow_itself(app) or any(
-                    each.order < middleware.order for each in others
-                )
+        if refused or default or any(policy for _, policy in groups):
+            in_python = refused or any(
+                order > middleware.order for order in others
+            )
             if in_python:
-                hand_over(app.config, None)
-                if middleware not in app.response_middleware:
-                    app.response_middleware.appendleft(middleware)
-                return
-            if middleware in app.response_middleware:
-                app.response_middleware.remove(middleware)
+                _check_automatic_options(app)
+        else:
+            in_python = _may_allow_itself(app) or any(
+                order < middleware.order for order in others
+            )
 
+        if in_python:
+            hand_over(app.config, None)
+            if middleware not in app.response_middleware:
+                app.response_middleware.appendleft(middleware)
+            return
+
+        if middleware in app.response_middleware:
+            app.response_middleware.remove(middleware)
         hand_over(
             app.config,
             default
@@ -156,22 +133,21 @@ def _may_allow_itself(app: Sanic) -> bool:
 
 def _policies(
     app: Sanic,
-) -> tuple[
-    Optional[CORS], list[tuple[RouteGroup, Optional[CORS]]], list[str]
-]:
+) -> tuple[Optional[CORS], list[tuple[RouteGroup, Optional[CORS]]], bool]:
     """The policy of the application, those of its routes with @cors(), and
-    the names of what the server cannot express."""
+    whether the server cannot express one of them."""
     groups = []
-    refused = []
+    refused = False
 
-    def policy(name: str, own: SimpleNamespace) -> Optional[CORS]:
+    def policy(own: SimpleNamespace) -> Optional[CORS]:
+        nonlocal refused
         try:
             return _policy(app, own)
         except ValueError:
-            refused.append(name)
+            refused = True
             return None
 
-    default = policy(app.name, SimpleNamespace())
+    default = policy(SimpleNamespace())
     for group in app.router.groups.values():
         own = SimpleNamespace()
         for route in group:
@@ -182,13 +158,17 @@ def _policies(
         for route in group:
             route.ctx._cors = own
         if vars(own):
-            groups.append((group, policy(route.name, own)))
+            groups.append((group, policy(own)))
 
     return default, groups, refused
 
 
 def _check_automatic_options(app: Sanic) -> None:
-    if app.ctx.cors.automatic_options and not app.config.HTTP_AUTO_OPTIONS:
+    if (
+        app.ctx.cors.automatic_options
+        and not app.config.HTTP_AUTO_OPTIONS
+        and not app.state.is_running  # app.amend(): it must not be left half done
+    ):
         raise InitError(
             "Configuration mismatch. If CORS_AUTOMATIC_OPTIONS is set to "
             "True, then HTTP_AUTO_OPTIONS must be True as well."

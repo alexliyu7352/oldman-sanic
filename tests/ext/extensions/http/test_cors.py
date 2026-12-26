@@ -334,17 +334,25 @@ def test_middleware_beside_other_middleware(bare_app: Sanic, cors_of, first):
     assert len(bare_app.response_middleware) == 1 + needed
 
 
-def test_middleware_that_comes_later(bare_app: Sanic, caplog):
+LISTENERS = ("before_server_start", "after_server_start")
+
+
+@pytest.mark.parametrize("listener", LISTENERS)
+def test_middleware_that_comes_later(bare_app: Sanic, listener):
     Extend(bare_app, cors_origins=ORIGIN)
     bare_app.add_route(lambda _: text(""), "/")
 
-    @bare_app.after_server_start
+    async def keep_out(request, response):
+        response.headers.pop("access-control-allow-origin", None)
+
+    @bare_app.listener(listener)
     async def add(app):
         with app.amend():
-            app.on_response(lambda request, response: None)
+            app.on_response(keep_out, priority=1)
 
-    bare_app.test_client.get("/")
-    assert "cannot change the CORS headers" in caplog.text
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.status == 200
+    assert "access-control-allow-origin" not in response.headers
 
 
 @BOTH
@@ -370,8 +378,8 @@ def test_policy_of_the_server(bare_app: Sanic, origins):
 
 @BOTH
 @pytest.mark.parametrize("as_later", (str, compile))
-def test_routes_that_come_later(bare_app: Sanic, origins, as_later):
-    """What adds the headers is decided before the server starts."""
+@pytest.mark.parametrize("listener", LISTENERS)
+def test_routes_that_come_later(bare_app: Sanic, origins, as_later, listener):
     Extend(bare_app, cors_origins=origins)
 
     @bare_app.get("/")
@@ -381,7 +389,7 @@ def test_routes_that_come_later(bare_app: Sanic, origins, as_later):
 
     other = "https://c.example"
 
-    @bare_app.after_server_start
+    @bare_app.listener(listener)
     async def add(app):
         if app.router.find_route_by_view_name("later"):
             return
@@ -389,11 +397,10 @@ def test_routes_that_come_later(bare_app: Sanic, origins, as_later):
             later = cors(origin=as_later(other))(lambda _: text(""))
             app.add_route(later, "/later", name="later")
 
-    possible = isinstance(origins, Pattern) or as_later is str
     for path, origin, expected in (
         ("/", ORIGIN, [ORIGIN]),
         ("/later", ORIGIN, []),
-        ("/later", other, [other] if possible else []),
+        ("/later", other, [other]),
     ):
         _, response = bare_app.test_client.get(path, headers={"origin": origin})
         assert response.status == 200

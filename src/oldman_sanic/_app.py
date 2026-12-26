@@ -321,11 +321,7 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         return super().prepare(*args, **kwargs)
 
     def create_server(self, *args, **kwargs):
-        kwargs = _checked(self, kwargs)
-        if extensions := setup_ext(self):
-            # The server listens, with the CORS policies, before the startup
-            extensions._finalize(begin=True)
-        return super().create_server(*args, **kwargs)
+        return super().create_server(*args, **_checked(self, kwargs))
 
     @staticmethod
     def _native_worker_config(app):
