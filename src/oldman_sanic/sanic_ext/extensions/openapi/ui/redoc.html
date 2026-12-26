@@ -15,6 +15,13 @@
     </head>
     <body>
         <redoc spec-url="__URL_PREFIX__/__URI_TO_JSON__"></redoc>
-        <script src="__CDN_URL__"></script>
+        <script type="module">
+            // Redoc 3 is an ES module, Redoc 2 a classic script.
+            import("__CDN_URL__").catch(() => {
+                const script = document.createElement("script");
+                script.src = "__CDN_URL__";
+                document.body.append(script);
+            });
+        </script>
     </body>
 </html>

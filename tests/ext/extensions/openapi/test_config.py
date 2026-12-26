@@ -97,7 +97,8 @@ def test_custom_redoc_cdn_url():
 
     _, response = app.test_client.get("/docs/redoc")
     assert response.status == 200
-    assert "https://my-cdn.example.com/redoc.js" in response.text
+    assert 'import("https://my-cdn.example.com/redoc.js")' in response.text
+    assert 'src = "https://my-cdn.example.com/redoc.js"' in response.text
     # Verify default CDN is not present
     assert "cdn.redoc.ly" not in response.text
 
