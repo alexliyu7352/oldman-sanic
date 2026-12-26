@@ -78,15 +78,16 @@ CODE_OR_LINK_TARGET = re.compile(r"(`+).+?\1|\]\(([^)\s]+)")
 URL_SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 #: A link to a Markdown file: its words, and its target without the anchor.
 LINK = re.compile(r"\[([^\]]+)\]\(([^)\s#]+\.md)[^)]*\)")
-#: Where GitHub shows docs/public; the language comes next.
+#: Where GitHub shows docs/; the language comes next.
 ON_GITHUB = f"{REPOSITORY}/blob/main/{PUBLIC_DOCS.relative_to(ROOT)}/"
 TITLE = re.compile(r"^#\s+(.+)$")
 #: The first line of a notice as GitHub writes it, and Starlight's name for each kind.
 NOTICE = re.compile(r"^( *)> \[!([A-Z]+)\]\s*$")
-ASIDES = {"NOTE": "note", "TIP": "tip", "WARNING": "caution", "CAUTION": "danger"}
+ASIDES = {"NOTE": "note", "IMPORTANT": "note", "TIP": "tip", "WARNING": "caution", "CAUTION": "danger"}
 #: The last line of a page that came from Sanic's guide: where from, and whether it has been
-#: checked. `not verified` puts a note at the top of the page; anything else does not.
-NOT_VERIFIED = re.compile(r"^<!-- from: .+; not verified -->$", re.MULTILINE)
+#: checked. `not verified` puts a note at the top of the page.
+ORIGIN = "<!-- from:"
+STATE = re.compile(rf"{ORIGIN} .+; (not verified|verified with .+) -->")
 #: What a page's description leaves out: link targets, and the marks of code and emphasis.
 MARKUP = re.compile(r"\]\([^)]*\)|[\[`*]|(?<![\w`])_(?=[^\W_])|(?<=[^\W_])_(?![\w`])")
 #: A block of code or a notice, from its first line to its last.
@@ -178,8 +179,16 @@ def title_of(page: Page) -> str:
 
 
 def not_verified(text: str) -> bool:
-    """Whether the page says of itself that nobody has checked it against oldman-sanic."""
-    return NOT_VERIFIED.search(text) is not None
+    """Whether the page says of itself that nobody has checked it against oldman-sanic.
+
+    Raises ValueError when its line about the origin says neither that nor what it was checked with.
+    """
+    for line in text.splitlines():
+        if (line := line.strip()).startswith(ORIGIN):
+            if (state := STATE.fullmatch(line)) is None:
+                raise ValueError(f"neither `; not verified -->` nor `; verified with ... -->` at the end of the line: {line}")
+            return state.group(1) == "not verified"
+    return False
 
 
 def with_asides(text: str) -> str:
@@ -313,6 +322,8 @@ def sidebar(trees: dict[Locale, dict[str, Page]], strings: dict[str, dict[str, s
 
         def page(entry: str) -> dict[str, Any]:
             name = f"{prefix}{entry}.md"
+            if name not in names:
+                raise ValueError(f"the directory {prefix}{entry} has no README.md, which gives the order and the names of its menu")
             label = labelled(lambda locale: links[locale].get(entry) or title_of(trees[locale][name]))
             for words in dict.fromkeys([label["label"], *label["translations"].values()]):
                 if sum(2 if unicodedata.east_asian_width(character) in "WF" else 1 for character in words) > NAME_WIDTH:
@@ -386,8 +397,8 @@ class Links(HTMLParser):
             self.targets.add(target)
         loaded = tag == "link" and LOADED.intersection((values.get("rel") or "").split())
         source = values.get("href") if loaded else values.get("src")
-        # Astro writes the site's own files from the root; `//` starts the address of another host.
-        if source and source.startswith("/") and not source.startswith("//"):
+        # `//` starts the address of another host.
+        if source and not URL_SCHEME.match(source) and not source.startswith("//"):
             self.files.add(unquote(urlsplit(source).path))
 
 
@@ -401,7 +412,9 @@ def dead_links(dist: Path) -> list[str]:
     pages = {address(path): Links(path) for path in sorted(dist.rglob("*.html"))}
     problems: list[str] = []
     for page, links in pages.items():
-        problems += [f"{page}: no file at {file}" for file in sorted(links.files) if not (dist / file[1:]).is_file()]
+        # A browser ignores `..` above the root.
+        files = sorted({f"/{urljoin(page, file).lstrip('/')}" for file in links.files})
+        problems += [f"{page}: no file at {file}" for file in files if not (dist / file[1:]).is_file()]
         for target in sorted(links.targets):
             if URL_SCHEME.match(target) or target.startswith("//"):
                 continue
@@ -438,19 +451,18 @@ def main() -> int:
     counts = ", ".join(f"{language}={len(files)}" for language, files in sorted(languages.items()))
     print(f"source files: {counts}")
 
-    if arguments.action == "check":
-        waiting = [
-            f"{language}/{name}"
-            for language, files in languages.items()
-            for name, path in files.items()
-            if not_verified(path.read_text(encoding="utf-8"))
-        ]
-        for name in waiting:
-            print(f"not verified  {name}")
-        print(f"{len(waiting)} pages not verified")
-        return 1 if any(not p.startswith("note ") for p in problems) else 0
-
     try:
+        if arguments.action == "check":
+            waiting = [
+                f"{language}/{name}"
+                for language, files in languages.items()
+                for name, path in files.items()
+                if not_verified(path.read_text(encoding="utf-8"))
+            ]
+            for name in waiting:
+                print(f"not verified  {name}")
+            print(f"{len(waiting)} pages not verified")
+            return 1 if any(not p.startswith("note ") for p in problems) else 0
         stage(languages)
     except ValueError as error:
         print(f"error: {error}", file=sys.stderr)

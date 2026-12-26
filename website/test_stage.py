@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import stage as stager
 
@@ -72,17 +73,23 @@ class PublishedPageTest(unittest.TestCase):
         self.assertEqual(stager.IMAGES / name, (page.parent / f"../../../../assets/docs/{name}").resolve())
 
     def test_only_a_page_that_says_so_is_not_verified(self) -> None:
-        for last, expected in ((NOT_VERIFIED, True), (NOT_VERIFIED.replace("not verified", "verified with 0.2.0"), False), ("", False)):
+        verified = NOT_VERIFIED.replace("not verified", "verified with oldman-sanic 0.2.0")
+        for last, expected in ((NOT_VERIFIED, True), (NOT_VERIFIED.replace("\n", "  \n"), True), (verified, False), ("", False)):
             with self.subTest(last):
                 page = stager.published("a.md", pages(a=f"# a\n\ntext\n\n{last}"), ENGLISH)
                 self.assertEqual(expected, "\nunverified: true\n" in page.split("\n---\n")[0] + "\n")
+
+    def test_a_state_that_is_neither_of_the_two_stops_the_build(self) -> None:
+        for state in ("Not verified", "verified", "not verified yet"):
+            with self.subTest(state), self.assertRaisesRegex(ValueError, r"basics/app\.md, Sanic 25\.12\.1"):
+                body(f"# a\n\n{NOT_VERIFIED.replace('not verified', state)}")
 
 
 class NoticeTest(unittest.TestCase):
     """GitHub's notices become Starlight's."""
 
     def test_each_kind_with_code_in_it(self) -> None:
-        for kind, name in (("NOTE", "note"), ("TIP", "tip"), ("WARNING", "caution"), ("CAUTION", "danger")):
+        for kind, name in (("NOTE", "note"), ("IMPORTANT", "note"), ("TIP", "tip"), ("WARNING", "caution"), ("CAUTION", "danger")):
             with self.subTest(kind):
                 text = f"before\n\n> [!{kind}]\n> one\n>\n> ```python\n> >>> 1\n>     2\n> ```\n\nafter"
                 self.assertEqual(f"before\n\n:::{name}\none\n\n```python\n>>> 1\n    2\n```\n:::\n\nafter", stager.with_asides(text))
@@ -125,6 +132,11 @@ class SidebarTest(unittest.TestCase):
         self.assertEqual(["Overview", "B", "Long title of a"], [item["label"] for item in users["items"]])
         self.assertEqual("note     users/README.md does not list a; shown last\n", reported)
 
+    def test_a_directory_without_a_readme_stops_the_build(self) -> None:
+        tree = pages(README="# r\n", users__a="# a\n")
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "directory users has no README"):
+            stager.sidebar({ENGLISH: tree}, {"en": {"nav.overview": "Overview"}})
+
     def test_links_to_other_places_are_not_entries_of_the_directory(self) -> None:
         elsewhere = ["../a.md", "../developers/a.md", "README.md", "https://e.com/users/a.md", f"{stager.ON_GITHUB}en/developers/a.md"]
         readme = "".join(f"[no]({target}) " for target in elsewhere)
@@ -150,7 +162,7 @@ class DeadLinksTest(unittest.TestCase):
             files = (
                 '<link rel="stylesheet" href="/gone.css"><link rel="shortcut icon" href="/gone.ico"><script src="/gone.js"></script>'
                 '<link rel="canonical" href="/elsewhere"><img src="/logo.svg#i"><img src="/a%20b.png?v=1">'
-                '<img src="https://e.com/p.png"><img src="//e.com/p.png">'
+                '<img src="https://e.com/p.png"><img src="//e.com/p.png"><img src="data:image/png;base64,AA=="><img src="../logo.svg"><img src="../../images/x.png">'
             )
             (dist / "docs/a.html").write_text(f'{files}<h1 id="x">a</h1>{anchors}', encoding="utf-8")
             (dist / "docs/b.html").write_text('<h2 id="y">b</h2><h2 id="节">c</h2>', encoding="utf-8")
@@ -160,11 +172,31 @@ class DeadLinksTest(unittest.TestCase):
                     "/docs/a: no file at /gone.css",
                     "/docs/a: no file at /gone.ico",
                     "/docs/a: no file at /gone.js",
+                    "/docs/a: no file at /images/x.png",
                     "/docs/a: no such heading on the page: /docs/b#z",
                     "/docs/a: no page at /docs/c",
                 ],
                 stager.dead_links(dist),
             )
+
+
+class ExitStatusTest(unittest.TestCase):
+    """What stops the build in the end: the exit status of each action."""
+
+    def run_action(self, action: str, **replaced: Any) -> tuple[int, str]:
+        output = io.StringIO()
+        with mock.patch.multiple(stager, **replaced), mock.patch("sys.argv", ["stage.py", action]):
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                return stager.main(), output.getvalue()
+
+    def test_a_dead_link_and_a_page_that_cannot_be_staged_are_failures(self) -> None:
+        self.assertEqual((1, "x\n1 links lead nowhere\n"), self.run_action("verify", dead_links=lambda dist: ["x"]))
+        self.assertEqual((0, "0 links lead nowhere\n"), self.run_action("verify", dead_links=lambda dist: []))
+        for action, function in (("stage", "stage"), ("check", "not_verified")):
+            with self.subTest(action):
+                status, output = self.run_action(action, **{function: mock.Mock(side_effect=ValueError("reason"))})
+                self.assertEqual(1, status)
+                self.assertIn("error: reason", output)
 
 
 if __name__ == "__main__":
