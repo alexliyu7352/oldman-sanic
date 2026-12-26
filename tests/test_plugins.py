@@ -5,6 +5,7 @@ import json
 import pickle
 import subprocess
 import sys
+import time
 from importlib import metadata, resources
 from importlib.util import find_spec
 from pathlib import Path
@@ -149,6 +150,58 @@ def test_extensions_with_a_process_of_their_own(serve, env, command, workers):
         names = json.loads(server.get())
         assert names[:2] == ["Sanic-Logger-0", "Sanic-Main"], names
         assert len(names) == 2 + int(workers)
+
+
+LOGGING = """
+import copy, logging, os
+from sanic import Sanic
+from sanic.log import LOGGING_CONFIG_DEFAULTS, logger
+from sanic.response import text
+
+config = copy.deepcopy(LOGGING_CONFIG_DEFAULTS)
+config["handlers"]["file"] = {
+    "class": "logging.handlers.RotatingFileHandler",
+    "filename": "server.log",
+    "formatter": "generic",
+}
+config["loggers"]["sanic.root"]["handlers"] = ["console", "file"]
+app = Sanic("Logging", log_config=config)
+app.config.LOGGING = True
+
+@app.get("/")
+async def index(request):
+    logger.info("from the handler")
+    logging.getLogger("sanic.root.child").info("from a child")
+    return text("")
+
+@app.after_server_stop
+async def stop(app):
+    logger.info("last words")
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), single_process="ALONE" in os.environ)
+"""
+
+
+@needs("sanic_ext")
+@pytest.mark.parametrize("single", [False, True])
+def test_background_logger(serve, env, tmp_path, single):
+    if single:
+        env = {**env, "ALONE": "1"}
+    with serve(LOGGING, env=env) as server:
+        server.get()
+        server.get()
+        end = time.monotonic() + 10
+        while server.output().count("from a child") < 2:
+            assert time.monotonic() < end, server.output()
+            time.sleep(0.05)
+    output, written = server.output(), (tmp_path / "server.log").read_text()
+    for text in (output, written):
+        assert text.count("from the handler") == 2
+        assert text.count("from a child") == 2
+        if sys.platform != "win32":
+            assert text.count("last words") == 1
+    assert "Traceback" not in output
 
 
 BLOCKED = """

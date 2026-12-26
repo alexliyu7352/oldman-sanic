@@ -1,19 +1,23 @@
-import logging
+from __future__ import annotations
 
-from collections import defaultdict
-from logging import LogRecord
+import logging
+import pickle
+import sys
+
+from contextlib import suppress
+from logging import FileHandler, Handler, LogRecord, StreamHandler
 from logging.handlers import QueueHandler
-from multiprocessing import Manager
 from queue import Empty, Full
 from signal import SIGINT, SIGTERM
 from signal import signal as signal_func
+from typing import Any, Optional
 
+from oldman_server.logging.formatter import AutoFormatter
+from oldman_server.worker.state import start_shared_state
 from sanic import Sanic
 from sanic.log import logger as root_logger
-from sanic.log import logger as server_logger
-from sanic.logging.setup import setup_logging
 
-from sanic_ext.extensions.logging.extractor import LoggingConfigExtractor
+from sanic_ext.config import PRIORITY
 
 
 async def prepare_logger(app: Sanic, *_):
@@ -21,50 +25,116 @@ async def prepare_logger(app: Sanic, *_):
 
 
 async def setup_logger(app: Sanic, *_):
-    logger = Logger()
-    extractor = LoggingConfigExtractor()
-    for logger_name in app.config.LOGGERS:
-        extractor.add_logger(logging.getLogger(logger_name))
     app.manager.manage(
         "Logger",
-        logger,
+        Logger(),
         {
             "queue": app.shared_ctx.logger_queue,
-            "config": extractor.compile(),
+            "config": pack_loggers(app.config.LOGGERS),
+            "log_extra": AutoFormatter.LOG_EXTRA,
         },
         transient=True,
     )
 
 
+def pack(handler: Handler) -> Optional[bytes]:
+    """The handler for another process, or None if it has to stay in this one:
+    it does not write to the output or a file, or cannot be pickled."""
+    state = {key: value for key, value in vars(handler).items() if key != "lock"}
+    stream = state.pop("stream", None)
+    if isinstance(handler, FileHandler):
+        output = None  # it opens the file for its first record,
+        state["mode"] = "a"  # which is not the first of the file
+    elif isinstance(handler, StreamHandler) and stream is sys.stdout:
+        output = "stdout"
+    elif isinstance(handler, StreamHandler) and stream is sys.stderr:
+        output = "stderr"
+    else:
+        return None
+    try:
+        return pickle.dumps((type(handler), state, output))
+    except Exception:
+        return None
+
+
+def unpack(data: bytes) -> Handler:
+    kind, state, output = pickle.loads(data)
+    handler = kind.__new__(kind)
+    vars(handler).update(state)
+    handler.stream = getattr(sys, output) if output else None
+    handler.createLock()
+    return handler
+
+
+def pack_loggers(names: list[str]) -> dict[str, list[tuple[int, bytes]]]:
+    """The handlers of each logger, with a number: loggers can share one."""
+    return {
+        name: [
+            (id(handler), data)
+            for handler in logging.getLogger(name).handlers
+            if (data := pack(handler))
+        ]
+        for name in names
+    }
+
+
+def handle(record: LogRecord, handlers: list[Handler]) -> None:
+    for handler in handlers:
+        if record.levelno >= handler.level:
+            handler.handle(record)
+
+
 class SanicQueueHandler(QueueHandler):
+    """Has the handlers of a logger do their work in the other process."""
+
+    warned = False
+
+    def __init__(self, queue, name: str = "", handlers: Any = ()):
+        super().__init__(queue)
+        self.logger_name = name
+        self.handlers = handlers
+
     def emit(self, record: LogRecord) -> None:
         try:
-            return self.enqueue(self.prepare(record))
-        except Full:
-            server_logger.warning(
-                "Background logger is full. Emitting log in process."
+            self.enqueue(
+                (self.logger_name, AutoFormatter.IDENT, self.prepare(record))
             )
-            server_logger.handle(record)
-        except Exception:
-            self.handleError(record)
+        except Exception as e:
+            # The queue is full, or cannot have this record, or is gone
+            handle(record, self.handlers)
+            if isinstance(e, Full) and not SanicQueueHandler.warned:
+                SanicQueueHandler.warned = True
+                root_logger.warning(
+                    "Background logger is full. Emitting log in process."
+                )
 
 
 async def setup_server_logging(app: Sanic):
-    qhandler = SanicQueueHandler(app.shared_ctx.logger_queue)
-    app.ctx._logger_handlers = defaultdict(list)
-    app.ctx._qhandler = qhandler
+    app.ctx._logger_handlers = {}
+    if not hasattr(app.shared_ctx, "logger_queue"):
+        root_logger.warning(
+            "There is no background logger in a single process: LOGGING has "
+            "no effect."
+        )
+        return
 
-    for logger_name in app.config.LOGGERS:
-        logger_instance = logging.getLogger(logger_name)
-        logger_instance.handlers.clear()
-        logger_instance.addHandler(qhandler)
+    for name in app.config.LOGGERS:
+        logger = logging.getLogger(name)
+        if any(isinstance(h, SanicQueueHandler) for h in logger.handlers):
+            continue
+        handlers = logger.handlers[:]
+        away = [handler for handler in handlers if pack(handler)]
+        app.ctx._logger_handlers[logger] = handlers
+        logger.handlers = [
+            SanicQueueHandler(app.shared_ctx.logger_queue, name, away),
+            *(handler for handler in handlers if handler not in away),
+        ]
 
 
 async def remove_server_logging(app: Sanic):
+    """The other process stops as well: the last records are for this one."""
     for logger, handlers in app.ctx._logger_handlers.items():
-        logger.removeHandler(app.ctx._qhandler)
-        for handler in handlers:
-            logger.addHandler(handler)
+        logger.handlers = handlers
 
 
 class Logger:
@@ -72,39 +142,38 @@ class Logger:
 
     def __init__(self):
         self.run = True
-        self.loggers = {
-            logger: logging.getLogger(logger) for logger in self.LOGGERS
+        self.loggers: dict[str, list[Handler]] = {
+            name: [] for name in self.LOGGERS
         }
 
-    def __call__(self, queue, config) -> None:
+    def __call__(self, queue, config, log_extra) -> None:
         signal_func(SIGINT, self.stop)
         signal_func(SIGTERM, self.stop)
 
-        logging.config.dictConfig(config)
-
-        setup_loggers = set(config["loggers"].keys())
-        enabled_loggers = set(self.loggers.keys())
-        missing = enabled_loggers - setup_loggers
-        root_logger.info(
-            f"Setup background logging for: {', '.join(setup_loggers)}"
-        )
-        if missing:
-            root_logger.warning(
-                f"Logger config not found for: {', '.join(missing)}"
-            )
-        setup_logging(True, no_color=False, log_extra=True)
+        AutoFormatter.LOG_EXTRA = log_extra
+        handlers: dict[int, Handler] = {}
+        for name, packed in config.items():
+            for number, data in packed:
+                if number not in handlers:
+                    handlers[number] = unpack(data)
+            self.loggers[name] = [handlers[number] for number, _ in packed]
 
         while self.run:
-            try:
-                record: LogRecord = queue.get(timeout=0.05)
-            except Empty:
-                continue
-            logger = self.loggers.get(record.name)
-            logger.handle(record)
+            self.read(queue, 0.05)
+        # What the workers have logged until they stopped
+        while self.read(queue, 0.5):
+            ...
+
+    def read(self, queue, timeout: float) -> bool:
+        with suppress(Empty):
+            name, ident, record = queue.get(timeout=timeout)
+            AutoFormatter.IDENT = ident  # the worker's
+            handle(record, self.loggers[name])
+            return True
+        return False
 
     def stop(self, *_):
-        if self.run:
-            self.run = False
+        self.run = False
 
     @classmethod
     def update_cls_loggers(cls, logger_names: list[str]):
@@ -112,11 +181,9 @@ class Logger:
 
     @classmethod
     def prepare(cls, app: Sanic):
-        sync_manager = Manager()
-        logger_queue = sync_manager.Queue(
+        app.shared_ctx.logger_queue = start_shared_state().Queue(
             maxsize=app.config.LOGGING_QUEUE_MAX_SIZE
         )
-        app.shared_ctx.logger_queue = logger_queue
         cls.update_cls_loggers(app.config.LOGGERS)
 
     @classmethod
@@ -124,4 +191,5 @@ class Logger:
         app.main_process_start(prepare_logger)
         app.main_process_ready(setup_logger)
         app.before_server_start(setup_server_logging)
-        app.before_server_stop(remove_server_logging)
+        # Before the listeners of the application: these run in reverse order
+        app.before_server_stop(remove_server_logging, priority=PRIORITY)
