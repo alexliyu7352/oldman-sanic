@@ -113,9 +113,8 @@ def _warn_once(message: str) -> None:
 
 
 def setup_ext(app, *, fail=False, **kwargs):
-    """Extend the application with sanic-ext, if that is installed. Without a
-    package that it imports, such as pydantic, which it does not require, the
-    application runs without it, as on Sanic."""
+    """Extend the application with sanic-ext, if that is installed. Without
+    PyYAML, which it imports, the application runs without it, as on Sanic."""
     if not app.config.AUTO_EXTEND:
         return None
     try:

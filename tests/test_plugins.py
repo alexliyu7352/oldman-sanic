@@ -237,10 +237,10 @@ async def index(request):
 @needs("sanic_ext")
 @pytest.mark.parametrize("workers", ["1", "2"])
 def test_extensions_without_a_package_that_they_import(serve, env, workers):
-    # sanic-ext does not require pydantic. Sanic runs without extensions then.
+    # Installed with --no-deps, say. Sanic runs without extensions then.
     source = """
 import os, sys
-sys.modules["pydantic"] = None
+sys.modules["yaml"] = None
 from sanic import Sanic
 from sanic.response import text
 
@@ -256,7 +256,7 @@ async def index(request):
 if __name__ == "__main__":
     app.run(port=int(os.environ["PORT"]), workers=int(os.environ["WORKERS"]))
 """
-    message = "Sanic Extensions is installed but cannot be used: import of pydantic"
+    message = "Sanic Extensions is installed but cannot be used: import of yaml"
     with serve(source, env={**env, "WORKERS": workers}) as server:
         assert server.get().startswith(message)
         assert server.get().startswith(message)

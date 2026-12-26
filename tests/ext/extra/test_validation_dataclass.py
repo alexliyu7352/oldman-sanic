@@ -1,3 +1,4 @@
+import subprocess
 import sys
 
 from dataclasses import dataclass
@@ -408,3 +409,32 @@ def test_validate_query(app):
     assert response.status == 200
     assert response.json["is_search"]
     assert response.json["q"] == "Snoopy"
+
+
+def test_validate_without_the_optional_packages():
+    program = """
+import sys
+from dataclasses import dataclass
+for name in ("attrs", "attr", "jinja2", "msgspec", "pydantic"):
+    sys.modules[name] = None
+from sanic import Sanic, json
+from sanic_ext import validate
+
+app = Sanic("Without")
+
+@dataclass
+class Search:
+    n: int
+
+@app.get("/")
+@validate(query=Search)
+async def handler(request, query: Search):
+    return json(query.n)
+
+_, response = app.test_client.get("/?n=3")
+assert (response.status, response.json) == (200, 3)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", program], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
