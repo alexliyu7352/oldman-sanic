@@ -27,7 +27,7 @@ pip install oldman-sanic
 oldman-sanic check path/to/project
 ```
 
-后续步骤以及如何退回，见[迁移已有项目](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#migrating-an-existing-project)。oldman-sanic 不支持的功能（例如 TLS 和 ASGI）见[不支持的功能](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#what-does-not)，刻意与 Sanic 不同的地方见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/differences.md)。
+后续步骤以及如何退回，见[迁移已有项目](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.zh-CN.md#迁移现有项目)。oldman-sanic 不支持的功能（例如 TLS 和 ASGI）见[不支持的功能](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.zh-CN.md#不支持的功能)，刻意与 Sanic 不同的地方见[与 Sanic 的差异](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/differences.md)。
 
 ## 关于这些页面
 

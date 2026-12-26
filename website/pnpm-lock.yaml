@@ -11,6 +11,12 @@ importers:
       '@astrojs/starlight':
         specifier: ^0.43.4
         version: 0.43.4(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+      '@fontsource-variable/noto-sans-sc':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/noto-sans-tc':
+        specifier: ^5.3.2
+        version: 5.3.2
       astro:
         specifier: ^7.5.3
         version: 7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
@@ -315,6 +321,12 @@ packages:
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource-variable/noto-sans-sc@5.3.2':
+    resolution: {integrity: sha512-mb8U97YKhpQdxfVJMRQr0jVWtP5yXObNSHzKTQ4NzwOd/A20pi0cOl1UFX1ZffqQ+HkBu/WplAZtMN/yjh4P8A==}
+
+  '@fontsource-variable/noto-sans-tc@5.3.2':
+    resolution: {integrity: sha512-aNag5M9caPp/WveA3mzC3fjGBDDPoQmV20lDEk9QuXqEb9q7iEyVM095J2RZ8tyagcJVPfShAyKeOHbeljQVBw==}
 
   '@fontsource-variable/public-sans@5.3.1':
     resolution: {integrity: sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ==}
@@ -2193,6 +2205,10 @@ snapshots:
       '@expressive-code/core': 0.44.4
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource-variable/noto-sans-sc@5.3.2': {}
+
+  '@fontsource-variable/noto-sans-tc@5.3.2': {}
 
   '@fontsource-variable/public-sans@5.3.1': {}
 

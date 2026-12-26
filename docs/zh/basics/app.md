@@ -49,7 +49,7 @@ from sanic import Sanic
 app = Sanic.get_app("my_awesome_server")
 ```
 
-如果对不存在的应用调用 `Sanic.get_app("non-existing")`，默认会抛出 `sanic.exceptions.SanicException`。你也可以让它改为返回一个以该名称新建的实例。
+如果对不存在的应用调用 `Sanic.get_app("non-existing")`，默认会引发 `sanic.exceptions.SanicException`。你也可以让它改为返回一个以该名称新建的实例。
 
 ```python
 app = Sanic.get_app(

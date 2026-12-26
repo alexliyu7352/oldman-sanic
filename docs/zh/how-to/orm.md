@@ -85,7 +85,7 @@ async def disconnect(app):
 
 ### 注册路由
 
-处理函数为每个请求打开一个会话。`begin()` 开始一个事务：代码块正常结束时提交，若代码块抛出异常则回滚。
+处理函数为每个请求打开一个会话。`begin()` 开始一个事务：代码块正常结束时提交，若代码块引发异常则回滚。
 
 ```python
 # ./server.py
@@ -114,7 +114,7 @@ async def get_user(request, pk):
     return json(person.to_dict())
 ```
 
-`selectinload` 会在加载用户的同时加载汽车。没有它的话，访问 `person.cars` 时就需要再查询一次，而那里不能 await，SQLAlchemy 会为此抛出异常。
+`selectinload` 会在加载用户的同时加载汽车。没有它的话，访问 `person.cars` 时就需要再查询一次，而那里不能 await，SQLAlchemy 会为此引发异常。
 
 ### 发送请求
 

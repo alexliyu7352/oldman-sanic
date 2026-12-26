@@ -1,0 +1,9 @@
+---
+// zh-Hans.html and not zh-Hans/index.html: the address is then /zh-Hans, without a redirect to /zh-Hans/.
+import Home from "../components/Home.astro";
+import { PREFIXES } from "docs-kit/i18n.ts";
+
+export const getStaticPaths = () => PREFIXES.map((locale) => ({ params: { locale } }));
+---
+
+<Home locale={Astro.params.locale} />

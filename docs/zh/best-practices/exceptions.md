@@ -2,7 +2,7 @@
 
 ## 使用内置异常
 
-要停止处理函数并返回状态码，抛出 `SanicException`。由框架生成错误响应。
+要停止处理函数并返回状态码，引发 `SanicException`。由框架生成错误响应。
 
 `status_code` 参数可以省略。省略时，`SanicException` 的响应状态码为 500（Internal Server Error）。
 
@@ -14,7 +14,7 @@ async def no_no(request):
     raise SanicException("Something went wrong.", status_code=501)
 ```
 
-`sanic.exceptions` 模块有许多标准异常，每个都对应自己的 HTTP 状态码。下面是你最可能自己抛出的几个：
+`sanic.exceptions` 模块有许多标准异常，每个都对应自己的 HTTP 状态码。下面是你最可能自己引发的几个：
 
 - `BadRequest`（400）
 - `Unauthorized`（401）
@@ -131,7 +131,7 @@ raise SanicException(..., context={"foo": "bar"})
 
 框架会用错误页面回应异常，所以大多数情况下你不需要自己处理。若想更细致地控制结果，可以编写处理函数。
 
-为此，装饰器适用于标准异常，也适用于应用抛出的任何其他异常。
+为此，装饰器适用于标准异常，也适用于应用引发的任何其他异常。
 
 添加处理函数最简单的方法是使用 `@app.exception()`，并传入一个或多个异常。
 
@@ -357,7 +357,7 @@ app.config.FALLBACK_ERROR_FORMAT = "auto"
 
 ## 上下文异常
 
-异常类上的默认消息，让你能在整个应用中一致地抛出异常。
+异常类上的默认消息，让你能在整个应用中一致地引发异常。
 
 ```python
 class TeapotError(SanicException):
@@ -391,7 +391,7 @@ raise TeapotError(extra={"foo": "bar"}, context={"foo": "bar"})
 
 ### 用 `extra` 生成动态且可预期的消息
 
-`extra` 参数会把附加信息挂到抛出的异常上。
+`extra` 参数会把附加信息挂到引发的异常上。
 
 ```python
 class TeapotError(SanicException):

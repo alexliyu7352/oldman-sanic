@@ -249,7 +249,7 @@ app.blueprint(bp)
 
 ## 监听器失败时
 
-服务的监听器成对运行。如果某个 `before_server_start` 监听器抛出异常，服务不会启动，但 `after_server_stop` 监听器仍会运行。如果某个 `after_server_start` 监听器抛出异常，服务会照常停止，即运行 `before_server_stop` 和 `after_server_stop` 监听器。因此，启动时打开的资源，停止时总能可靠地关闭。
+服务的监听器成对运行。如果某个 `before_server_start` 监听器引发异常，服务不会启动，但 `after_server_stop` 监听器仍会运行。如果某个 `after_server_start` 监听器引发异常，服务会照常停止，即运行 `before_server_stop` 和 `after_server_stop` 监听器。因此，启动时打开的资源，停止时总能可靠地关闭。
 
 > [!NOTE]
 > **与 Sanic 不同**

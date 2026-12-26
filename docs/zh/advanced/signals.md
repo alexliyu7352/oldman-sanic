@@ -158,7 +158,7 @@ async def trigger(request):
 
 ### 等待
 
-除了执行信号处理函数，你的应用还可以等待某个事件被触发。事件必须先注册了信号，否则 `app.event` 会抛出 `NotFound`。
+除了执行信号处理函数，你的应用还可以等待某个事件被触发。事件必须先注册了信号，否则 `app.event` 会引发 `NotFound`。
 
 ```python
 await app.event("foo.bar.baz")
@@ -192,7 +192,7 @@ await app.event("foo.bar.*")
 
 > [!NOTE]
 > **与 Sanic 不同**
-> 在 Sanic 中，等待动态事件的某个具体值会抛出 `NotFound`。
+> 在 Sanic 中，等待动态事件的某个具体值会引发 `NotFound`。
 
 ## 分发
 

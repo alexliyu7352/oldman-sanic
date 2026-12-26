@@ -325,7 +325,7 @@ key1=val1&key2=val2&key1=val3
 
 有时你需要在没有传入请求的地方取得当前请求。典型的例子是 `logging` 的格式。你可以用 `Request.get_current()` 取得当前请求（如果有的话）。
 
-只有运行处理函数的 [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task)，以及从它启动的任务，才知道当前请求。在其他地方没有请求对象，`Request.get_current()` 会抛出 `SanicException`。
+只有运行处理函数的 [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task)，以及从它启动的任务，才知道当前请求。在其他地方没有请求对象，`Request.get_current()` 会引发 `SanicException`。
 
 ```python
 import logging

@@ -1,0 +1,9 @@
+---
+// Cloudflare Pages takes the nearest 404.html, so each language has its own.
+import { PREFIXES } from "docs-kit/i18n.ts";
+import NotFound from "docs-kit/components/NotFound.astro";
+
+export const getStaticPaths = () => PREFIXES.map((locale) => ({ params: { locale } }));
+---
+
+<NotFound locale={Astro.params.locale} />

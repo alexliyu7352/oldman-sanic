@@ -164,7 +164,7 @@ oldman_sanic.install()
 
 ## 文档
 
-文档在 [oldman-sanic.go5.si](https://oldman-sanic.go5.si)（目前为英文），源自 Sanic 用户指南，内容以 oldman-sanic 的实际行为为准。底层服务器独有的设置（例如线程数）见[配置](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md)，从 `OLDMAN_SERVER_*` 环境变量读取。
+文档在 [oldman-sanic.go5.si](https://oldman-sanic.go5.si/zh-Hans)，有简体、繁体中文和英文，源自 Sanic 用户指南，内容以 oldman-sanic 的实际行为为准。底层服务器独有的设置（例如线程数）见[配置](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md)，从 `OLDMAN_SERVER_*` 环境变量读取。
 
 ## 提问与贡献
 

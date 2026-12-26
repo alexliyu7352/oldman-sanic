@@ -35,7 +35,7 @@ This may have happened if you are running the server in the global scope and not
 
 ### 启动工作进程
 
-如果工作进程在启动时抛出异常，服务会以退出码 `1` 结束。
+如果工作进程在启动时引发异常，服务会以退出码 `1` 结束。
 
 工作进程启动后会向主进程报告。如果 30 秒内没有收到报告，主进程就结束服务。这段时间包括导入你的应用以及 `before_server_start` 监听器的运行。耗时更长的工作应放在 `after_server_start` [监听器](../basics/listeners.md) 中，它在报告之后运行。
 
@@ -84,7 +84,7 @@ async def handler(request):
 
 - 普通对象，例如 `int`、`dict` 或 `list`，放进去并不会被共享。每个工作进程都有自己的一份副本，并会记录一条警告。
 - 这些对象在同一台机器上、同一个服务的工作进程之间共享，不能跨多台机器共享。
-- `shared_ctx` 之后不能再修改。在工作进程中，`app.shared_ctx.x = ...` 会抛出 `RuntimeError`。
+- `shared_ctx` 之后不能再修改。在工作进程中，`app.shared_ctx.x = ...` 会引发 `RuntimeError`。
 
 ## 访问多路复用器
 

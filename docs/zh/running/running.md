@@ -191,7 +191,7 @@ if __name__ == "__main__":
 | **verbosity** | `0` | 日志的详细程度，最高为 2。 |
 | **protocol** | `None` | 你自己的协议类。应用随后由用 Python 编写的、较慢的服务器提供服务。 |
 
-`motd`、`motd_display` 与 `coffee` 会被接受，但不起作用。`ssl`、`auto_tls` 与 `version=3` 会抛出异常。
+`motd`、`motd_display` 与 `coffee` 会被接受，但不起作用。`ssl`、`auto_tls` 与 `version=3` 会引发异常。
 
 例如，在所有地址上运行，并开启访问日志：
 
@@ -298,7 +298,7 @@ Gunicorn 通过 uvicorn 的工作进程类运行 Sanic，因此它不能运行 o
 - 处理函数计算量大时，用 `--workers` 或 `--fast` 启动与 CPU 数量相同的工作进程。默认情况下，工作进程会在它们之间分配机器的 CPU，避免相互干扰。
 - 在 Linux 上，服务器可以用 io_uring 代替 epoll。设置环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`，然后用你自己的应用比较：哪个更快取决于机器与内核。容器中通常不允许使用 io_uring。
 
-oldman-sanic 下服务器的设置列在 [oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings)中。它们可以作为 `SANIC_NATIVE_...` 环境变量给出，也可以写在 `app.config` 中。
+oldman-sanic 下服务器的设置列在 [oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)中。它们可以作为 `SANIC_NATIVE_...` 环境变量给出，也可以写在 `app.config` 中。
 
 <!-- source: en/running/running.md @ 659c8cf9 -->
 <!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

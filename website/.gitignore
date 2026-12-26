@@ -7,3 +7,5 @@ dist/
 src/content/docs/
 src/assets/docs/
 src/sidebar.json
+# Converted from zh-Hans.json.
+src/i18n/zh-Hant.json

@@ -15,7 +15,7 @@ OLDMAN_SERVER_CORS_ALLOW_CREDENTIALS=true \
 sanic server:app
 ```
 
-它会为来自指定源的请求添加标头，错误响应也会添加，并直接回应它们的预检请求。`app.config` 中的 `CORS_*` 值不会配置服务器。所有设置见 [oldman-server 的配置说明](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors)。
+它会为来自指定源的请求添加标头，错误响应也会添加，并直接回应它们的预检请求。`app.config` 中的 `CORS_*` 值不会配置服务器。所有设置见 [oldman-server 的配置说明](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#cors)。
 
 ### `server.py`
 

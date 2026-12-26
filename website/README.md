@@ -4,7 +4,7 @@ https://oldman-sanic.go5.si, built with [Astro Starlight](https://starlight.astr
 
 ## Changing a page
 
-The pages are plain Markdown in `docs/en/`, one directory for each group of the menu. A push to `main` that changes `docs/` or `website/` publishes the site within a few minutes ([docs.yml](../.github/workflows/docs.yml)); no release is needed.
+The pages are plain Markdown in `docs/en/`, one directory for each group of the menu. `docs/zh/` has their translations into Simplified Chinese; Traditional Chinese is converted from them when the site is built. A push to `main` that changes `docs/` or `website/` publishes the site within a few minutes ([docs.yml](../.github/workflows/docs.yml)); no release is needed.
 
 - **Title**: the first line, `# ...`. There is no frontmatter.
 - **Links** between pages are relative and name the file: `[Routing](../basics/routing.md#path-parameters)`. A link to a page or a heading that does not exist stops the build.
@@ -12,6 +12,16 @@ The pages are plain Markdown in `docs/en/`, one directory for each group of the 
 - **Notices** are written as on GitHub: `> [!NOTE]`, `[!IMPORTANT]`, `[!TIP]`, `[!WARNING]`, `[!CAUTION]`. A first line that is all bold becomes the title.
 - **Pictures** are in `docs/images/` and written as `![text](../../images/name.png)`, not as HTML.
 - **Diagrams** are code blocks with the language `mermaid`. A note before the first message and `rect` stop the build, because they would not be drawn.
+
+## Translations
+
+A translation has the path of its original and names the version it was made from:
+
+```html
+<!-- source: en/basics/app.md @ 5234440a -->
+```
+
+`pnpm check` lists the pages that have no translation, and those whose original has changed since. A page without one is shown in English, with a note. The texts outside of the pages are in `website/src/i18n/`; `zh-Hant.json` is converted as well.
 
 ## Pages from Sanic's guide
 
@@ -43,7 +53,7 @@ pnpm build     # the pages, and the check for links that lead nowhere; the resul
 |---|---|
 | `site.json` | Name, address, logo, and where the pages are |
 | `src/site.ts` | Links of the header and the footer |
-| `src/i18n/en.json` | All texts of the homepage, the header and the footer |
+| `src/i18n/` | All texts of the homepage, the header and the footer |
 | `src/components/Home.astro` | The homepage; its numbers are those of the repository's README |
 | `src/components/Footer.astro` | The line about Sanic below every page |
 | `docs-kit`, in `package.json` | Everything else: the look, the menu, the search, the code blocks, and `stage.py`, which turns `docs/` into what Starlight reads |

@@ -126,7 +126,7 @@ app.update_config(MyConfig())
 
 其他值仍是 `str`。
 
-对于其他类型，传入转换器：它是返回转换结果的可调用对象；如果值不属于它处理的范围，就抛出 `ValueError`。
+对于其他类型，传入转换器：它是返回转换结果的可调用对象；如果值不属于它处理的范围，就引发 `ValueError`。
 
 ```python
 app = Sanic(..., config=Config(converters=[UUID]))
@@ -176,7 +176,7 @@ class ValidationConverter(DetailedConverter):
 | `ACCESS_LOG` | `False` | 记录每个请求。调试模式下开启 |
 | `AUTO_EXTEND` | `True` | 安装了 [Sanic Extensions](../sanic-ext/getting-started.md) 时加载它 |
 | `AUTO_RELOAD` | `False` | 文件变化时重新启动应用 |
-| `EVENT_AUTOREGISTER` | `False` | `app.event()` 遇到不存在的信号时创建它，而不是抛出异常 |
+| `EVENT_AUTOREGISTER` | `False` | `app.event()` 遇到不存在的信号时创建它，而不是引发异常 |
 | `FALLBACK_ERROR_FORMAT` | `"auto"` | [错误页面的格式](../best-practices/exceptions.md)：`"auto"`、`"html"`、`"text"` 或 `"json"` |
 | `FORWARDED_FOR_HEADER` | `"X-Forwarded-For"` | 标头的名称，其中是客户端与代理的地址 |
 | `FORWARDED_SECRET` | `None` | 标识可以信任的代理；参见[代理标头](../advanced/proxy-headers.md) |
@@ -207,7 +207,7 @@ class ValidationConverter(DetailedConverter):
 > **与 Sanic 不同**
 > `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
 
-oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：线程数、所用的 CPU、各项限制，以及 io_uring。[oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings)列出了它们。它们的设置方式与其他设置相同，例如用环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`。
+oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：线程数、所用的 CPU、各项限制，以及 io_uring。[oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)列出了它们。它们的设置方式与其他设置相同，例如用环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`。
 
 ## 超时
 

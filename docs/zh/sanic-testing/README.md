@@ -1,4 +1,4 @@
-# Sanic 测试
+# Sanic Testing
 
 Sanic 的测试客户端。oldman-sanic 自身提供 `sanic_testing` 模块。
 
