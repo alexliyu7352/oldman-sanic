@@ -1,4 +1,4 @@
-from re import Pattern, compile
+from re import compile
 
 import pytest
 
@@ -372,6 +372,163 @@ def test_middleware_that_comes_later(bare_app: Sanic, listener):
     assert "access-control-allow-origin" not in response.headers
 
 
+# The values that a regular expression is compared with
+@pytest.mark.parametrize("beside", ((), (compile("https://b[.]example$"),)))
+@pytest.mark.parametrize("of_the_route", (False, True))
+def test_no_other_origin(bare_app: Sanic, beside, of_the_route):
+    origins = [ORIGIN, *beside]
+    Extend(bare_app, cors_origins=() if of_the_route else origins)
+
+    async def handler(_):
+        return text("")
+
+    if of_the_route:
+        handler = cors(origin=origins)(handler)
+    bare_app.add_route(handler, "/")
+
+    for origin, allowed in (
+        (ORIGIN, True),
+        ("https://a.example.evil.example", False),
+        ("https://aXexample", False),
+        ("https://evil.example?https://a.example", False),
+        ("https://evil.example?https://b.example", False),
+        ("http://a.example", False),
+        ("null", False),
+    ):
+        _, response = bare_app.test_client.get("/", headers={"origin": origin})
+        headers = response.headers
+        assert headers.get("access-control-allow-origin") == (
+            origin if allowed else None
+        )
+
+
+@BOTH
+@pytest.mark.parametrize("of_the_route", (False, True))
+def test_headers_that_are_not_allowed(bare_app: Sanic, origins, of_the_route):
+    names = {"cors_allow_headers": "x-one, x-two"}
+    Extend(bare_app, cors_origins=origins, **({} if of_the_route else names))
+
+    async def handler(_):
+        return text("")
+
+    if of_the_route:
+        handler = cors(allow_headers=["x-one", "x-two"])(handler)
+    bare_app.add_route(handler, "/")
+
+    headers = _preflight(bare_app, headers="x-two, x-evil")
+    allowed = _names(headers, "access-control-allow-headers")
+    assert "x-two" in allowed
+    assert not allowed & {"x-evil", "*"}
+
+
+@BOTH
+def test_for_every_handler_of_the_path(bare_app: Sanic, origins):
+    """@cors() at one of them is for all, as a preflight request is."""
+    Extend(bare_app, cors_origins=origins)
+    other = "https://c.example"
+
+    @bare_app.get("/")
+    @cors(origin=other)
+    async def get(_):
+        return text("")
+
+    @bare_app.put("/")
+    async def put(_):
+        return text("")
+
+    for origin, expected in ((ORIGIN, None), (other, other)):
+        headers = {"origin": origin}
+        for method in ("get", "put"):
+            _, response = bare_app.test_client.request(
+                "/", http_method=method, headers=headers
+            )
+            assert response.status == 200
+            assert (
+                response.headers.get("access-control-allow-origin") == expected
+            )
+            _, response = bare_app.test_client.options(
+                "/",
+                headers={**headers, "access-control-request-method": method},
+            )
+            assert (
+                response.headers.get("access-control-allow-origin") == expected
+            )
+
+
+@BOTH
+def test_credentials_and_age_of_a_route(bare_app: Sanic, origins):
+    Extend(bare_app, cors_origins=origins, cors_supports_credentials=True)
+
+    for path, values in (
+        ("/", {}),
+        ("/without", {"supports_credentials": False}),
+        ("/age", {"max_age": 7}),
+    ):
+        handler = cors(**values)(lambda _: text(""))
+        bare_app.add_route(handler, path, name=f"at{path[1:]}")
+
+    for path, credentials, age in (
+        ("/", "true", "5"),
+        ("/without", None, "5"),
+        ("/age", "true", "7"),
+    ):
+        headers = _preflight(bare_app, path)
+        assert headers["access-control-allow-origin"] == ORIGIN
+        assert headers["access-control-max-age"] == age
+        assert headers.get("access-control-allow-credentials") == credentials
+        _, response = bare_app.test_client.get(path, headers={"origin": ORIGIN})
+        assert (
+            response.headers.get("access-control-allow-credentials")
+            == credentials
+        )
+
+
+@BOTH
+def test_headers_of_a_handler_with_its_own_origins(bare_app: Sanic, origins):
+    Extend(bare_app, cors_origins=origins)
+    other = "https://c.example"
+
+    @bare_app.get("/")
+    @cors(origin=other)
+    async def handler(_):
+        return text("", headers={"access-control-allow-origin": "*"})
+
+    for origin, expected in ((other, other), (ORIGIN, "*")):
+        _, response = bare_app.test_client.get("/", headers={"origin": origin})
+        headers = response.headers
+        assert headers.get_list("access-control-allow-origin") == [expected]
+
+
+@BOTH
+def test_hosts(bare_app: Sanic, origins):
+    """The policy of the route that has the host."""
+    Extend(bare_app, cors_origins=origins)
+    other = "https://c.example"
+
+    @bare_app.get("/", host="one.example", name="one")
+    async def one(_):
+        return text("")
+
+    @bare_app.get("/", host="two.example", name="two", cors=CORS(origins=other))
+    async def two(_):
+        return text("")
+
+    for host, origin, expected in (
+        ("one.example", ORIGIN, ORIGIN),
+        ("one.example", other, None),
+        ("two.example", ORIGIN, None),
+        ("two.example", other, other),
+    ):
+        headers = {"host": host, "origin": origin}
+        _, response = bare_app.test_client.get("/", headers=headers)
+        assert response.status == 200
+        assert response.headers.get("access-control-allow-origin") == expected
+        headers["access-control-request-method"] = "GET"
+        _, response = bare_app.test_client.options("/", headers=headers)
+        assert response.status == 204
+        assert response.headers.get("access-control-allow-origin") == expected
+
+
 @BOTH
 def test_policy_of_the_server(bare_app: Sanic, origins):
     """cors= of a route is that of oldman-server, and goes before."""
@@ -383,11 +540,19 @@ def test_policy_of_the_server(bare_app: Sanic, origins):
     other = "https://c.example"
     for path, policy in (("/own", CORS(origins=other)), ("/off", False)):
         bare_app.add_route(handler, path, name=path[1:], cors=policy)
+    bare_app.add_route(
+        cors(origin=ORIGIN)(handler),
+        "/both",
+        name="both",
+        cors=CORS(origins=other),
+    )
 
     for path, origin, expected in (
         ("/own", other, other),
         ("/own", ORIGIN, None),
         ("/off", ORIGIN, None),
+        ("/both", other, other),
+        ("/both", ORIGIN, None),
     ):
         _, response = bare_app.test_client.get(path, headers={"origin": origin})
         assert response.headers.get("access-control-allow-origin") == expected

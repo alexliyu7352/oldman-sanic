@@ -179,6 +179,32 @@ def test_auto_trace_of_several_routes(bare_app: Sanic):
     assert not [name for name in names if name.endswith(("_head", "_options"))]
 
 
+def test_auto_trace_is_like_the_route(bare_app: Sanic):
+    """It has the hosts, the strictness and the encoding of the others."""
+    Extend(bare_app, config={"http_auto_trace": True})
+
+    async def handler(_, **__):
+        return text("")
+
+    bare_app.add_route(handler, "/one", host="one.example", name="one")
+    bare_app.add_route(handler, "/two/", strict_slashes=True, name="two")
+    bare_app.add_route(handler, "/three", name="three")
+
+    for path, host, status in (
+        ("/one", "one.example", 200),
+        ("/one", "two.example", 404),
+        ("/two/", "one.example", 200),
+        ("/two", "one.example", 404),
+        ("/three", "one.example", 200),
+        ("/three/", "one.example", 200),
+    ):
+        for method in ("get", "trace"):
+            _, response = bare_app.test_client.request(
+                path, http_method=method, headers={"host": host}
+            )
+            assert response.status == status, (path, host, method)
+
+
 def test_trace_of_a_header_without_a_space(bare_app: Sanic):
     Extend(bare_app, config={"http_auto_trace": True})
 
@@ -345,3 +371,30 @@ def test_described(bare_app: Sanic):
     assert head["parameters"][0]["name"] == "number"
     assert head["tags"] == ["things"]
     assert paths["/own"]["options"]["summary"] == "Mine"
+
+
+@pytest.mark.parametrize("off", ("head", "options"))
+def test_described_only_if_answered(bare_app: Sanic, off):
+    bare_app.config.OAS_IGNORE_HEAD = False
+    bare_app.config.OAS_IGNORE_OPTIONS = False
+    Extend(
+        bare_app,
+        config={f"http_auto_{off}": False, "cors_automatic_options": False},
+    )
+
+    @bare_app.get("/")
+    async def handler(_): ...
+
+    @bare_app.get("/own")
+    async def get(_): ...
+
+    @bare_app.route("/own", methods=["HEAD", "OPTIONS"])
+    @openapi.summary("Mine")
+    async def own(_): ...
+
+    _, response = bare_app.test_client.get("/docs/openapi.json")
+    paths = response.json["paths"]
+    assert {*paths["/"]} == {"get", "head", "options"} - {off}
+    assert {*paths["/own"]} == {"get", "head", "options"}
+    for method in ("head", "options"):
+        assert paths["/own"][method]["summary"] == "Mine"
