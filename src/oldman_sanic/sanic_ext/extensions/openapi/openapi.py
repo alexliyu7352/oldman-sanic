@@ -103,8 +103,8 @@ def _model_of(content) -> Optional[type]:
 
 def _class_of(schema) -> Optional[type]:
     if isinstance(schema, definitions.MediaType):
-        schema = schema.fields["schema"]
-    elif isinstance(schema, dict):
+        return schema.model
+    if isinstance(schema, dict):
         # Without a "schema" it is one itself: {"name": str}
         schema = schema.get("schema")
     if isinstance(schema, definitions.Reference):

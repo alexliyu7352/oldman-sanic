@@ -96,7 +96,13 @@ class MediaType(Definition):
     encoding: dict[str, Any]
 
     def __init__(self, schema: Union[Schema, dict[str, Any]], **kwargs):
-        if isinstance(schema, dict) and contains_annotations(schema):
+        # For openapi.body(validate=True)
+        self.model = schema if isclass(schema) else getattr(schema, "model", None)
+        if (
+            contains_annotations(schema)
+            if isinstance(schema, dict)
+            else not isinstance(schema, Definition)
+        ):
             schema = Schema.make(schema)
         super().__init__(schema=schema, **kwargs)
 

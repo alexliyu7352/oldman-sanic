@@ -1,7 +1,12 @@
-from sanic import Sanic
+from dataclasses import dataclass
+
+import pytest
+
+from sanic import Sanic, empty
 
 from sanic_ext import openapi
 from sanic_ext.extensions.openapi.definitions import (
+    Component,
     Example,
     MediaType,
     Parameter,
@@ -101,3 +106,34 @@ def test_bodies_and_responses(app: Sanic):
         assert response["headers"] == headers
         assert response["links"] == links
         assert response["content"]["application/json"]["examples"] == EXPECTED
+
+
+@dataclass
+class Point:
+    n: int
+
+
+@pytest.mark.parametrize("schema", (Point, list[Point], Component(Point)))
+def test_of_a_class(app: Sanic, schema):
+    content = {"application/json": {"schema": schema, "examples": EXAMPLES}}
+
+    @app.post("/")
+    @openapi.body(content)
+    @openapi.response(200, content)
+    async def handler(_): ...
+
+    @app.put("/")
+    @openapi.body(
+        {"application/json": MediaType(schema, examples=EXAMPLES)},
+        validate=schema is Point,
+    )
+    async def validated(_, body=None):
+        return empty()
+
+    assert app.test_client.put("/", json={"n": 1})[1].status == 204
+    expected = get_path(app, "/", "post")["requestBody"]["content"]
+    assert expected["application/json"]["schema"]
+    assert expected["application/json"]["examples"] == EXPECTED
+    responses = get_path(app, "/", "post")["responses"]
+    assert responses["200"]["content"] == expected
+    assert get_path(app, "/", "put")["requestBody"]["content"] == expected
