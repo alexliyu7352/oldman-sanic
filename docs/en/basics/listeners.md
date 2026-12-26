@@ -106,7 +106,7 @@ async def setup_db(app):
     app.ctx.db = await db_setup()
 ```
 
-A listener with a second parameter also receives the event loop.
+A listener with a second parameter also receives the event loop. This form is deprecated and logs a warning at startup; call `asyncio.get_running_loop()` in the listener instead.
 
 ```python
 @app.listener("before_server_start")
