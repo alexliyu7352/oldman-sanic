@@ -1,0 +1,13 @@
+{
+  "name": "oldman-sanic",
+  "url": "https://oldman-sanic.go5.si",
+  "repository": "https://github.com/alexliyu7352/oldman-sanic",
+  "logo": "src/logo.svg",
+  "root": "..",
+  "docs": "docs",
+  "source": "en",
+  "languages": [{ "path": "", "tag": "en", "label": "English", "directory": "en", "width": 27 }],
+  "sections": {},
+  "ownMenu": null,
+  "markBorrowed": true
+}

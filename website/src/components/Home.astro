@@ -4,8 +4,13 @@
 
 import { Code } from "@astrojs/starlight/components";
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
-import { localized, translator, type Key } from "../i18n/index.ts";
-import { BENCHMARKS, DIFFERENCES, NAME, README, REPOSITORY } from "../site.ts";
+import { localized, translator } from "docs-kit/i18n.ts";
+import type en from "../i18n/en.json";
+import site from "../../site.json";
+import { BENCHMARKS, DIFFERENCES } from "../site.ts";
+
+type Key = keyof typeof en;
+const README = `${site.repository}/blob/main/README.md`;
 
 const { locale } = Astro.props as { locale?: string };
 const t = translator(locale);
@@ -35,7 +40,7 @@ const FEATURES: { id: string; title: Key; text: Key[]; link: { href: string; lab
     id: "same",
     title: "home.same.title",
     text: ["home.same.text", "home.same.tests"],
-    link: { href: `${REPOSITORY}/blob/main/tests/upstream/known.toml`, label: "home.same.link" },
+    link: { href: `${site.repository}/blob/main/tests/upstream/known.toml`, label: "home.same.link" },
     code: { title: "home.same.code", lang: "python", source: HELLO },
   },
   {
@@ -49,7 +54,7 @@ const FEATURES: { id: string; title: Key; text: Key[]; link: { href: string; lab
     id: "fixed",
     title: "home.fixed.title",
     text: ["home.fixed.text"],
-    link: { href: `${REPOSITORY}/issues`, label: "home.fixed.link" },
+    link: { href: `${site.repository}/issues`, label: "home.fixed.link" },
     list: ["home.fixed.task", "home.fixed.head", "home.fixed.range", "home.fixed.unquote", "home.fixed.priority"],
   },
 ];
@@ -65,9 +70,9 @@ const fastest = Math.max(...BENCHMARK.map(({ ours }) => ours));
 const MISSING = ["tls", "asgi", "directory", "inspector"] as const;
 const GUIDES = ["basics", "best-practices", "running", "deployment", "sanic-ext"] as const;
 
-const title = `${NAME}: ${t("home.hero.title")}`;
+const title = `${site.name}: ${t("home.hero.title")}`;
 const frontmatter = {
-  title: NAME,
+  title: site.name,
   description: t("home.meta.description"),
   template: "splash" as const,
   tableOfContents: false as const,
@@ -103,7 +108,7 @@ const noteOnDark = "text-sm leading-relaxed text-gray-400";
         <p class="mt-5 max-w-xl text-lg leading-relaxed text-pretty">{t("home.hero.lead")}</p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a class={`border-white bg-white text-gray-900 hover:border-gray-200 hover:bg-gray-200 ${button}`} href={to("/docs/getting-started")}>{t("home.hero.start")}</a>
-          <a class={`border-gray-600 text-white hover:bg-gray-800 ${button}`} href={REPOSITORY}>{t("home.hero.github")}</a>
+          <a class={`border-gray-600 text-white hover:bg-gray-800 ${button}`} href={site.repository}>{t("home.hero.github")}</a>
         </div>
         <p class={`mt-6 ${noteOnDark}`}>{t("home.hero.requirements")}</p>
       </div>

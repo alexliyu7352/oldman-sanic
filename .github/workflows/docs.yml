@@ -44,7 +44,7 @@ jobs:
         with:
           node-version-file: website/.nvmrc
 
-      # The tests of website/stage.py, the pages, and the check for links that lead nowhere.
+      # The pages, and the check for links that lead nowhere.
       - name: Build the site
         working-directory: website
         run: |

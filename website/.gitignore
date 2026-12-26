@@ -3,7 +3,7 @@ dist/
 .astro/
 .wrangler/
 
-# Assembled by stage.py from docs/: the pages, their pictures and the menu.
+# Assembled by docs-kit's stage.py from docs/: the pages, their pictures and the menu.
 src/content/docs/
 src/assets/docs/
 src/sidebar.json

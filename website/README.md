@@ -35,17 +35,26 @@ Node.js 22.23.4 or later, pnpm 9 and [uv](https://docs.astral.sh/uv/) are needed
 
 ```sh
 pnpm install
-pnpm dev       # http://localhost:4321; run pnpm stage again after a change in docs/
-pnpm build     # tests, pages, and the check for links that lead nowhere; the result is dist/
+pnpm dev       # http://localhost:4321; after a change in docs/ also: pnpm run stage
+pnpm build     # the pages, and the check for links that lead nowhere; the result is dist/
 ```
 
 | File | What it is for |
 |---|---|
-| `stage.py` | Turns `docs/` into what Starlight reads, and makes the menu |
-| `src/site.ts` | Name, addresses, links of the header and the footer |
+| `site.json` | Name, address, logo, and where the pages are |
+| `src/site.ts` | Links of the header and the footer |
 | `src/i18n/en.json` | All texts of the homepage, the header and the footer |
 | `src/components/Home.astro` | The homepage; its numbers are those of the repository's README |
-| `src/styles/` | The look, on Tailwind's variables |
-| `ec.config.mjs` | Code blocks |
+| `src/components/Footer.astro` | The line about Sanic below every page |
+| `docs-kit`, in `package.json` | Everything else: the look, the menu, the search, the code blocks, and `stage.py`, which turns `docs/` into what Starlight reads |
 
-The look and most of the components are those of [Oldman's site](https://github.com/alexliyu7352/oldman/tree/main/website). A change that both should have is made there first.
+## The look
+
+[docs-kit](https://github.com/alexliyu7352/oldman/tree/main/website/kit) is shared with [Oldman's site](https://oldman.go5.si); its README describes all settings and how pages are written. A change that both sites should have is made there. To take it over, write the full 40-character SHA of the commit in `package.json`, then:
+
+```sh
+pnpm install   # also writes the SHA to pnpm-lock.yaml
+pnpm build     # then look at the site with pnpm preview
+```
+
+Never write a branch or a tag there: the SHA is what pins the content.
