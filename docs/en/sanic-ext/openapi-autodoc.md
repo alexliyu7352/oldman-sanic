@@ -1,14 +1,14 @@
-# Auto-documentation
+# From docstrings
 
-To make documenting endpoints easier, Sanic Extensions will use a function's docstring to populate your documentation.
+The description of a route can be written in the docstring of its handler.
 
 ## Summary and description
 
-A function's docstring will be used to create the summary and description. As you can see from this example here, the docstring has been parsed to use the first line as the summary, and the remainder of the string as the description.
+The first line is the summary, the rest is the description. Markdown is allowed.
 
 ```python
 @app.get("/foo")
-async def handler(request, something: str):
+async def handler(request):
     """This is a simple foo handler
 
     It is helpful to know that you could also use **markdown** inside your
@@ -23,28 +23,28 @@ async def handler(request, something: str):
 "paths": {
   "/foo": {
     "get": {
+      "operationId": "get~handler",
       "summary": "This is a simple foo handler",
       "description": "It is helpful to know that you could also use **markdown** inside your<br>docstrings.<br><br>- one<br>- two<br>- three",
       "responses": {
         "default": {
           "description": "OK"
         }
-      },
-      "operationId": "get_handler"
+      }
     }
   }
 }
 ```
 
-## Operation level YAML
+Without a docstring, the summary is made from the name of the route.
 
-You can expand upon this by adding valid OpenAPI YAML to the docstring. Simply add a line that contains `openapi:`, followed by your YAML.
+## YAML
 
-The `---` shown in the example is *not* necessary. It is just there to help visually identify the YAML as a distinct section of the docstring.
+For more, write OpenAPI as YAML after a line with `openapi:`. The line with `---` is optional; it makes the block easier to see.
 
 ```python
 @app.get("/foo")
-async def handler(request, something: str):
+async def handler(request):
     """This is a simple foo handler
 
     Now we will add some more details
@@ -103,23 +103,26 @@ async def handler(request, something: str):
 ```
 
 > [!NOTE]
-> When both YAML documentation and decorators are used, it is the content from the decorators that will take priority when generating the documentation.
+> If a handler has both, a value from a [decorator](openapi-decorators.md) replaces the one from the docstring.
 
-## Excluding docstrings
+## Docstrings that are not documentation
 
-Sometimes a function may contain a docstring that is not meant to be consumed inside the documentation.
-
-**Option 1**: Globally turn off auto-documentation `app.config.OAS_AUTODOC = False`
-
-**Option 2**: Disable it for the single handler with the `@openapi.no_autodoc` decorator
+If a docstring is not meant for the readers of the documentation, switch this off for the handler:
 
 ```python
+from sanic_ext import openapi
+
 @app.get("/foo")
 @openapi.no_autodoc
-async def handler(request, something: str):
-    """This is a docstring about internal info only. Do not parse it.
-    """
+async def handler(request):
+    """This is a docstring about internal info only. Do not parse it."""
     return text("...")
+```
+
+or for the whole application:
+
+```python
+app.config.OAS_AUTODOC = False
 ```
 
 <!-- from: guide/content/en/plugins/sanic-ext/openapi/autodoc.md, Sanic 25.12.1; not verified -->

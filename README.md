@@ -118,7 +118,7 @@ Connection: keep-alive
 - The modules `sanic`, `sanic_routing` and `sanic_testing` with Sanic's names, such as `SanicException` and `SanicTestClient`.
 - The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
 - Settings from `SANIC_*` variables, and logging configurations that name Sanic's loggers (`sanic.root`, `sanic.access`, ...).
-- Sanic Extensions, loaded on their own as in Sanic, if `sanic-ext` is installed. This package has a copy of version 25.12.0 with [corrections](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#fixed-problems-of-sanic), which is used in place of the installed one, whatever version that is.
+- Sanic Extensions, loaded on their own as in Sanic, if `sanic-ext` is installed. The server answers `HEAD`, `OPTIONS` and CORS for them. This package has a copy of version 25.12.0 with [corrections](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#fixed-problems-of-sanic), which is used in place of the installed one, whatever version that is.
 - sanic-cors, sanic-jwt and Sentry's integration.
 - The processes of Sanic: the main process, one for each worker, and those started with `app.manager.manage()`.
 - `json()` and `request.json`, with orjson in place of Sanic's ujson. ujson is used only for what orjson does not take: integers beyond 64 bits, named tuples, `__json__()`, `indent=`.
@@ -163,6 +163,9 @@ And of Sanic Extensions 25.12.0:
 - `openapi.body(..., validate=True)` answered each request with 400 if the body was described with its media type.
 - In the OpenAPI document, all methods of a route had the same `operationId`, views with a common base class showed each other's descriptions, and the decorators of WebSocket handlers had no effect.
 - A type such as `list[Client]` could not be injected into another dependency.
+- The background logger lost records, and wrote none at all if a handler wrote to a file.
+- The health monitor restarted workers that were not blocked, and ignored two of its settings.
+- Each request paid for dependency injection and CORS, also in applications that use neither.
 
 If a problem in Sanic affects you, open an [issue](https://github.com/alexliyu7352/oldman-sanic/issues) with a link to the one in Sanic's repository.
 

@@ -1,10 +1,11 @@
 # Convenience
 
-## Fixed serializer
+## Serializer of a route
 
-Often when developing an application, there will be certain routes that always return the same sort of response. When this is the case, you can predefine the return serializer and on the endpoint, and then all that needs to be returned is the content.
+If a handler always returns the same kind of response, the decorator `serializer` can make it. The handler then returns only the content.
 
 ```python
+from sanic import text
 from sanic_ext import serializer
 
 @app.get("/<name>")
@@ -15,20 +16,18 @@ async def hello_world(request, name: str):
     return f"Hello, {name}"
 ```
 
-The `serializer` decorator also can add status codes.
+It can set the status too:
 
 ```python
-from sanic_ext import serializer
-
 @app.post("/")
 @serializer(text, status=202)
 async def create_something(request):
-    ...
+    return "accepted"
 ```
 
-## Custom serializer
+## Your own serializer
 
-Using the `@serializer` decorator, you can also pass your own custom functions as long as they also return a valid type (`HTTPResonse`).
+The serializer can be a function of your own that returns a response. It is called with the return value of the handler, and with the request, the path parameters and the status as keyword arguments.
 
 ```python
 def message(retval, request, action, status):
@@ -47,38 +46,26 @@ async def do_action(request, action: str):
     return "This is a message"
 ```
 
-Now, returning just a string should return a nice serialized output.
-
-```python
+```
 $ curl localhost:8000/eat_cookies -X POST
-{
-  "request_id": "ef81c45b-235c-46dd-9dbd-b550f8fa77f9",
-  "action": "eat_cookies",
-  "message": "This is a message"
-}
-
+{"request_id":"0b8dbc25-825e-460c-af19-caa863485f6a","action":"eat_cookies","message":"This is a message"}
 ```
 
 ## Request counter
 
-Sanic Extensions comes with a subclass of `Request` that can be setup to automatically keep track of the number of requests processed per worker process. To enable this, you should pass the `CountedRequest` class to your application contructor.
+With `CountedRequest` as the class of the requests, each worker process counts its requests.
 
 ```python
+from sanic import Sanic, json
 from sanic_ext import CountedRequest
 
-app = Sanic(..., request_class=CountedRequest)
-```
+app = Sanic("MyApp", request_class=CountedRequest)
 
-You will now have access to the number of requests served during the lifetime of the worker process.
-
-```python
 @app.get("/")
 async def handler(request: CountedRequest):
     return json({"count": request.count})
 ```
 
-If possible, the request count will also be added to the [worker state](../running/manager.md#worker-state).
-
-![](https://user-images.githubusercontent.com/166269/190922460-43bd2cfc-f81a-443b-b84f-07b6ce475cbf.png)
+The number is also in the [state of the worker](../running/manager.md#worker-state), as `request_count`.
 
 <!-- from: guide/content/en/plugins/sanic-ext/convenience.md, Sanic 25.12.1; not verified -->

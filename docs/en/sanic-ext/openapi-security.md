@@ -1,20 +1,14 @@
-# Security Schemes
+# Security
 
-To document authentication schemes, there are two steps.
+How clients authenticate is described in two steps: the schemes that exist, and the routes that use them. This is documentation only. The application itself has to check the credentials; see [Authentication](../how-to/authentication.md).
 
-_Security is only available starting in v21.12.2_
-
-## Document the scheme
-
-The first thing that you need to do is define one or more security schemes. The basic pattern will be to define it as:
+## Describe the schemes
 
 ```python
-add_security_scheme("<NAME>", "<TYPE>")
+app.ext.openapi.add_security_scheme("<NAME>", "<TYPE>")
 ```
 
-The `type` should correspond to one of the allowed security schemes: `"apiKey"`, `"http"`, `"oauth2"`, `"openIdConnect"`. You can then pass appropriate keyword arguments as allowed by the specification.
-
-You should consult the [OpenAPI Specification](https://swagger.io/specification/) for details on what values are appropriate.
+The type is `"apiKey"`, `"http"`, `"oauth2"` or `"openIdConnect"`. The other arguments depend on the type and are those of the [OpenAPI specification](https://swagger.io/specification/v3/#security-scheme-object).
 
 ```python
 app.ext.openapi.add_security_scheme("api_key", "apiKey")
@@ -46,18 +40,28 @@ app.ext.openapi.add_security_scheme(
 )
 ```
 
-## Document the endpoints
+If nothing else is given, `apiKey` is a key in the `authorization` header, and `http` uses the scheme `Bearer`.
 
-There are two options, document _all_ endpoints.
+## Describe the routes
+
+For all routes:
+
+```python
+app.ext.openapi.secured("token")
+```
+
+Call it without a name in addition if the credentials are optional:
 
 ```python
 app.ext.openapi.secured()
 app.ext.openapi.secured("token")
 ```
 
-Or, document only specific routes.
+For one route, in the docstring or with a decorator:
 
 ```python
+from sanic_ext import openapi
+
 @app.route("/one")
 async def handler1(request):
     """
@@ -80,5 +84,7 @@ async def handler2(request):
 async def handler3(request):
     ...
 ```
+
+Several decorators, as here, mean that one of the schemes is enough. `@openapi.secured("foo", "bar")` means that both are needed.
 
 <!-- from: guide/content/en/plugins/sanic-ext/openapi/security.md, Sanic 25.12.1; not verified -->

@@ -1,256 +1,70 @@
 # Configuration
 
-Sanic Extensions can be configured in all of the same ways that [you can configure Sanic](../running/configuration.md). That makes configuring Sanic Extensions very easy.
+The settings of the extensions are in `app.config`, with [those of the application](../running/configuration.md), and can be set in the same ways:
 
 ```python
 app = Sanic("MyApp")
 app.config.OAS_URL_PREFIX = "/apidocs"
 ```
 
-However, there are a few more configuration options that should be considered.
+Set them before the extensions are loaded. That is when the program uses `app.ext` or `app.extend()` for the first time, or else at the start of the server.
 
-## Manual `extend`
+## With `extend()`
 
-Even though Sanic Extensions will automatically attach to your application, you can manually choose `extend`. When you do that, you can pass all of the configuration values as a keyword arguments (lowercase).
-
-```python
-app = Sanic("MyApp")
-app.extend(oas_url_prefix="/apidocs")
-```
-
-Or, alternatively they could be passed all at once as a single `dict`.
-
-```python
-app = Sanic("MyApp")
-app.extend(config={"oas_url_prefix": "/apidocs"})
-```
-
-Both of these solutions suffers from the fact that the names of the configuration settings are not discoverable by an IDE. Therefore, there is also a type annotated object that you can use. This should help the development experience.
+`app.extend()` loads the extensions, and takes the same settings in small letters. They can be keyword arguments, a dictionary, or an object of the class `Config`, whose arguments an editor can complete:
 
 ```python
 from sanic_ext import Config
 
-app = Sanic("MyApp")
+app.extend(oas_url_prefix="/apidocs")
+app.extend(config={"oas_url_prefix": "/apidocs"})
 app.extend(config=Config(oas_url_prefix="/apidocs"))
 ```
 
-## Settings
+Use one of these lines, once for an application. If a setting is in `app.config` already, that value counts.
 
 > [!NOTE]
-> Often, the easiest way to change these for an application (since they likely are not going to change dependent upon an environment), is to set them directly on the `app.config` object.
+> **Different from Sanic**
 >
-> Simply use the capitalized version of the configuration key as shown here:
->
-> ```python
-> app = Sanic("MyApp")
-> app.config.OAS_URL_PREFIX = "/apidocs"
-> ```
-
-### `cors`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to enable CORS protection
-
-### `cors_allow_headers`
-
-- **Type**: `str`
-- **Default**: `"*"`
-- **Description**: Value of the header: `access-control-allow-headers`
-
-### `cors_always_send`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to always send the header: `access-control-allow-origin`
-
-### `cors_automatic_options`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to automatically generate `OPTIONS` endpoints for routes that do *not* already have one defined
-
-### `cors_expose_headers`
-
-- **Type**: `str`
-- **Default**: `""`
-- **Description**: Value of the header: `access-control-expose-headers`
-
-### `cors_max_age`
-
-- **Type**: `int`
-- **Default**: `5`
-- **Description**: Value of the header: `access-control-max-age`
-
-### `cors_methods`
-
-- **Type**: `str`
-- **Default**: `""`
-- **Description**: Value of the header: `access-control-access-control-allow-methods`
-
-### `cors_origins`
-
-- **Type**: `str`
-- **Default**: `""`
-- **Description**: Value of the header: `access-control-allow-origin`
-
-> [!WARNING]
-> Be very careful if you place `*` here. Do not do this unless you know what you are doing as it can be a security issue.
-
-### `cors_send_wildcard`
-
-- **Type**: `bool`
-- **Default**: `False`
-- **Description**: Whether to send a wildcard origin instead of the incoming request origin
-
-### `cors_supports_credentials`
-
-- **Type**: `bool`
-- **Default**: `False`
-- **Description**: Value of the header: `access-control-allow-credentials`
-
-### `cors_vary_header`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to add the `vary` header
-
-### `http_all_methods`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Adds the HTTP `CONNECT` and `TRACE` methods as allowable
-
-### `http_auto_head`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Automatically adds `HEAD` handlers to any `GET` routes
-
-### `http_auto_options`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Automatically adds `OPTIONS` handlers to any routes without
-
-### `http_auto_trace`
-
-- **Type**: `bool`
-- **Default**: `False`
-- **Description**: Automatically adds `TRACE` handlers to any routes without
-
-### `oas`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to enable OpenAPI specification generation
-
-### `oas_autodoc`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to automatically extract OpenAPI details from the docstring of a route function
-
-### `oas_ignore_head`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: WHen `True`, it will not add `HEAD` endpoints into the OpenAPI specification
-
-### `oas_ignore_options`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: WHen `True`, it will not add `OPTIONS` endpoints into the OpenAPI specification
-
-### `oas_path_to_redoc_html`
-
-- **Type**: `Optional[str]`
-- **Default**: `None`
-- **Description**: Path to HTML file to override the existing Redoc HTML
-
-### `oas_path_to_swagger_html`
-
-- **Type**: `Optional[str]`
-- **Default**: `None`
-- **Description**: Path to HTML file to override the existing Swagger HTML
-
-### `oas_ui_default`
-
-- **Type**: `Optional[str]`
-- **Default**: `"redoc"`
-- **Description**: Which OAS documentation to serve on the bare `oas_url_prefix` endpoint; when `None` there will be no documentation at that location
-
-### `oas_ui_redoc`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to enable the Redoc UI
-
-### `oas_ui_swagger`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to enable the Swagger UI
-
-### `oas_ui_swagger_version`
-
-- **Type**: `str`
-- **Default**: `"4.1.0"`
-- **Description**: Which Swagger version to use
-
-### `oas_uri_to_config`
-
-- **Type**: `str`
-- **Default**: `"/swagger-config"`
-- **Description**: Path to serve the Swagger configuration
-
-### `oas_uri_to_json`
-
-- **Type**: `str`
-- **Default**: `"/openapi.json"`
-- **Description**: Path to serve the OpenAPI JSON
-
-### `oas_uri_to_redoc`
-
-- **Type**: `str`
-- **Default**: `"/redoc"`
-- **Description**: Path to Redoc
-
-### `oas_uri_to_swagger`
-
-- **Type**: `str`
-- **Default**: `"/swagger"`
-- **Description**: Path to Swagger
-
-### `oas_url_prefix`
-
-- **Type**: `str`
-- **Default**: `"/docs"`
-- **Description**: URL prefix for the Blueprint that all of the OAS documentation witll attach to
-
-### `swagger_ui_configuration`
-
-- **Type**: `Dict[str, Any]`
-- **Default**: `{"apisSorter": "alpha", "operationsSorter": "alpha", "docExpansion": "full"}`
-- **Description**: The Swagger documentation to be served to the frontend
-
-### `templating_enable_async`
-
-- **Type**: `bool`
-- **Default**: `True`
-- **Description**: Whether to set `enable_async` on the Jinja `Environment`
-
-### `templating_path_to_templates`
-
-- **Type**: `Union[str, os.PathLike, Sequence[Union[str, os.PathLike]]] `
-- **Default**: `templates`
-- **Description**: A single path, or multiple paths to where your template files are located
-
-### `trace_excluded_headers`
-
-- **Type**: `Sequence[str]`
-- **Default**: `("authorization", "cookie")`
-- **Description**: Which headers should be suppresed from responses to `TRACE` requests
+> Keyword arguments of `app.extend()` have an effect. Sanic Extensions 25.12.0 ignores them.
+
+## Settings
+
+The pages of the extensions have the details.
+
+| Settings | Page |
+|---|---|
+| `AUTO_EXTEND` | [Getting started](getting-started.md#extend-your-application) |
+| `CORS`, `CORS_*` | [HTTP: CORS](http-cors.md) |
+| `HEALTH`, `HEALTH_*` | [Health monitor](health-monitor.md) |
+| `HTTP_AUTO_*`, `HTTP_ALL_METHODS`, `TRACE_EXCLUDED_HEADERS` | [HTTP: methods](http-methods.md) |
+| `INJECTION_*` | [Dependency injection](injection.md), and below |
+| `LOGGING`, `LOGGING_QUEUE_MAX_SIZE`, `LOGGERS` | [Background logger](logger.md) |
+| `OAS`, `OAS_*`, `SWAGGER_UI_CONFIGURATION` | [OpenAPI: UI](openapi-ui.md), and below |
+| `TEMPLATING_*` | [Templates: Jinja](templating-jinja.md#configuration) |
+
+These are not on a page of their own:
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `OAS` | `bool` | `True` | Whether there is a description of the API |
+| `OAS_AUTODOC` | `bool` | `True` | Whether the [docstrings](openapi-autodoc.md) of the handlers are part of it |
+| `INJECTION_SIGNAL` | `str` | `"http.routing.after"` | When the arguments are created: at this [signal](../advanced/signals.md#built-in-signals), or at `"http.handler.before"` |
+| `INJECTION_PRIORITY` | `int` | `-1000` | The priority among the handlers of this signal |
+| `INJECTION_LOAD_CUSTOM_CONSTANTS` | `bool` | `False` | Whether the application's own settings can be [injected as constants](injection.md#constants) |
+
+### `SWAGGER_UI_CONFIGURATION`
+
+The default is
+
+```python
+{
+    "apisSorter": "alpha",
+    "operationsSorter": "alpha",
+    "docExpansion": "full",
+}
+```
+
+A dictionary of your own replaces all of it.
 
 <!-- from: guide/content/en/plugins/sanic-ext/configuration.md, Sanic 25.12.1; not verified -->

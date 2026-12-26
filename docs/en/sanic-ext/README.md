@@ -1,6 +1,6 @@
 # Sanic Extensions
 
-[Sanic Extensions](https://github.com/sanic-org/sanic-ext) is a package of its own, maintained by the Sanic community. An application loads it by itself when it is installed.
+[Sanic Extensions](https://github.com/sanic-org/sanic-ext) add functions that many APIs need: documentation, validation, dependency injection, templates. They are developed by the Sanic community as the package `sanic-ext`. oldman-sanic has a copy of version 25.12.0 with [corrections](getting-started.md#differences-from-sanic-ext-25120).
 
 | Page | About |
 |---|---|

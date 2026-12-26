@@ -57,7 +57,7 @@ sanic server --host=0.0.0.0 --workers=4
 
 ## Sanic Extensions
 
-[Sanic Extensions](sanic-ext/getting-started.md) is a separate package with functions that many APIs need:
+[Sanic Extensions](sanic-ext/getting-started.md) add functions that many APIs need:
 
 - **OpenAPI** documentation with Redoc and Swagger
 - **CORS** headers
@@ -67,11 +67,9 @@ sanic server --host=0.0.0.0 --workers=4
 - Serializers for the responses of an endpoint
 
 ```sh
-pip install oldman-sanic sanic-ext pydantic
+pip install "oldman-sanic[ext]"
 ```
 
-sanic-ext 25.12.0 needs `pydantic` and does not install it.
-
-If the package is installed, applications load it when they start. `app.extend()` configures it, and `app.ext` is the object that it adds to the application.
+If they are installed, applications load them when they start. `app.extend()` configures them, and `app.ext` is the object that they add to the application.
 
 <!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

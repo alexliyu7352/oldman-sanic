@@ -1,39 +1,34 @@
-# Basics
+# OpenAPI
 
-> [!NOTE]
-> The OpenAPI implementation in Sanic Extensions is based upon the OAS3 implementation from [`sanic-openapi`](https://github.com/sanic-org/sanic-openapi). In fact, Sanic Extensions is in a large way the successor to that project, which entered maintenance mode upon the release of Sanic Extensions. If you were previously using OAS3 with `sanic-openapi` you should have an easy path to upgrading to Sanic Extensions. Unfortunately, this project does *NOT* support the OAS2 specification.
-
-Out of the box, Sanic Extensions provides automatically generated API documentation using the [v3.0 OpenAPI specification](https://swagger.io/specification/). There is nothing special that you need to do
+The extensions generate a description of your API in the [OpenAPI 3.0](https://swagger.io/specification/v3/) format, and serve pages that show it. There is nothing to set up:
 
 ```python
 from sanic import Sanic
 
 app = Sanic("MyApp")
 
-# Add all of your views
+# Add your routes
 ```
 
-After doing this, you will now have beautiful documentation already generated for you based upon your existing application:
-
-- [http://localhost:8000/docs](http://localhost:8000/docs)
+- [http://localhost:8000/docs](http://localhost:8000/docs) shows Redoc
 - [http://localhost:8000/docs/redoc](http://localhost:8000/docs/redoc)
 - [http://localhost:8000/docs/swagger](http://localhost:8000/docs/swagger)
+- [http://localhost:8000/docs/openapi.json](http://localhost:8000/docs/openapi.json) is the description itself
 
-Checkout the [section on configuration](configuration.md) to learn about changing the routes for the docs. You can also turn off one of the two UIs, and customize which UI will be available on the `/docs` route.
+The addresses, and which of the pages exist, can be [configured](openapi-ui.md). `app.config.OAS = False` switches all of it off.
 
-Using [Redoc](https://github.com/Redocly/redoc)
+[Redoc](https://github.com/Redocly/redoc):
 
 ![Redoc](../../images/sanic-ext-redoc.png)
 
-or [Swagger UI](https://github.com/swagger-api/swagger-ui)
+[Swagger UI](https://github.com/swagger-api/swagger-ui):
 
 ![Swagger UI](../../images/sanic-ext-swagger.png)
 
-## Changing specification metadata
+> [!NOTE]
+> The browser loads Redoc, Swagger UI and their fonts from public servers. For a network without access to these, set `OAS_UI_REDOC_CDN_URL` and `OAS_UI_SWAGGER_CDN_URL` to addresses of your own.
 
-If you want to change any of the metada, you should use the `describe` method.
-
-In this example `dedent` is being used with the `description` argument to make multi-line strings a little cleaner. This is not necessary, you can pass any string value here.
+## Title, version and description
 
 ```python
 from textwrap import dedent
@@ -44,12 +39,22 @@ app.ext.openapi.describe(
     description=dedent(
         """
         # Info
-        This is a description. It is a good place to add some _extra_ doccumentation.
+        This is a description. It is a good place for general documentation.
 
         **MARKDOWN** is supported.
         """
     ),
 )
 ```
+
+Without this call the title is `API` and the version `1.0.0`. They can also be set in the configuration, as `API_TITLE`, `API_VERSION` and `API_DESCRIPTION`.
+
+## What describes a route
+
+Three sources are put together. Where they differ, a later one in this list replaces an earlier one:
+
+1. The route: its path, methods, path parameters and name, and the name of its blueprint as a tag
+2. The [docstring](openapi-autodoc.md) of the handler
+3. The [decorators](openapi-decorators.md) of the handler
 
 <!-- from: guide/content/en/plugins/sanic-ext/openapi/basics.md, Sanic 25.12.1; not verified -->

@@ -1,30 +1,16 @@
 # Custom extensions
 
-It is possible to create your own custom extensions.
+An extension of your own adds routes, middleware or listeners to each application that has it.
 
-Version 22.9 added the `Extend.register` [method](#extension-preregistration). This makes it extremely easy to add custom expensions to an application.
+## Example
 
-## Anatomy of an extension
-
-All extensions must subclass `Extension`.
-
-### Required
-
-- `name`: By convention, the name is an all-lowercase string
-- `startup`: A method that runs when the extension is added
-
-### Optional
-
-- `label`: A method that returns additional information about the extension in the MOTD
-- `included`: A method that returns a boolean whether the extension should be enabled or not (could be used for example to check config state)
-
-### Example
+This one prints a line for each request to a route that has `ctx_monitor=True`:
 
 ```python
 from sanic import Request, Sanic, json
 from sanic_ext import Extend, Extension
 
-app = Sanic(__name__)
+app = Sanic("MyApp")
 app.config.MONITOR = True
 
 class AutoMonitor(Extension):
@@ -46,14 +32,6 @@ class AutoMonitor(Extension):
             if not hasattr(route.ctx, "monitor"):
                 route.ctx.monitor = False
 
-    def label(self):
-        has_monitor = [
-            route
-            for route in self.app.router.routes
-            if getattr(route.ctx, "monitor", None)
-        ]
-        return f"{len(has_monitor)} endpoint(s)"
-
     def included(self):
         return self.app.config.MONITOR
 
@@ -64,19 +42,40 @@ async def handler(request: Request):
     return json({"foo": "bar"})
 ```
 
-## Extension preregistration
+## Members
 
-`Extend.register` simplifies the addition of custom extensions.
+An extension is a subclass of `Extension`.
+
+| Member | Required | Description |
+|---|---|---|
+| `name` | Yes | A name of letters only, which no other extension has |
+| `startup(self, bootstrap)` | Yes | Runs when the extension is added; `bootstrap` is `app.ext` |
+| `included(self)` | No | Whether the extension is switched on, for example by the configuration |
+| `label(self)` | No | A text with details |
+| `app` | | The application |
+| `config` | | The [settings of the extensions](configuration.md); those of the application are in `app.config` |
+
+`startup()` is called in every case. If the extension can be switched off, it asks `included()` itself, as in the example.
+
+> [!NOTE]
+> **Different from Sanic**
+>
+> The server does not print the list of the extensions at its start, where Sanic shows what `label()` returns.
+
+## Adding an extension
+
+`Extend.register()` adds an extension to each application of the process. It takes a class, or an object if the extension has arguments. Call it before the first use of `app.ext`:
 
 ```python
-from sanic_ext import Extend, Extension
-
-class MyCustomExtension(Extension):
-    ...
-
-Extend.register(MyCustomExtension())
+Extend.register(MyCustomExtension(limit=3))
 ```
 
-*Added in v22.9*
+For one application only:
+
+```python
+app.extend(extensions=[MyCustomExtension])
+```
+
+With `built_in_extensions=False`, `extend()` adds only yours, and not those of the package.
 
 <!-- from: guide/content/en/plugins/sanic-ext/custom.md, Sanic 25.12.1; not verified -->

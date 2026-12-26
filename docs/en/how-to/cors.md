@@ -7,7 +7,17 @@
 >
 > However, if you would like to build your own version, you could use this limited example as a starting point.
 
-There is also a simpler way: the server under oldman-sanic can add the CORS headers itself, without any code in the application. It is configured with environment variables:
+There are two simpler ways without the extensions, in which the server under oldman-sanic adds the CORS headers itself. A route can have its policy in its declaration:
+
+```python
+from oldman_server import CORS
+
+@app.get("/report", cors=CORS(origins="https://mydomain.com", credentials=True))
+async def report(request):
+    return text("...")
+```
+
+And environment variables set it for the whole application, without a change of its code:
 
 ```sh
 OLDMAN_SERVER_CORS_ORIGINS="https://mydomain.com" \
@@ -15,7 +25,7 @@ OLDMAN_SERVER_CORS_ALLOW_CREDENTIALS=true \
 sanic server:app
 ```
 
-It adds the headers for requests from the named origins, also to error responses, and answers their preflight requests. `CORS_*` values in `app.config` do not configure the server. All settings are described in the [configuration of oldman-server](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors).
+It adds the headers for requests from the named origins, also to error responses, and answers their preflight requests. `CORS_*` values in `app.config` are for the extensions, and have no effect without them. All settings are described in the [configuration of oldman-server](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors).
 
 ### `server.py`
 

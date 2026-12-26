@@ -232,7 +232,7 @@ Mayim works in one direction: you write the SQL query, and it turns the rows of 
 ### Dependencies
 
 ```shell
-pip install "mayim[sqlite]" sanic-ext pydantic
+pip install "mayim[sqlite]" "oldman-sanic[ext]"
 ```
 
 `mayim[postgres]` and `mayim[mysql]` are for the other databases.

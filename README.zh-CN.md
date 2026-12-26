@@ -118,7 +118,7 @@ Connection: keep-alive
 - `sanic`、`sanic_routing`、`sanic_testing` 三个模块，名称同 Sanic，例如 `SanicException` 与 `SanicTestClient`。
 - `sanic` 命令中用于运行应用的选项，以及执行 `@app.command` 函数的 `exec`。
 - 从 `SANIC_*` 环境变量读取设置；使用 Sanic 日志名称（`sanic.root`、`sanic.access` 等）的日志配置继续有效。
-- Sanic Extensions：装有 `sanic-ext` 时同 Sanic 一样自动加载。本项目自带一份 25.12.0 版，并[修复了其中的问题](#已修复的-sanic-问题)；不论装的是哪个版本，使用的都是这一份。
+- Sanic Extensions：装有 `sanic-ext` 时同 Sanic 一样自动加载，其中的 `HEAD`、`OPTIONS` 和 CORS 由服务器处理。本项目自带一份 25.12.0 版，并[修复了其中的问题](#已修复的-sanic-问题)；不论装的是哪个版本，使用的都是这一份。
 - sanic-cors、sanic-jwt 和 Sentry 的集成。
 - 与 Sanic 相同的进程结构：主进程、每个 worker 一个进程，以及用 `app.manager.manage()` 启动的进程。
 - `json()` 与 `request.json`：使用 orjson，不使用 Sanic 的 ujson。只有 orjson 不支持的内容才交给 ujson：超过 64 位的整数、具名元组、`__json__()`、`indent=`。
@@ -163,6 +163,9 @@ Sanic 25.12.1 的下列问题在本项目中已经修复（部分列举）：
 - `openapi.body(..., validate=True)` 的请求体按媒体类型描述时，每个请求都回答 400。
 - OpenAPI 文档中，同一路由的各个方法使用相同的 `operationId`；有共同基类的视图互相显示对方的描述；WebSocket handler 的装饰器不起作用。
 - `list[Client]` 这样的类型无法注入到另一个依赖中。
+- 后台日志会丢失记录；有写入文件的 handler 时，一条也不写。
+- 健康监视会重启没有阻塞的 worker，它的两项设置不起作用。
+- 每个请求都要承担依赖注入和 CORS 的开销，两者都没有使用的应用也是如此。
 
 如果 Sanic 的某个问题影响到你，请提交 [issue](https://github.com/alexliyu7352/oldman-sanic/issues)，并附上 Sanic 仓库中对应 issue 的链接。
 

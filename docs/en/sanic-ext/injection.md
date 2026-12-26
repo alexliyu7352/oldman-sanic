@@ -1,34 +1,21 @@
 # Dependency Injection
 
-Dependency injection is a method to add arguments to a route handler based upon the defined function signature. Specifically, it looks at the **type annotations** of the arguments in the handler. This can be useful in a number of cases like:
+A handler can have arguments that the framework creates for each request. It finds them by the type annotations of the handler. Uses are, for example:
 
-- Fetching an object based upon request headers (like the current session user)
-- Recasting certain objects into a specific type
-- Using the request object to prefetch data
-- Auto inject services
+- the user of the current session, found by a header of the request
+- a path parameter as an object of your own class
+- services such as a database connection
 
-The `Extend` instance has two basic methods on it used for dependency injection: a lower level `add_dependency`, and a higher level `dependency`.
+`app.ext` has two methods for this:
 
-**Lower level**: `app.ext.add_dependency(...)`
+| Method | Arguments |
+|---|---|
+| `app.ext.add_dependency(type, constructor=None, request_arg=None)` | `type`: the annotation that is looked for<br>`constructor`: a function that returns the object; without one, `type` is called<br>`request_arg`: the name of the constructor's argument for the request, if it has no annotation, as in a `lambda` |
+| `app.ext.dependency(obj, name=None)` | `obj`: an object that exists already; handlers get it by its class |
 
-- `type: Type,`: some unique class that will be the type of the object
-- `constructor: Optional[Callable[..., Any]],` (OPTIONAL): a function that will return that type
+## Objects from path parameters
 
-**Higher level**: `app.ext.dependency(...)`
-
-- `obj: Any`: any object that you would like injected
-- `name: Optional[str]`: some name that could alternately be used as a reference
-
-Let's explore some use cases here.
-
-> [!WARNING]
-> If you used dependency injection prior to v21.12, the lower level API method was called `injection`. It has since been renamed to `add_dependency` and starting in v21.12 `injection` is an alias for `add_dependency`. The `injection` method has been deprecated for removal in v22.6.
-
-## Basic implementation
-
-The simplest use case would be simply to recast a value.
-
-This could be useful if you have a model that you want to generate based upon the matched path parameters.
+The path parameters are passed to the constructor as keyword arguments.
 
 ```python
 @dataclass
@@ -47,20 +34,14 @@ async def ice_cream(request, flavor: IceCream):
 
 ```
 $ curl localhost:8000/chocolate
-You chose Chocolate (Yum!)
+You chose: Chocolate (Yum!)
 ```
 
-This works by passing a keyword argument to the constructor of the `type` argument. The previous example is equivalent to this.
+The object is the result of `IceCream(flavor="chocolate")`.
 
-```python
-flavor = IceCream(flavor="chocolate")
-```
+## Constructors
 
-## Additional constructors
-
-Sometimes you may need to also pass a constructor. This could be a function, or perhaps even a classmethod that acts as a constructor. In this example, we are creating an injection that will call `Person.create` first.
-
-Also important to note on this example, we are actually injecting **two (2)** objects! It of course does not need to be this way, but we will inject objects based upon the function signature.
+A constructor is a function, a coroutine function or a class method. An argument with the annotation `Request` gets the request. Other arguments are path parameters, or dependencies themselves.
 
 ```python
 @dataclass
@@ -94,17 +75,7 @@ PersonID(person_id=123)
 Person(person_id=PersonID(person_id=123), name='noname', age=111)
 ```
 
-When a `constructor` is passed to `ext.add_dependency` (like in this example) that will be called. If not, then the object will be created by calling the `type`. A couple of important things to note about passing a `constructor`:
-
-1. A positional `request: Request` argument is *usually* expected. See the `Person.create` method above as an example using a `request` and [arbitrary constructors](#arbitrary-constructors) for how to use a callable that does not require a `request`.
-1. All matched path parameters are injected as keyword arguments.
-1. Dependencies can be chained and nested. Notice how in the previous example the `Person` dataclass has a `PersonID`? That means that `PersonID` will be called first, and that value is added to the keyword arguments when calling `Person.create`.
-
-## Arbitrary constructors
-
-Sometimes you may want to construct your injectable _without_ the `Request` object. This is useful if you have arbitrary classes or functions that create your objects. If the callable does have any required arguments, then they should themselves be injectable objects.
-
-This is very useful if you have services or other types of objects that should only exist for the lifetime of a single request. For example, you might use this pattern to pull a single connection from your database pool.
+A class can depend on another one. Both have to be added:
 
 ```python
 class Alpha:
@@ -119,89 +90,61 @@ app.ext.add_dependency(Beta)
 
 @app.get("/beta")
 async def handler(request: Request, beta: Beta):
-    assert isinstance(beta.alpha, Alpha)
+    return json(isinstance(beta.alpha, Alpha))
 ```
 
-*Added in v22.9*
+If a dependency is missing, or if two depend on each other, the server does not start, and the message names them.
 
-## Objects from the `Request`
+An object is created for each request, and for each place that needs it.
 
-Sometimes you may want to extract details from the request and preprocess them. You could, for example, cast the request JSON to a Python object, and then add some additional logic based upon DB queries.
+## Objects from the request
 
-> [!WARNING]
-> If you plan to use this method, you should note that the injection actually happens *before* Sanic has had a chance to read the request body. The headers should already have been consumed. So, if you do want access to the body, you will need to manually consume as seen in this example.
->
-> ```python
->     await request.receive_body()
-> ```
->
->
-> This could be used in cases where you otherwise might:
->
-> - use middleware to preprocess and add something to the `request.ctx`
-> - use decorators to preprocess and inject arguments into the request handler
->
-> In this example, we are using the `Request` object in the `compile_profile` constructor to run a fake DB query to generate and return a `UserProfile` object.
+A constructor can read the request, and wait for a database, for example. It runs before the request middleware and before the body is there. A constructor that needs the body receives it first:
 
 ```python
 @dataclass
-class User:
-    name: str
-
-@dataclass
 class UserProfile:
-    user: User
-    age: int = field(default=0)
-    email: str = field(default="")
-
-    def __json__(self):
-        return ujson.dumps(
-            {
-                "name": self.user.name,
-                "age": self.age,
-                "email": self.email,
-            }
-        )
-
-async def fake_request_to_db(body):
-    today = date.today()
-    email = f'{body["name"]}@something.com'.lower()
-    difference = today - date.fromisoformat(body["birthday"])
-    age = int(difference.days / 365)
-    return UserProfile(
-        User(body["name"]),
-        age=age,
-        email=email,
-    )
+    name: str
+    age: int
+    email: str
 
 async def compile_profile(request: Request):
     await request.receive_body()
-    profile = await fake_request_to_db(request.json)
-    return profile
+    body = request.json
+    days = (date.today() - date.fromisoformat(body["birthday"])).days
+    return UserProfile(
+        name=body["name"],
+        age=days // 365,
+        email=f"{body['name'].lower()}@something.com",
+    )
 
 app.ext.add_dependency(UserProfile, compile_profile)
 
 @app.patch("/profile")
 async def update_profile(request, profile: UserProfile):
-    return json(profile)
+    return json(
+        {"name": profile.name, "age": profile.age, "email": profile.email}
+    )
 ```
 
 ```
 $ curl localhost:8000/profile -X PATCH -d '{"name": "Alice", "birthday": "2000-01-01"}'
-{
-    "name":"Alice",
-    "age":21,
-    "email":"alice@something.com"
-}
+{"name":"Alice","age":26,"email":"alice@something.com"}
 ```
 
-## Injecting services
+### Later in the request
 
-It is a common pattern to create things like database connection pools and store them on the `app.ctx` object. This makes them available throughout your application, which is certainly a convenience. One downside, however, is that you no longer have a typed object to work with. You can use dependency injections to fix this. First we will show the concept using the lower level `add_dependency` like we have been using in the previous examples. But, there is a better way using the higher level `dependency` method.
+With this setting the objects are created after the request middleware, when the body is there. A constructor can then use what a middleware has put into `request.ctx`, and does not need `receive_body()`.
 
-### The lower level API using `add_dependency`
+```python
+app.config.INJECTION_SIGNAL = "http.handler.before"
+```
 
-This works very similar to the [last example](#objects-from-the-request) where the goal is the extract something from the `Request` object. In this example, a database object was created on the `app.ctx` instance, and is being returned in the dependency injection constructor.
+Set it before the first use of `app.ext`. The default is `"http.routing.after"`. Both are [signals](../advanced/signals.md#built-in-signals) of the server.
+
+## Services
+
+An object that exists as long as the application, such as a connection pool, is added with `dependency()`. The handler gets it with its type, which `request.app.ctx` does not have.
 
 ```python
 class FakeConnection:
@@ -209,67 +152,56 @@ class FakeConnection:
         return "result"
 
 @app.before_server_start
-async def setup_db(app, _):
-    app.ctx.db_conn = FakeConnection()
-    app.ext.add_dependency(FakeConnection, get_db)
+async def setup_db(app):
+    app.ext.dependency(FakeConnection())
 
+@app.get("/")
+async def handler(request, conn: FakeConnection):
+    response = await conn.execute("...")
+    return text(response)
+```
+
+```
+$ curl localhost:8000/
+result
+```
+
+The same with `add_dependency()`, for an object that is somewhere else already:
+
+```python
 def get_db(request: Request):
     return request.app.ctx.db_conn
 
-
-
-@app.get("/")
-async def handler(request, conn: FakeConnection):
-    response = await conn.execute("...")
-    return text(response)
-```
-```
-$ curl localhost:8000/
-result
+@app.before_server_start
+async def setup_db(app):
+    app.ctx.db_conn = FakeConnection()
+    app.ext.add_dependency(FakeConnection, get_db)
 ```
 
-### The higher level API using `dependency`
+## Constants
 
-Since we have an actual *object* that is available when adding the dependency injection, we can use the higher level `dependency` method. This will make the pattern much easier to write.
-
-This method should always be used when you want to inject something that exists throughout the lifetime of the application instance and is not request specific. It is very useful for services, third party clients, and connection pools since they are not request specific.
+Values of the configuration are injected by the name of the argument:
 
 ```python
-class FakeConnection:
-    async def execute(self, query: str, **arguments):
-        return "result"
-
-@app.before_server_start
-async def setup_db(app, _):
-    db_conn = FakeConnection()
-    app.ext.dependency(db_conn)
+app.ext.add_constant("limit", 25)
 
 @app.get("/")
-async def handler(request, conn: FakeConnection):
-    response = await conn.execute("...")
-    return text(response)
+async def handler(request, limit: int):
+    return json(limit)
 ```
-```
-$ curl localhost:8000/
-result
-```
+
+`add_constant()` also sets `app.config.LIMIT`. `app.ext.load_constants({"unit": "kg"})` adds several. With `INJECTION_LOAD_CUSTOM_CONSTANTS = True`, each setting that the application has added to its configuration can be injected.
+
+The argument needs an annotation. Which one it is does not matter.
 
 ## Generic types
 
-Be carefule when using a [generic type](https://docs.python.org/3/library/typing.html#typing.Generic). The way that Sanic's dependency injection works is by matching the entire type definition. Therefore, `Foo` is not the same as `Foo[str]`. This can be particularly tricky when trying to use the [higher-level `dependency` method](#the-higher-level-api-using-dependency) since the type is inferred.
-
-For example, this will **NOT** work as expected since there is no definition for `Test[str]`.
+An annotation has to be the same as the type that was added: `Foo` is not `Foo[str]`. `dependency()` uses the class of the object, so a handler with the annotation `Test[str]` does not get the object in this example, and answers with 500:
 
 ```python
-import typing
-from sanic import Sanic, text
-
-T = typing.TypeVar("T")
-
 class Test(typing.Generic[T]):
     test: T
 
-app = Sanic("testapp")
 app.ext.dependency(Test())
 
 @app.get("/")
@@ -277,34 +209,22 @@ def test(request, test: Test[str]):
     ...
 ```
 
-To get this example to work, you will need to add an explicit definition for the type you intend to be injected.
+Add it with the whole type instead:
 
 ```python
-import typing
-from sanic import Sanic, text
-
-T = typing.TypeVar("T")
-
-class Test(typing.Generic[T]):
-    test: T
-
-app = Sanic("testapp")
 _singleton = Test()
 app.ext.add_dependency(Test[str], lambda: _singleton)
-
-@app.get("/")
-def test(request, test: Test[str]):
-    ...
 ```
 
-## Configuration
+> [!NOTE]
+> **Different from Sanic**
+>
+> An argument of a constructor can have such a type too, for example `list[Client]`, if it was added.
 
-By default, dependencies will be injected after the `http.routing.after` [signal](../advanced/signals.md#built-in-signals). Starting in v22.9, you can change this to the `http.handler.before` signal.
+## Cost
 
-```python
-app.config.INJECTION_SIGNAL = "http.handler.before"
-```
+An application that injects nothing pays nothing for this extension. If anything is added before the start, or if a handler has an argument that nothing else gives it, each request looks up whether its handler needs an object.
 
-*Added in v22.9*
+A handler that is added with `app.amend()` in a listener gets its dependencies only if one of these conditions was true before the start.
 
 <!-- from: guide/content/en/plugins/sanic-ext/injection.md, Sanic 25.12.1; not verified -->

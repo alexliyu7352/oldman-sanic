@@ -1,12 +1,8 @@
 # Decorators
 
-The primary mechanism for adding content to your schema is by decorating your endpoints. If you have
-used `sanic-openapi` in the past, this should be familiar to you. The decorators and their arguments match closely
-the [OAS v3.0 specification](https://swagger.io/specification/).
+Decorators describe a route in its code. Their names and arguments are close to those of the [OpenAPI 3.0 specification](https://swagger.io/specification/v3/).
 
-All of the examples show will wrap around a route definition. When you are creating these, you should make sure that
-your Sanic route decorator (`@app.route`, `@app.get`, etc) is the outermost decorator. That is to say that you should
-put that first and then one or more of the below decorators after.
+The decorator of the route, such as `@app.get`, is the first one, and these come after it:
 
 ```python
 from sanic_ext import openapi
@@ -18,9 +14,7 @@ async def handler(request, something: str):
     ...
 ```
 
-You will also see a lot of the below examples reference a model object. For the sake of simplicity, the examples will
-use `UserProfile` that will look like this. The point is that it can be any well-typed class. You could easily imagine
-this being a `dataclass` or some other kind of model object.
+The examples on this page use this class. It can be any class with type annotations: a dataclass, or a model of attrs, msgspec or pydantic.
 
 ```python
 class UserProfile:
@@ -29,59 +23,46 @@ class UserProfile:
     email: str
 ```
 
-## Definition decorator
+Objects such as `RequestBody` and `Response` are imported from `sanic_ext.extensions.openapi.definitions`.
 
-### `@openapi.definition`
+## All in one: `openapi.definition`
 
-The `@openapi.definition` decorator allows you to define all parts of an operations on a path at once. It is an omnibums
-decorator in that it has the same capabilities to create operation definitions as the rest of the decorators. Using
-multiple field-specific decorators or a single decorator is a style choice for you the developer.
+`openapi.definition` takes everything that the other decorators do. Which form you use is a question of style.
 
-The fields are purposely permissive in accepting multiple types to make it easiest for you to define your operation.
-
-**Arguments**
-
-| Field         | Type                                                                      |
-| ------------- | --------------------------------------------------------------------------|
-| `body`        | **dict, RequestBody, *YourModel***                                        |
-| `deprecated`  | **bool**                                                                  |
-| `description` | **str**                                                                   |
-| `document`    | **str, ExternalDocumentation**                                            |
-| `exclude`     | **bool**                                                                  |
-| `operation`   | **str**                                                                   |
-| `parameter`   | **str, dict, Parameter, [str], [dict], [Parameter]**                      |
-| `response`    | **dict, Response, *YourModel*, [dict], [Response]**                       |
-| `summary`     | **str**                                                                   |
-| `tag`         | **str, Tag, [str], [Tag]**                                                |
-| `secured`     | **Dict[str, Any]**                                                        |
-
-**Examples**
+| Field | Type |
+|---|---|
+| `body` | `dict`, `RequestBody`, your model |
+| `validate` | `bool`: see [Validation of the body](#validation-of-the-body) |
+| `deprecated` | `bool` |
+| `description` | `str` |
+| `document` | `str`, `ExternalDocumentation` |
+| `exclude` | `bool` |
+| `operation` | `str` |
+| `parameter` | `str`, `dict`, `Parameter`, or a list of these |
+| `response` | `dict`, `Response`, your model, or a list of `dict` and `Response` |
+| `summary` | `str` |
+| `tag` | `str`, `Tag`, or a list of these |
+| `secured` | `str`, `dict` |
 
 ```python
+from sanic_ext.extensions.openapi.definitions import RequestBody, Response
+
+@app.post("/user")
 @openapi.definition(
     body=RequestBody(UserProfile, required=True),
     summary="User profile update",
     tag="one",
-    response=[Success, Response(Failure, status=400)],
+    response=[Response(Success), Response(Failure, status=400)],
 )
+async def update_user(request):
+    ...
 ```
 
-*See below examples for more examples. Any of the values for the below decorators can be used in the corresponding
-keyword argument.*
-
-## Field-specific decorators
-
-All the following decorators are based on `@openapi`
+## One by one
 
 ### body
 
-**Arguments**
-
-| Field       | Type                               |
-| ----------- | ---------------------------------- |
-| **content** | ***YourModel*, dict, RequestBody** |
-
-**Examples**
+The content is a model, or a dictionary with a media type for each model. A model alone is described with the media type `*/*`.
 
 ```python
 @openapi.body(UserProfile)
@@ -92,46 +73,50 @@ All the following decorators are based on `@openapi`
 ```
 
 ```python
-@openapi.body(RequestBody({"application/json": UserProfile}))
+@openapi.body(RequestBody({"application/json": UserProfile}, required=True))
 ```
 
-```python
-@openapi.body({"content": UserProfile})
-```
+In place of a class, the fields can be written out:
 
 ```python
-@openapi.body(RequestBody(UserProfile))
+@openapi.body({"application/json": {"name": str, "tags": [str]}})
 ```
 
+With examples:
+
 ```python
-@openapi.body({"application/json": {"description": ...}})
+@openapi.body(
+    {
+        "application/json": {
+            "schema": UserProfile,
+            "examples": {
+                "alice": {"value": {"name": "Alice", "age": 21, "email": "a@b.c"}}
+            },
+        }
+    }
+)
 ```
+
+#### Validation of the body
+
+With `validate=True` the body is checked too, and the handler gets the object, as with [`validate`](validation.md):
+
+```python
+@app.post("/user")
+@openapi.body({"application/json": UserProfile}, validate=True)
+async def create_user(request, body: UserProfile):
+    ...
+```
+
+The class has to be a dataclass or a model of attrs, msgspec or pydantic here, and it has to be the same one for all media types. A body that is not JSON is read as a form. `body_argument` changes the name of the argument.
 
 ### deprecated
-
-**Arguments**
-
-*None*
-
-**Examples**
-
-```python
-@openapi.deprecated()
-```
 
 ```python
 @openapi.deprecated
 ```
 
 ### description
-
-**Arguments**
-
-| Field  | Type    |
-| ------ | ------- |
-| `text` | **str** |
-
-**Examples**
 
 ```python
 @openapi.description(
@@ -148,35 +133,15 @@ All the following decorators are based on `@openapi`
 
 ### document
 
-**Arguments**
-
-| Field         | Type    |
-| ------------- | ------- |
-| `url`         | **str** |
-| `description` | **str** |
-
-**Examples**
+A link to documentation elsewhere.
 
 ```python
-@openapi.document("http://example.com/docs")
-```
-
-```python
-@openapi.document(ExternalDocumentation("http://example.com/more"))
+@openapi.document("http://example.com/docs", "The description of the link")
 ```
 
 ### exclude
 
-Can be used on route definitions like all of the other decorators, or can be called on a Blueprint
-
-**Arguments**
-
-| Field  | Type          | Default  |
-| ------ | ------------- | -------- |
-| `flag` | **bool**      | **True** |
-| `bp`   | **Blueprint** |          |
-
-**Examples**
+Leaves a route out of the documentation, or all routes of a blueprint.
 
 ```python
 @openapi.exclude()
@@ -188,36 +153,24 @@ openapi.exclude(bp=some_blueprint)
 
 ### operation
 
-Sets the operation ID.
-
-**Arguments**
-
-| Field  | Type    |
-| ------ | ------- |
-| `name` | **str** |
-
-**Examples**
+Sets the `operationId`, which programs that generate clients use as a name. By default it is made from the method and the name of the route: `get~handler`.
 
 ```python
 @openapi.operation("doNothing")
 ```
 
-**Arguments**
+### parameter
 
-| Field      | Type                                      | Default     |
-| ---------- | ----------------------------------------- | ----------- |
-| `name`     | **str**                                   |             |
-| `schema`   | ***type***                                | **str**     |
-| `location` | **"query", "header", "path" or "cookie"** | **"query"** |
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | |
+| `schema` | a type | `str` |
+| `location` | `"query"`, `"header"`, `"path"` or `"cookie"` | `"query"` |
 
-**Examples**
+The other fields of the specification are keyword arguments: `description`, `required`, `deprecated`, `allowEmptyValue`, `example`, `examples`, `style`, `explode`, `allowReserved` and `content`.
 
 ```python
 @openapi.parameter("thing")
-```
-
-```python
-@openapi.parameter(parameter=Parameter("foobar", deprecated=True))
 ```
 
 ```python
@@ -225,71 +178,66 @@ Sets the operation ID.
 ```
 
 ```python
-@openapi.parameter("thing", required=True, allowEmptyValue=False)
+@openapi.parameter("limit", int, required=True, example=20)
 ```
+
+```python
+@openapi.parameter("size", openapi.Integer(enum=[0, 1, 2]))
+```
+
+```python
+@openapi.parameter(parameter=Parameter("foobar", deprecated=True))
+```
+
+`content` takes the place of `schema` for a parameter that is JSON, for example:
+
+```python
+@openapi.parameter("filter", content={"application/json": {"ids": [int]}})
+```
+
+Path parameters are described without a decorator, from the path.
 
 ### response
 
-**Arguments**
+| Field | Type | Default |
+|---|---|---|
+| `status` | `int` or `"default"` | `"default"` |
+| `content` | a type, your model, `dict` | `str` |
+| `description` | `str` | `"Default Response"` |
+| `response` | `Response`, in place of the others | |
 
-If using a `Response` object, you should not pass any other arguments.
-
-| Field         | Type                          |
-| ------------- | ----------------------------- |
-| `status`      | **int**                       |
-| `content`     | ***type*, *YourModel*, dict** |
-| `description` | **str**                       |
-| `response`    | **Response**                  |
-
-**Examples**
+`headers` and `links` are keyword arguments.
 
 ```python
-@openapi.response(200, str, "This is endpoint returns a string")
+@openapi.response(200, {"text/plain": str}, "The text")
 ```
 
 ```python
-@openapi.response(200, {"text/plain": str}, "...")
-```
-
-```python
-@openapi.response(response=Response(UserProfile, description="..."))
-```
-
-```python
-@openapi.response(
-    response=Response(
-        {
-            "application/json": UserProfile,
-        },
-        description="...",
-        status=201,
-    )
-)
-```
-
-```python
-@openapi.response(200, UserProfile, "...")
+@openapi.response(200, {"application/json": UserProfile}, "The user")
 ```
 
 ```python
 @openapi.response(
     200,
-    {
-        "application/json": UserProfile,
-    },
-    "Description...",
+    {"application/json": UserProfile},
+    "The user",
+    headers={"X-Total": {"schema": {"type": "integer"}}},
 )
 ```
 
+```python
+@openapi.response(
+    response=Response(
+        {"application/json": UserProfile},
+        description="Created",
+        status=201,
+    )
+)
+```
+
+Use one decorator for each status.
+
 ### summary
-
-**Arguments**
-
-| Field  | Type    |
-| ------ | ------- |
-| `text` | **str** |
-
-**Examples**
 
 ```python
 @openapi.summary("This is an endpoint")
@@ -297,92 +245,97 @@ If using a `Response` object, you should not pass any other arguments.
 
 ### tag
 
-**Arguments**
-
-| Field   | Type         |
-| ------- | ------------ |
-| `*args` | **str, Tag** |
-
-**Examples**
+Tags group the routes in the documentation. A route of a blueprint has the name of the blueprint as its tag, unless it has others.
 
 ```python
 @openapi.tag("foo")
 ```
 
 ```python
-@openapi.tag("foo", Tag("bar"))
+@openapi.tag("foo", Tag("bar", description="About bar"))
 ```
 
 ### secured
 
-**Arguments**
-
-| Field             | Type                    |
-| ----------------- | ----------------------- |
-| `*args, **kwargs` | **str, Dict[str, Any]** |
-
-**Examples**
-
-```python
-@openapi.secured()
-```
+Names the [security schemes](openapi-security.md) of the route.
 
 ```python
 @openapi.secured("foo")
 ```
 
 ```python
-@openapi.secured("token1", "token2")
-```
-
-```python
 @openapi.secured({"my_api_key": []})
 ```
 
+## Components
+
+A model that is used in several places can be written once, in the section `components` of the document, with references to it elsewhere:
+
 ```python
-@openapi.secured(my_api_key=[])
+from dataclasses import dataclass
+
+@openapi.component
+@dataclass
+class Location:
+    city: str
+
+@openapi.component
+@dataclass
+class Person:
+    name: str
+    home: Location
+
+@app.post("/person")
+@openapi.body({"application/json": Person})
+async def create_person(request):
+    ...
 ```
 
-Do not forget to use `add_security_scheme`. See [security](openapi-security.md) for more details.
+Declare a component before the models that use it.
 
-## Integration with Pydantic
-
-Pydantic models have the ability to [generate OpenAPI schema](https://pydantic-docs.helpmanual.io/usage/schema/).
-
-To take advantage of Pydantic model schema generation, pass the output in place of the schema.
+A schema that is not a class needs a name:
 
 ```python
-from sanic import Sanic, json
-from sanic_ext import validate, openapi
+openapi.component({"type": "string", "format": "uuid"}, name="UserId")
+```
+
+`openapi.Component(Location)` returns the reference itself, for use in a decorator.
+
+## Models of pydantic
+
+Models of pydantic can be used like other classes. pydantic can also make the schema itself, which then has the details that only it knows, such as limits. As a component, a model is described that way:
+
+```python
 from pydantic import BaseModel, Field
 
-@openapi.component()
+@openapi.component
 class Item(BaseModel):
     name: str
-    description: str = None
-    price: float
-    tax: float = None
+    price: float = Field(gt=0)
 
+@openapi.component
 class ItemList(BaseModel):
-    items: List[Item]
+    items: list[Item]
 
-app = Sanic("test")
+@app.post("/items")
+@openapi.body({"application/json": ItemList})
+async def create_items(request):
+    ...
+```
 
-@app.get("/")
-@openapi.definition(
-    body={
+Without a component, pass the output of `model_json_schema()`. The `ref_template` is necessary: pydantic writes its references for another kind of document otherwise.
+
+```python
+@app.post("/items")
+@openapi.body(
+    {
         "application/json": ItemList.model_json_schema(
             ref_template="#/components/schemas/{model}"
         )
-    },
+    }
 )
-async def get(request):
-    return json({})
+async def create_items(request):
+    ...
 ```
-
-> [!NOTE]
-> It is important to set that `ref_template`. By default Pydantic will select a template that is not standard OAS. This will cause the schema to not be found when generating the final document.
-
-*Added in v22.9*
 
 <!-- from: guide/content/en/plugins/sanic-ext/openapi/decorators.md, Sanic 25.12.1; not verified -->
