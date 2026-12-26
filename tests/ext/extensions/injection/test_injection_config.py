@@ -77,6 +77,12 @@ async def _validated(request: Request, body: Data, query: Data, b: Data): ...
 async def _injected(request: Request, other: Injected): ...
 
 
+class _OtherRequest(Request): ...
+
+
+async def _injected_request(request: Request, other: _OtherRequest): ...
+
+
 async def _same_name(request: Request, n: Injected): ...
 
 
@@ -99,10 +105,11 @@ class _InjectedView(HTTPMethodView):
         (_plain, False),
         (_typed, False),
         (_validated, False),
-        (partial(_injected, other=Injected()), False),
+        (partial(_injected, other=Injected()), True),
         (_View.as_view(), False),
         (_injected, True),
         (_same_name, True),
+        (_injected_request, True),
         (_unknown, True),
         (partial(_injected), True),
         (_InjectedView.as_view(), True),
@@ -116,6 +123,16 @@ def test_signal_only_if_something_can_be_injected(app, handler, expected):
     app.ext._before_startup()
 
     assert _has_signal(app) is expected
+
+
+def test_no_signal_for_the_request_class_of_the_application():
+    app = Sanic("OwnRequest", request_class=_OtherRequest)
+
+    @app.get("/")
+    async def handler(request: _OtherRequest): ...
+
+    app.ext._before_startup()
+    assert not _has_signal(app)
 
 
 def _has_signal(app):

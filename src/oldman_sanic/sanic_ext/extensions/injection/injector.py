@@ -83,7 +83,7 @@ def add_injection(
             or any(
                 _may_be_injected(app, route)
                 for route in app.router.routes
-                if not route.extra.static
+                if not route.extra.static and ".openapi." not in route.name
             )
         ):
             added = True
@@ -97,7 +97,7 @@ def add_injection(
 def _may_be_injected(app: Sanic, route: Route) -> bool:
     """Whether a handler has a parameter that nothing else gives it."""
     in_path = {param.name for param in route.defined_params.values()}
-    given = {"return", *getattr(route.handler, "keywords", ())}
+    request_class = app.request_class or Request
     for _, handler in _handlers(app, route):
         try:
             hints = get_type_hints(handler)
@@ -107,12 +107,15 @@ def _may_be_injected(app: Sanic, route: Route) -> bool:
         for param, annotation in hints.items():
             annotation = get_origin(annotation) or annotation
             if not (
-                param in given
+                param == "return"
                 or param in validated
                 or (param in in_path and annotation in PATH_TYPES)
+                or annotation is Websocket
                 or (
                     isclass(annotation)
-                    and issubclass(annotation, (Request, Websocket))
+                    and issubclass(annotation, Request)
+                    # A class that no request has can be a dependency
+                    and issubclass(request_class, annotation)
                 )
             ):
                 return True
