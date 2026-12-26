@@ -2,7 +2,7 @@
 
 ## Basics
 
-Sanic holds the configuration in the config attribute of the application object. The configuration object is merely an object that can be modified either using dot-notation or like a dictionary.
+The settings are in the `config` attribute of the application. They are read and changed as attributes or as in a dictionary.
 
 ```python
 app = Sanic("myapp")
@@ -10,7 +10,7 @@ app.config.DB_NAME = "appdb"
 app.config["DB_USER"] = "appuser"
 ```
 
-You can also use the `update()` method like on regular dictionaries.
+`update()` works as with a dictionary.
 
 ```python
 db_settings = {
@@ -22,13 +22,13 @@ app.config.update(db_settings)
 ```
 
 > [!NOTE]
-> It is standard practice in Sanic to name your config values in **uppercase letters**. Indeed, you may experience weird behaviors if you start mixing uppercase and lowercase names.
+> Write the names of settings in uppercase letters. Several ways of loading settings ignore all others.
 
 ## Loading
 
 ### Environment variables
 
-Any environment variables defined with the `SANIC_` prefix will be applied to the Sanic config. For example, setting `SANIC_REQUEST_TIMEOUT` will be loaded by the application automatically and fed into the `REQUEST_TIMEOUT` config variable.
+An environment variable whose name begins with `SANIC_` becomes a setting. `SANIC_REQUEST_TIMEOUT`, for example, sets `REQUEST_TIMEOUT`.
 
 ```bash
 $ export SANIC_REQUEST_TIMEOUT=10
@@ -38,7 +38,7 @@ $ export SANIC_REQUEST_TIMEOUT=10
 10
 ```
 
-You can change the prefix that Sanic is expecting at startup.
+The prefix can be changed.
 
 ```bash
 $ export MYAPP_REQUEST_TIMEOUT=10
@@ -49,19 +49,19 @@ $ export MYAPP_REQUEST_TIMEOUT=10
 10
 ```
 
-You can also disable environment variable loading completely.
+An empty prefix switches the loading off.
 
 ```python
-app = Sanic(__name__, load_env=False)
+app = Sanic(__name__, env_prefix="")
 ```
 
 ### Using Sanic.update_config
 
-The `Sanic` instance has a _very_ versatile method for loading config: `app.update_config`. You can feed it a path to a file, a dictionary, a class, or just about any other sort of object.
+`app.update_config()` takes settings from a file, a dictionary, a class or another object.
 
 #### From a file
 
-Let's say you have `my_config.py` file that looks like this.
+The file is Python:
 
 ```python
 # my_config.py
@@ -69,7 +69,7 @@ A = 1
 B = 2
 ```
 
-You can load this as config values by passing its path to `app.update_config`.
+Pass its path:
 
 ```python
 >>> app.update_config("/path/to/my_config.py")
@@ -77,7 +77,7 @@ You can load this as config values by passing its path to `app.update_config`.
 1
 ```
 
-This path also accepts bash style environment variables.
+The path may contain environment variables.
 
 ```bash
 $ export my_path="/path/to"
@@ -87,19 +87,15 @@ app.update_config("${my_path}/my_config.py")
 ```
 
 > [!NOTE]
-> Just remember that you have to provide environment variables in the format `${environment_variable}` and that `$environment_variable` is not expanded (is treated as "plain" text).
+> The form is `${environment_variable}`. `$environment_variable`, without the braces, is not replaced.
 
 #### From a dict
-
-The `app.update_config` method also works on plain dictionaries.
 
 ```python
 app.update_config({"A": 1, "B": 2})
 ```
 
 #### From a class or object
-
-You can define your own config class, and pass it to `app.update_config`
 
 ```python
 class MyConfig:
@@ -109,7 +105,7 @@ class MyConfig:
 app.update_config(MyConfig)
 ```
 
-It even could be instantiated.
+An instance works too.
 
 ```python
 app.update_config(MyConfig())
@@ -117,22 +113,20 @@ app.update_config(MyConfig())
 
 ### Type casting
 
-When loading from environment variables, Sanic will attempt to cast the values to expected Python types. This particularly applies to:
+The values of environment variables are converted, if they look like one of these types:
 
 - `int`
 - `float`
 - `bool`
 
-In regards to `bool`, the following _case insensitive_ values are allowed:
+For `bool`, these values are recognized, in uppercase or lowercase letters:
 
 - **`True`**: `y`, `yes`, `yep`, `yup`, `t`, `true`, `on`, `enable`, `enabled`, `1`
 - **`False`**: `n`, `no`, `f`, `nope`, `false`, `off`, `disable`, `disabled`, `0`
 
-If a value cannot be cast, it will default to a `str`.
+Every other value stays a `str`.
 
-Additionally, Sanic can be configured to cast additional types using additional type converters. This should be any callable that returns the value or raises a `ValueError`.
-
-*Added in v21.12*
+For other types, pass converters: callables that return the value, or raise `ValueError` if it is not theirs.
 
 ```python
 app = Sanic(..., config=Config(converters=[UUID]))
@@ -140,18 +134,7 @@ app = Sanic(..., config=Config(converters=[UUID]))
 
 #### Advanced Type Converters
 
-> [!NOTE]
-> **New in v25.12**
->
-> This feature was added in version 25.12
-
-For more sophisticated conversion logic that needs access to the full environment variable context, you can use `DetailedConverter`. This abstract base class provides access to the full environment variable key, the raw value, and the current config defaults.
-
-This is useful when you need to:
-- Cast values to the type of their defaults
-- Perform validation based on the variable name pattern
-- Use default values for fallback logic
-- Access configuration context during conversion
+A subclass of `DetailedConverter` also receives the name of the variable and the default settings. It can convert a value to the type of its default, or check values by their name.
 
 ```python
 from sanic.config import DetailedConverter
@@ -170,10 +153,10 @@ app = Sanic(..., config=Config(converters=[DefaultsTypeCastingConverter()]))
 
 The `DetailedConverter.__call__` method receives four parameters:
 
-- `full_key`: The full environment variable name with prefix (e.g., "SANIC_DATABASE_URL")
-- `config_key`: The config key without prefix (e.g., "DATABASE_URL")
-- `value`: The raw string value from the environment
-- `defaults`: The current default configuration values
+- `full_key`: the name of the variable, such as `"SANIC_DATABASE_URL"`
+- `config_key`: the name without the prefix, such as `"DATABASE_URL"`
+- `value`: the text of the variable
+- `defaults`: the default settings
 
 ```python
 class ValidationConverter(DetailedConverter):
@@ -183,91 +166,71 @@ class ValidationConverter(DetailedConverter):
             if not 1 <= port <= 65535:
                 raise ValueError(f"Invalid port: {port}")
             return port
-        raise ValueError  # Let other converters handle it
+        raise ValueError  # Leave it to the other converters
 ```
 
 ## Builtin values
 
-| **Variable**              | **Default**      | **Description**                                                                                                                       |
-|---------------------------|------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| ACCESS_LOG                | True             | Disable or enable access log                                                                                                          |
-| AUTO_EXTEND               | True             | Control whether [Sanic Extensions](../sanic-ext/getting-started.md) will load if it is in the existing virtual environment |
-| AUTO_RELOAD               | True             | Control whether the application will automatically reload when a file changes                                                         |
-| EVENT_AUTOREGISTER        | True             | When `True` using the `app.event()` method on a non-existing signal will automatically create it and not raise an exception           |
-| FALLBACK_ERROR_FORMAT     | html             | Format of error response if an exception is not caught and handled                                                                    |
-| FORWARDED_FOR_HEADER      | X-Forwarded-For  | The name of "X-Forwarded-For" HTTP header that contains client and proxy ip                                                           |
-| FORWARDED_SECRET          | None             | Used to securely identify a specific proxy server (see below)                                                                         |
-| GRACEFUL_SHUTDOWN_TIMEOUT | 15.0             | How long to wait to force close non-idle connection (sec)                                                                             |
-| INSPECTOR                 | False            | Whether to enable the Inspector                                                                                                       |
-| INSPECTOR_HOST            | localhost        | The host for the Inspector                                                                                                            |
-| INSPECTOR_PORT            | 6457             | The port for the Inspector                                                                                                            |
-| INSPECTOR_TLS_KEY         | -                | The TLS key for the Inspector                                                                                                         |
-| INSPECTOR_TLS_CERT        | -                | The TLS certificate for the Inspector                                                                                                 |
-| INSPECTOR_API_KEY         | -                | The API key for the Inspector                                                                                                         |
-| KEEP_ALIVE_TIMEOUT        | 120              | How long to hold a TCP connection open (sec)                                                                                          |
-| KEEP_ALIVE                | True             | Disables keep-alive when False                                                                                                        |
-| MOTD                      | True             | Whether to display the MOTD (message of the day) at startup                                                                           |
-| MOTD_DISPLAY              | {}               | Key/value pairs to display additional, arbitrary data in the MOTD                                                                     |
-| NOISY_EXCEPTIONS          | False            | Force all `quiet` exceptions to be logged                                                                                             |
-| PROXIES_COUNT             | None             | The number of proxy servers in front of the app (e.g. nginx; see below)                                                               |
-| REAL_IP_HEADER            | None             | The name of "X-Real-IP" HTTP header that contains real client ip                                                                      |
-| REGISTER                  | True             | Whether the app registry should be enabled                                                                                            |
-| REQUEST_BUFFER_SIZE       | 65536            | Request buffer size before request is paused, default is 64 Kib                                                                       |
-| REQUEST_ID_HEADER         | X-Request-ID     | The name of "X-Request-ID" HTTP header that contains request/correlation ID                                                           |
-| REQUEST_MAX_SIZE          | 100000000        | How big a request may be (bytes), default is 100 megabytes                                                                            |
-| REQUEST_MAX_HEADER_SIZE   | 8192            | How big a request header may be (bytes), default is 8192 bytes                                                                         |
-| REQUEST_TIMEOUT           | 60               | How long a request can take to arrive (sec)                                                                                           |
-| RESPONSE_TIMEOUT          | 60               | How long a response can take to process (sec)                                                                                         |
-| USE_UVLOOP                | True             | Whether to override the loop policy to use `uvloop`. Supported only with `app.run`.                                                   |
-| WEBSOCKET_MAX_SIZE        | 2^20             | Maximum size for incoming messages (bytes)                                                                                            |
-| WEBSOCKET_PING_INTERVAL   | 20               | A Ping frame is sent every ping_interval seconds.                                                                                     |
-| WEBSOCKET_PING_TIMEOUT    | 20               | Connection is closed when Pong is not received after ping_timeout seconds                                                             |
+| Setting | Default | Description |
+|---|---|---|
+| `ACCESS_LOG` | `False` | Log each request. Debug mode switches it on |
+| `AUTO_EXTEND` | `True` | Load [Sanic Extensions](../sanic-ext/getting-started.md) if they are installed |
+| `AUTO_RELOAD` | `False` | Restart the application when a file changes |
+| `EVENT_AUTOREGISTER` | `False` | `app.event()` creates a signal that does not exist, instead of raising an exception |
+| `FALLBACK_ERROR_FORMAT` | `"auto"` | [Format of error pages](../best-practices/exceptions.md): `"auto"`, `"html"`, `"text"` or `"json"` |
+| `FORWARDED_FOR_HEADER` | `"X-Forwarded-For"` | Name of the header with the addresses of the client and the proxies |
+| `FORWARDED_SECRET` | `None` | Identifies a proxy that may be trusted; see [Proxy headers](../advanced/proxy-headers.md) |
+| `GRACEFUL_SHUTDOWN_TIMEOUT` | `15.0` | How long requests in progress may take when the server stops, in seconds |
+| `GRACEFUL_TCP_CLOSE_TIMEOUT` | `5.0` | Added to `KEEP_ALIVE_TIMEOUT`, this is how long a client may take none of a response before its connection is closed, in seconds |
+| `HTTP_AUTO_HEAD` | `True` | Every route with `GET` answers `HEAD` too |
+| `HTTP_AUTO_OPTIONS` | `True` | Every path answers `OPTIONS` with the methods that it allows |
+| `KEEP_ALIVE` | `True` | Keep the connection open after a response |
+| `KEEP_ALIVE_TIMEOUT` | `120` | How long a connection may wait for its next request, in seconds |
+| `NOISY_EXCEPTIONS` | `False` | Log all exceptions, also those that are [quiet](../best-practices/exceptions.md) |
+| `NO_COLOR` | `False` | Log without colors |
+| `PROXIES_COUNT` | `None` | Number of proxies in front of the application; see [Proxy headers](../advanced/proxy-headers.md) |
+| `REAL_IP_HEADER` | `None` | Name of the header with the address of the client, such as `"X-Real-IP"` |
+| `REQUEST_BUFFER_SIZE` | `65536` | How much of a request body is kept until the handler reads it, in bytes |
+| `REQUEST_ID_HEADER` | `"X-Request-ID"` | Name of the header with the ID of the request |
+| `REQUEST_MAX_HEADER_SIZE` | `8192` | Largest size of the headers of a request, in bytes |
+| `REQUEST_MAX_SIZE` | `100000000` | Largest size of a request body, in bytes |
+| `REQUEST_TIMEOUT` | `60` | How long a request may take to arrive, in seconds |
+| `RESPONSE_TIMEOUT` | `60` | How long a handler may take until its response starts, in seconds |
+| `UNIX_SOCKET_MODE` | `0o666` | Permissions of the unix socket that the server creates |
+| `USE_UVLOOP` | on, except on Windows | Use `uvloop` as the event loop |
+| `WEBSOCKET_MAX_SIZE` | `1048576` | Largest size of a WebSocket message, in bytes |
+| `WEBSOCKET_PING_INTERVAL` | `20` | A ping is sent to the client every so many seconds |
+| `WEBSOCKET_PING_TIMEOUT` | `20` | The connection is closed if the answer to a ping takes longer, in seconds |
+| `WORKER_HEALTH_TIMEOUT` | `None` | A worker whose event loop does not respond for so many seconds is restarted; `None`: not watched |
 
-> [!TIP]
-> - The `USE_UVLOOP` value will be ignored if running with Gunicorn. Defaults to `False` on non-supported platforms (Windows).
-> - The `WEBSOCKET_` values will be ignored if in ASGI mode.
-> - v21.12 added: `AUTO_EXTEND`, `MOTD`, `MOTD_DISPLAY`, `NOISY_EXCEPTIONS`
-> - v22.9 added: `INSPECTOR`
-> - v22.12 added: `INSPECTOR_HOST`, `INSPECTOR_PORT`, `INSPECTOR_TLS_KEY`, `INSPECTOR_TLS_CERT`, `INSPECTOR_API_KEY`
+> [!NOTE]
+> **Different from Sanic**
+> `HTTP_AUTO_HEAD`, `HTTP_AUTO_OPTIONS`, `UNIX_SOCKET_MODE` and `WORKER_HEALTH_TIMEOUT` exist in oldman-sanic only. The settings of the startup banner (`MOTD`, `MOTD_DISPLAY`), the inspector (`INSPECTOR` and those that begin with `INSPECTOR_`) and TLS (`LOCALHOST`, `TLS_CERT_PASSWORD` and those that begin with `LOCAL_`) are accepted and do nothing.
+
+The server under oldman-sanic has more settings, whose names begin with `NATIVE_`: the number of its threads, the CPUs that it uses, its limits, and io_uring. [oldman-server's documentation](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings) lists them. They are set like the others, for example with the environment variable `SANIC_NATIVE_REACTOR_BACKEND=io_uring`.
 
 ## Timeouts
 
 ### REQUEST_TIMEOUT
 
-A request timeout measures the duration of time between the instant when a new open TCP connection is passed to the
-Sanic backend server, and the instant when the whole HTTP request is received. If the time taken exceeds the
-`REQUEST_TIMEOUT` value (in seconds), this is considered a Client Error so Sanic generates an `HTTP 408` response
-and sends that to the client. Set this parameter's value higher if your clients routinely pass very large request payloads
-or upload requests very slowly.
+The time from the first byte of a request until its headers have arrived. A request that takes longer is answered with `408 Request Timeout`, and the connection is closed. Raise it if clients send their requests very slowly.
 
 ### RESPONSE_TIMEOUT
 
-A response timeout measures the duration of time between the instant the Sanic server passes the HTTP request to the Sanic App, and the instant a HTTP response is sent to the client. If the time taken exceeds the `RESPONSE_TIMEOUT` value (in seconds), this is considered a Server Error so Sanic generates an `HTTP 503` response and sends that to the client. Set this parameter's value higher if your application is likely to have long-running process that delay the
-generation of a response.
+The time from the arrival of the request until the handler's response starts. A handler that takes longer is cancelled, and the client gets `503 Service Unavailable`. Raise it if handlers wait for slow work. The time ends with the start of the response: a [streamed response](../advanced/streaming.md) may go on for as long as it takes.
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic the limit also applies to the pauses within a streamed response, and ends one that sends nothing for so long.
 
 ### KEEP_ALIVE_TIMEOUT
 
-#### What is Keep Alive? And what does the Keep Alive Timeout value do?
+HTTP/1.1 leaves the connection open after a response, so that the client can send its next request without connecting again. `KEEP_ALIVE_TIMEOUT` is how long the server waits for that next request before it closes the connection: 120 seconds by default. With `KEEP_ALIVE = False` every connection is closed after its first response.
 
-`Keep-Alive` is a HTTP feature introduced in `HTTP 1.1`. When sending a HTTP request, the client (usually a web browser application) can set a `Keep-Alive` header to indicate the http server (Sanic) to not close the TCP connection after it has send the response. This allows the client to reuse the existing TCP connection to send subsequent HTTP requests, and ensures more efficient network traffic for both the client and the server.
-
-The `KEEP_ALIVE` config variable is set to `True` in Sanic by default. If you don't need this feature in your application, set it to `False` to cause all client connections to close immediately after a response is sent, regardless of the `Keep-Alive` header on the request.
-
-The amount of time the server holds the TCP connection open is decided by the server itself. In Sanic, that value is configured using the `KEEP_ALIVE_TIMEOUT` value. By default, **it is set to 120 seconds**. This means that if the client sends a `Keep-Alive` header, the server will hold the TCP connection open for 120 seconds after sending the response, and the client can reuse the connection to send another HTTP request within that time.
-
-For reference:
-
-* Apache httpd server default keepalive timeout = 5 seconds
-* Nginx server default keepalive timeout = 75 seconds
-* Nginx performance tuning guidelines uses keepalive = 15 seconds
-* Caddy server default keepalive timeout = 120 seconds
-* IE (5-9) client hard keepalive limit = 60 seconds
-* Firefox client hard keepalive limit = 115 seconds
-* Opera 11 client hard keepalive limit = 120 seconds
-* Chrome 13+ client keepalive limit > 300+ seconds
+If a proxy stands in front of the application, let the server wait longer than the proxy keeps its connections. Otherwise the proxy may send a request on a connection that the server is closing. The default suits nginx, which keeps connections to an application for 60 seconds.
 
 ## Proxy configuration
 
-See [proxy configuration section](../advanced/proxy-headers.md)
+See [Proxy headers](../advanced/proxy-headers.md).
 
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

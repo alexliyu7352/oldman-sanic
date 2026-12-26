@@ -1,12 +1,10 @@
 # Development
 
-The first thing that should be mentioned is that the webserver that is integrated into Sanic is **not** just a development server.
-
-It is production ready out-of-the-box, *unless you enable in debug mode*.
+The server that runs your application in development is the one that runs it in production. Debug mode and the automatic reloader are switched on for development only.
 
 ## Debug mode
 
-By setting the debug mode, Sanic will be more verbose in its output and will disable several run-time optimizations.
+In debug mode the log is more detailed, error pages show the traceback, and several optimizations are off.
 
 ```python
 # server.py
@@ -24,191 +22,98 @@ sanic server:app --host=0.0.0.0 --port=1234 --debug
 ```
 
 > [!CAUTION]
-> Sanic's debug mode will slow down the server's performance, and is **NOT** intended for production environments.
->
-> **DO NOT** enable debug mode in production.
+> Do not use debug mode in production. It makes the server slower, and its error pages show parts of the source code.
 
-## Automatic Reloader
+## Automatic reloader
 
-Sanic offers a way to enable or disable the Automatic Reloader. The easiest way to enable it is using the CLI's `--reload` argument to activate the Automatic Reloader. Every time a Python file is changed, the reloader will restart your application automatically. This is very convenient while developing.
-
-> [!NOTE]
-> The reloader is only available when using Sanic's [worker manager](manager.md). If you have disabled it using `--single-process` then the reloader will not be available to you.
+With `--reload` the server restarts the application every time a Python file is changed.
 
 ```sh
 sanic path.to:app --reload
 ```
-You can also use the shorthand property
+The short form is
 ```sh
 sanic path.to:app -r
 ```
 
-If you have additional directories that you would like to automatically reload on file save (for example, a directory of HTML templates), you can add that using `--reload-dir`.
+> [!NOTE]
+> The reloader is a process of the [worker manager](manager.md). It is not available with `--single-process`.
+
+To reload when files of other directories change too, such as HTML templates, name them with `--reload-dir`.
 
 ```sh
 sanic path.to:app --reload --reload-dir=/path/to/templates
 ```
-Or multiple directories, shown here using the shorthand properties
+The option can be given several times. Its short form is `-R`.
 ```sh
 sanic path.to:app -r -R /path/to/one -R /path/to/two
 ```
 
-## Development REPL
+All files below such a directory are watched, so name the smallest directory that will do.
 
-The Sanic CLI comes with a REPL (aka "read-eval-print loop") that can be used to interact with your application. This is useful for debugging and testing. A REPL is the interactive shell that you get when you run `python` without any arguments.
+## Development mode
 
-You can start the REPL by passing the `--repl` argument to the Sanic CLI.
-
-```sh
-sanic path.to.server:app --repl
-```
-
-Or, perhaps more conveniently, when you run `--dev`, Sanic will automatically start the REPL for you. However, in this case you might be prompted to hit the "ENTER" key before actually starting the REPL.
-
-```sh
-sanic path.to.server:app --dev
-```
-
-![](../../images/repl.png)
-
-As seen in the screenshot above, the REPL will automatically add a few variables to the global namespace. These are:
-
-- `app` - The Sanic application instance. This is the same instance that is passed to the `sanic` CLI.
-- `sanic` - The `sanic` module. This is the same module that is imported when you run `import sanic`.
-- `do` - A function that will create a mock `Request` object and pass it to your application. This is useful for testing your application from the REPL.
-- `client` - An instance of `httpx.Client` that is configured to make requests to your application. This is useful for testing your application from the REPL. **Note:** This is only available if `httpx` is installed in your environment.
-
-### Async/Await support
-
-The REPL supports `async`/`await` syntax. This means that you can use `await` in the REPL to wait for asynchronous operations to complete. This is useful for testing asynchronous code.
-
-```python
->>> await app.ctx.db.fetchval("SELECT 1")
-1
-```
-
-### The `app` variable
-
-You need to keep in mind that the `app` variable is your app instance as it existed when the REPL was started. It is the instance that is loaded when running the CLI command. This means that any changes that are made to your source code and subsequently reloaded in the workers will not be reflected in the `app` variable. If you want to interact with the reloaded app instance, you will need to restart the REPL.
-
-However, it is also very useful to have access to the original app instance in the REPL for adhoc testing and debugging.
-
-### The `client` variable
-
-When [httpx](https://www.python-httpx.org/) is installed in your environment, the `client` variable will be available in the REPL. This is an instance of `httpx.Client` that is configured to make requests to your running application.
-
-To use it, simply call one of the HTTP methods on the client. See the [httpx documentation](https://www.python-httpx.org/api/#client) for more information.
-
-```python
->>> client.get("/")
-<Response [200 OK]>
-```
-
-### The `do` function
-
-As discussed above, the `app` instance exists as it did at the time the REPL was started, and as was modified inside the REPL. Any changes to the instance that cause a server to be reloaded will not be reflected in the `app` variable. This is where the `do` function comes in.
-
-Let's say that you have modified your application inside the REPL to add a new route:
-
-```python
->>> @app.get("/new-route")
-... async def new_route(request):
-...     return sanic.json({"hello": "world"})
-...
->>>
-```
-
-You can use the `do` function to mock out a request, and pass it to the application as if it were a real HTTP request. This will allow you to test your new route without having to restart the REPL.
-
-```python
->>> await do("/new-route")
-Result(request=<Request: GET /new-route>, response=<JSONResponse: 200 application/json>)
-```
-
-The `do` function returns a `Result` object that contains the `Request` and `Response` objects that were returned by your application. It is a `NamedTuple`, so you can access the values by name:
-
-```python
->>> result = await do("/new-route")
->>> result.request
-<Request: GET /new-route>
->>> result.response
-<JSONResponse: 200 application/json>
-```
-
-Or, by destructuring the tuple:
-
-```python
->>> request, response = await do("/new-route")
->>> request
-<Request: GET /new-route>
->>> response
-<JSONResponse: 200 application/json>
-```
-
-### When to use `do` vs `client`?
-
-**Use `do` when ...**
-
-- You want to test a route that does not exist in the running application
-- You want to test a route that has been modified in the REPL
-- You make a change to your application inside the REPL
-
-**Use `client` when ...**
-
-- You want to test a route that already exists in the running application
-- You want to test a route that has been modified in your source code
-- You want to send an actual HTTP request to your application
-
-*Added in v23.12*
-
-## Complete development mode
-
-If you would like to be in debug mode **and** have the Automatic Reloader running, you can pass `dev=True`. This is equivalent to **debug + auto reload + REPL**.
-
-*Added in v22.3*
+`--dev` is debug mode and the reloader together.
 
 ```sh
 sanic path.to:app --dev
 ```
-You can also use the shorthand property
+The short form is
 ```sh
 sanic path.to:app -d
 ```
 
-Added to the `--dev` flag in v23.12 is the ability to start a REPL. See the [Development REPL](development.md#development-repl) section for more information.
-
-As of v23.12, the `--dev` flag is roughly equivalent to `--debug --reload --repl`. Using `--dev` will require you to expressly begin the REPL by hitting "ENTER", while passing the `--repl` flag explicitly starts it.
-Before v23.12, the `--dev` flag is more similar to `--debug --reload`.
-
-If you would like to disable the REPL while using the `--dev` flag, you can pass `--no-repl`.
-
-```sh
-sanic path.to:app --dev --no-repl
-```
-
-## Automatic TLS certificate
-
-When running in `DEBUG` mode, you can ask Sanic to handle setting up localhost temporary TLS certificates. This is helpful if you want to access your local development environment with `https://`.
-
-This functionality is provided by either [mkcert](https://github.com/FiloSottile/mkcert) or [trustme](https://github.com/python-trio/trustme). Both are good choices, but there are some differences. `trustme` is a Python library and can be installed into your environment with `pip`. This makes for easy envrionment handling, but it is not compatible when running a HTTP/3 server. `mkcert` might be a more involved installation process, but can install a local CA and make it easier to use.
-
-You can choose which platform to use by setting `config.LOCAL_CERT_CREATOR`. When set to `"auto"`, it will select either option, preferring `mkcert` if possible.
+In a program that starts the server itself, pass `dev=True`.
 
 ```python
-app.config.LOCAL_CERT_CREATOR = "auto"
-app.config.LOCAL_CERT_CREATOR = "mkcert"
-app.config.LOCAL_CERT_CREATOR = "trustme"
+if __name__ == "__main__":
+    app.run(dev=True)
 ```
 
-Automatic TLS can be enabled at Sanic server run time:
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, `--dev` also starts an interactive shell. The options `--repl` and `--no-repl` are accepted here and do nothing.
+
+## Interactive shell
+
+oldman-sanic has no interactive shell of its own. In Python's, import the application and send it requests with the [test client](../sanic-testing/clients.md), which needs `httpx`. Each call starts the application on a free port, sends the request and stops the application again, so its listeners run too.
+
+```python
+>>> from server import app
+>>> request, response = app.test_client.get("/")
+>>> response.status, response.json
+(200, {'hello': 'world'})
+```
+
+Routes added in the shell can be tried at once:
+
+```python
+>>> from sanic.response import json
+>>> @app.get("/new-route")
+... async def new_route(request):
+...     return json({"new": True})
+...
+>>> request, response = app.test_client.get("/new-route")
+>>> response.json
+{'new': True}
+```
+
+`python -m asyncio` starts a shell that understands `await`. There, use `app.asgi_client`, which has the same methods.
+
+```python
+>>> from server import app
+>>> request, response = await app.asgi_client.get("/")
+```
+
+## TLS for local development
+
+oldman-sanic does not serve TLS, and `--auto-tls` is refused with a message. If you need `https://` on your own machine, for cookies or browser features that require it, put a proxy in front of the application. [Caddy](https://caddyserver.com/docs/quick-starts/reverse-proxy) creates and installs a local certificate by itself:
 
 ```sh
-sanic path.to.server:app --auto-tls --debug
+sanic path.to:app --dev --port=8000
+caddy reverse-proxy --from localhost --to 127.0.0.1:8000
 ```
 
-> [!WARNING]
-> Localhost TLS certificates (like those generated by both `mkcert` and `trustme`) are **NOT** suitable for production environments. If you are not familiar with how to obtain a *real* TLS certificate, checkout the [How to...](../how-to/tls.md) section.
+The application then answers at `https://localhost`. For certificates in production, see [Configure TLS](../how-to/tls.md).
 
-*Added in v22.6*
-
-<!-- from: guide/content/en/guide/running/development.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/running/development.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

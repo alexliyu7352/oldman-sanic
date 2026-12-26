@@ -1,8 +1,6 @@
-# Dynamic Applications
+# Dynamic applications
 
-Running Sanic has been optimized to work with the CLI. If you have not read it yet, you should read [Running Sanic](running.md#sanic-server) to become familiar with the options.
-
-This includes running it as a global scope object...
+The [`sanic` command](running.md#running-via-command) serves an application that is a global variable of a module:
 
 ```sh
 sanic path.to.server:app
@@ -16,7 +14,7 @@ async def handler(request: Request):
     return json({"foo": "bar"})
 ```
 
-...or, a factory function that creates the `Sanic` application object.
+It also serves the result of a factory, a function that creates the application:
 
 ```sh
 sanic path.to.server:create_app --factory
@@ -33,11 +31,7 @@ def create_app():
     return app
 ```
 
-**Sometimes, this is not enough ... 🤔**
-
-Introduced in [v22.9](https://sanic.dev/en/release-notes/2022/v22.9.html), Sanic has an `AppLoader` object that is responsible for creating an application in the various [worker processes](manager.md#how-sanic-server-starts-processes). You can take advantage of this if you need to create a more dynamic startup experience for your application.
-
-An `AppLoader` can be passed a callable that returns a `Sanic` instance. That `AppLoader` could be used with the low-level application running API.
+If the factory needs arguments, start the server from Python with an `AppLoader`. Each [worker process](manager.md#how-sanic-server-starts-processes) creates the application for itself, and the `AppLoader` tells it how. It takes a callable that returns the application.
 
 ```python
 import sys
@@ -67,6 +61,6 @@ if __name__ == "__main__":
 python path/to/server.py MyTestAppName
 ```
 
-In the above example, the `AppLoader` is created with a `factory` that can be used to create copies of the same application across processes. When doing this, you should explicitly use the `Sanic.serve` pattern shown above so that the `AppLoader` that you create is not replaced.
+Pass the loader to `Sanic.serve()` as shown. `app.run()` would create a loader of its own, which does not know the arguments.
 
-<!-- from: guide/content/en/guide/running/app-loader.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/running/app-loader.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

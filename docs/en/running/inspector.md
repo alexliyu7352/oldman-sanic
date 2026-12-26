@@ -1,155 +1,75 @@
 # Inspector
 
-The Sanic Inspector is a feature of Sanic Server. It is *only* available when running Sanic with the built-in [worker manager](manager.md).
+oldman-sanic does not have Sanic's inspector: the second HTTP server, on port 6457, which shows the state of the workers and restarts them. The rest of this page shows how to get the same from your own application.
 
-It is an HTTP application that *optionally* runs in the background of your application to allow you to interact with the running instance of your application.
+An application that has the inspector switched on, with `inspector=True` or `INSPECTOR`, runs without it, and a warning is logged. The command `sanic inspect` ends with a message.
 
-> [!TIP]
-> The Inspector was introduced in limited capacity in v22.9, but the documentation on this page assumes you are using v22.12 or higher.
+## What takes its place
 
-## Getting Started
-
-The inspector is disabled by default. To enable it, you have two options.
-
-Set a flag when creating your application instance.
+Every worker can see the state of all processes, restart workers, change their number and stop the server. See [Access to the multiplexer](manager.md#access-to-the-multiplexer). A blueprint makes this available over HTTP:
 
 ```python
-app = Sanic("TestApp", inspector=True)
+# admin.py
+from os import environ
+from secrets import compare_digest
+
+from sanic import Blueprint, Request, json, text
+from sanic.exceptions import Unauthorized
+
+admin = Blueprint("admin", url_prefix="/admin")
+
+@admin.on_request
+async def check_key(request: Request):
+    if not compare_digest(request.token or "", environ["ADMIN_KEY"]):
+        raise Unauthorized("Wrong or missing key", scheme="Bearer")
+
+@admin.get("/workers")
+async def workers(request: Request):
+    return json(request.app.m.workers, default=str)
+
+@admin.post("/reload")
+async def reload(request: Request):
+    request.app.m.restart(all_workers=True)
+    return text("ok")
+
+@admin.post("/scale/<replicas:int>")
+async def scale(request: Request, replicas: int):
+    request.app.m.scale(replicas)
+    return text("ok")
+
+@admin.post("/shutdown")
+async def shutdown(request: Request):
+    request.app.m.terminate()
+    return text("ok")
 ```
-
-Or, set a configuration value.
-
 ```python
+# server.py
+from sanic import Sanic
+
+from admin import admin
+
 app = Sanic("TestApp")
-app.config.INSPECTOR = True
+app.blueprint(admin)
 ```
-
-> [!WARNING]
-> If you are using the configuration value, it *must* be done early and before the main worker process starts. This means that it should either be an environment variable, or it should be set shortly after creating the application instance as shown above.
-
-## Using the Inspector
-
-Once the inspector is running, you will have access to it via the CLI or by directly accessing its web API via HTTP.
-
-**Via CLI**
-```sh
-sanic inspect
-```
-
-**Via HTTP**
-```sh
-curl http://localhost:6457
-```
-
-> [!NOTE]
-> Remember, the Inspector is not running on your Sanic application. It is a seperate process, with a seperate application, and exposed on a seperate socket.
-
-## Built-in Commands
-
-The Inspector comes with the following built-in commands.
-
-| CLI Command        | HTTP Action                        | Description                                                              |
-|--------------------|------------------------------------|--------------------------------------------------------------------------|
-| `inspect`          | `GET /`                            | Display basic details about the running application.                     |
-| `inspect reload`   | `POST /reload`                     | Trigger a reload of all server workers.                                  |
-| `inspect shutdown` | `POST /shutdown`                   | Trigger a shutdown of all processes.                                     |
-| `inspect scale N`  | `POST /scale`<br>`{"replicas": N}` | Scale the number of workers. Where `N` is the target number of replicas. |
-
-## Custom Commands
-
-The Inspector is easily extendable to add custom commands (and endpoints).
-
-Subclass the `Inspector` class and create arbitrary methods. As long as the method name is not preceded by an underscore (`_`), then the name of the method will be a new subcommand on the inspector.
-
-```python
-from sanic import json
-from sanic.worker.inspector import Inspector
-
-class MyInspector(Inspector):
-    async def something(self, *args, **kwargs):
-        print(args)
-        print(kwargs)
-
-app = Sanic("TestApp", inspector_class=MyInspector, inspector=True)
-```
-
-This will expose custom methods in the general pattern:
-
-- CLI: `sanic inspect <method_name>`
-- HTTP: `POST /<method_name>`
-
-It is important to note that the arguments that the new method accepts are derived from how you intend to use the command. For example, the above `something` method accepts all positional and keyword based parameters.
-
-In the CLI, the positional and keyword parameters are passed as either positional or keyword arguments to your method. All values will be a `str` with the following exceptions:
-
-- A keyword parameter with no assigned value will be: `True`
-- Unless the parameter is prefixed with `no-`, then it will be: `False`
 
 ```sh
-sanic inspect something one two three --four --no-five --six=6
+export ADMIN_KEY=Super-Secret-200
+sanic server:app --workers=2
 ```
-In your application log console, you will see:
-```
-('one', 'two', 'three')
-{'four': True, 'five': False, 'six': '6'}
-```
-
-The same can be achieved by hitting the API directly. You can pass arguments to the method by exposing them in a JSON payload. The only thing to note is that the positional arguments should be exposed as `{"args": [...]}`.
-
 ```sh
-curl http://localhost:6457/something \
-  --json '{"args":["one", "two", "three"], "four":true, "five":false, "six":6}'
-```
-In your application log console, you will see:
-```
-('one', 'two', 'three')
-{'four': True, 'five': False, 'six': 6}
+curl http://localhost:8000/admin/workers -H "Authorization: Bearer Super-Secret-200"
+curl -X POST http://localhost:8000/admin/reload -H "Authorization: Bearer Super-Secret-200"
 ```
 
-## Using in production
+| Inspector | This blueprint |
+|---|---|
+| `sanic inspect` | `GET /admin/workers` |
+| `sanic inspect reload` | `POST /admin/reload` |
+| `sanic inspect scale 4` | `POST /admin/scale/4` |
+| `sanic inspect shutdown` | `POST /admin/shutdown` |
+| a method of an `Inspector` subclass | another route of the blueprint |
 
 > [!CAUTION]
-> Before exposing the Inspector on a product, please consider all of the options in this section carefully.
+> These URLs are on the same address as the rest of the application, and anyone who has the key can stop it. Keep them from the public, for example with a rule in the [proxy](../deployment/nginx.md) that refuses `/admin/`, and send the key only over HTTPS.
 
-When running Inspector on a remote production instance, you can protect the endpoints by requiring TLS encryption, and requiring API key authentication.
-
-### TLS encryption
-
-To the Inspector HTTP instance over TLS, pass the paths to your certificate and key.
-
-```python
-app.config.INSPECTOR_TLS_CERT = "/path/to/cert.pem"
-app.config.INSPECTOR_TLS_KEY = "/path/to/key.pem"
-```
-
-This will require use of the `--secure` flag, or `https://`.
-
-```sh
-sanic inspect --secure --host=<somewhere>
-```
-```sh
-curl https://<somewhere>:6457
-```
-
-### API Key Authentication
-
-You can secure the API with bearer token authentication.
-
-```python
-app.config.INSPECTOR_API_KEY = "Super-Secret-200"
-```
-
-This will require the `--api-key` parameter, or bearer token authorization header.
-
-```sh
-sanic inspect --api-key=Super-Secret-200
-```
-```sh
-curl http://localhost:6457  -H "Authorization: Bearer Super-Secret-200"
-```
-
-## Configuration
-
-See [configuration](configuration.md)
-
-<!-- from: guide/content/en/guide/running/inspector.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/running/inspector.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

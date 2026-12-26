@@ -1,16 +1,16 @@
-# Running Sanic
+# Running a server
 
-Sanic ships with its own internal web server. Under most circumstances, this is the preferred method for deployment. In addition, you can also deploy Sanic as an ASGI app bundled with an ASGI-able web server.
+oldman-sanic has its own web server, for development and for production. The application is started with the `sanic` command or from Python with `app.run()`. It does not run under other servers, such as uvicorn or gunicorn; see [ASGI](#asgi).
 
-## Sanic Server
+## The server
 
-The main way to run Sanic is to use the included [CLI](#sanic-cli).
+The usual way is the [`sanic` command](#running-via-command).
 
 ```sh
 sanic path.to.server:app
 ```
 
-In this example, Sanic is instructed to look for a python module called `path.to.server`. Inside of that module, it will look for a global variable called `app`, which should be an instance of `Sanic(...)`.
+This imports the Python module `path.to.server` and serves the variable `app` in it, which is an instance of `Sanic(...)`.
 
 ```python
 # ./path/to/server.py
@@ -23,33 +23,23 @@ async def handler(request: Request):
     return json({"foo": "bar"})
 ```
 
-You may also dropdown to the [lower level API](#low-level-apprun) to call `app.run` as a script. However, if you choose this option you should be more comfortable handling issues that may arise with `multiprocessing`.
+A script can also [call `app.run()`](#low-level-apprun).
 
 ### Workers
 
-By default, Sanic runs a main process and a single worker process (see [worker manager](manager.md) for more details).
-
-To crank up the juice, just specify the number of workers in the run arguments.
+By default, a main process and one worker process run; the [worker manager](manager.md) is the page about them. More workers use more CPUs:
 
 ```sh
 sanic server:app --host=0.0.0.0 --port=1337 --workers=4
 ```
 
-Sanic will automatically spin up multiple processes and route traffic between them. We recommend as many workers as you have available processors.
-
-The easiest way to get the maximum CPU performance is to use the `--fast` option. This will automatically run the maximum number of workers given the system constraints.
-
-*Added in v21.12*
+The operating system distributes the connections among the workers. If your handlers compute much, start as many workers as the machine has CPUs. `--fast` does that:
 
 ```sh
 sanic server:app --host=0.0.0.0 --port=1337 --fast
 ```
 
-In version 22.9, Sanic introduced a new worker manager to provide more consistency and flexibility between development and production servers. Read [about the manager](manager.md) for more details about workers.
-
-If you only want to run Sanic with a single process, specify `single_process` in the run arguments. This means that auto-reload, and the worker manager will be unavailable.
-
-*Added in v22.9*
+`--single-process` runs the server in one process, without the worker manager. Automatic reload and the other functions of the manager are not available then.
 
 ```sh
 sanic server:app --host=0.0.0.0 --port=1337 --single-process
@@ -57,124 +47,68 @@ sanic server:app --host=0.0.0.0 --port=1337 --single-process
 
 ### Running via command
 
-#### Sanic CLI
+#### The sanic command
 
-Use `sanic --help` to see all the options.
+`sanic --help` shows all options.
 
 <details>
-<summary>Sanic CLI help output</summary>
+<summary>The output of sanic --help</summary>
 
 ```text
 $ sanic --help
+usage: sanic [-h] [--version] [--factory] [-H HOST] [-p PORT] [-u UNIX]
+             [-w WORKERS | --fast | --single-process]
+             [--access-logs | --no-access-logs] [--debug] [-r] [-R PATH] [-d]
+             [-v] [--noisy-exceptions | --no-noisy-exceptions]
+             target [{serve,exec}]
 
-   ▄███ █████ ██      ▄█▄      ██       █   █   ▄██████████
-  ██                 █   █     █ ██     █   █  ██
-   ▀███████ ███▄    ▀     █    █   ██   ▄   █  ██
-               ██  █████████   █     ██ █   █  ▄▄
-  ████ ████████▀  █         █  █       ██   █   ▀██ ███████
+Run an application written for Sanic on oldman-server.
 
- To start running a Sanic application, provide a path to the module, where
- app is a Sanic() instance:
+positional arguments:
+  target                path.to.server:app, or a factory: path:create_app
+  {serve,exec}          serve [default], or exec NAME: run a function of
+                        app.command()
 
-     $ sanic path.to.server:app
-
- Or, a path to a callable that returns a Sanic() instance:
-
-     $ sanic path.to.factory:create_app --factory
-
- Or, a path to a directory to run as a simple HTTP server:
-
-     $ sanic ./path/to/static --simple
-
-Required
-========
-  Positional:
-    module              Path to your Sanic app. Example: path.to.server:app
-                        If running a Simple Server, path to directory to serve. Example: ./
-
-Optional
-========
-  General:
-    -h, --help          show this help message and exit
-    --version           show program's version number and exit
-
-  Application:
-    --factory           Treat app as an application factory, i.e. a () -> <Sanic app> callable
-    -s, --simple        Run Sanic as a Simple Server, and serve the contents of a directory
-                        (module arg should be a path)
-    --inspect           Inspect the state of a running instance, human readable
-    --inspect-raw       Inspect the state of a running instance, JSON output
-    --trigger-reload    Trigger worker processes to reload
-    --trigger-shutdown  Trigger all processes to shutdown
-
-  HTTP version:
-    --http {1,3}        Which HTTP version to use: HTTP/1.1 or HTTP/3. Value should
-                        be either 1, or 3. [default 1]
-    -1                  Run Sanic server using HTTP/1.1
-    -3                  Run Sanic server using HTTP/3
-
-  Socket binding:
-    -H HOST, --host HOST
-                        Host address [default 127.0.0.1]
-    -p PORT, --port PORT
-                        Port to serve on [default 8000]
-    -u UNIX, --unix UNIX
-                        location of unix socket
-
-  TLS certificate:
-    --cert CERT         Location of fullchain.pem, bundle.crt or equivalent
-    --key KEY           Location of privkey.pem or equivalent .key file
-    --tls DIR           TLS certificate folder with fullchain.pem and privkey.pem
-                        May be specified multiple times to choose multiple certificates
-    --tls-strict-host   Only allow clients that send an SNI matching server certs
-
-  Worker:
-    -w WORKERS, --workers WORKERS
-                        Number of worker processes [default 1]
-    --fast              Set the number of workers to max allowed
-    --single-process    Do not use multiprocessing, run server in a single process
-    --legacy            Use the legacy server manager
-    --access-logs       Display access logs
-    --no-access-logs    No display access logs
-
-  Development:
-    --debug             Run the server in debug mode
-    -r, --reload, --auto-reload
-                        Watch source directory for file changes and reload on changes
-    -R PATH, --reload-dir PATH
-                        Extra directories to watch and reload on changes
-    -d, --dev           debug + auto reload
-    --auto-tls          Create a temporary TLS certificate for local development (requires mkcert or trustme)
-
-  Output:
-    --coffee            Uhm, coffee?
-    --no-coffee         No uhm, coffee?
-    --motd              Show the startup display
-    --no-motd           No show the startup display
-    -v, --verbosity     Control logging noise, eg. -vv or --verbosity=2 [default 0]
-    --noisy-exceptions  Output stack traces for all exceptions
-    --no-noisy-exceptions
-                        No output stack traces for all exceptions
-
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit
+  --factory             target is a factory
+  -H, --host HOST       address [default 127.0.0.1]
+  -p, --port PORT       port [default 8000]
+  -u, --unix UNIX       path of a unix socket instead
+  -w, --workers WORKERS
+  --fast                a worker per CPU
+  --single-process
+  --access-logs, --no-access-logs
+  --debug
+  -r, --reload, --auto-reload
+  -R, --reload-dir PATH
+                        watch this one as well
+  -d, --dev             --debug and --auto-reload
+  -v, --verbosity
+  --noisy-exceptions, --no-noisy-exceptions
 ```
 
 </details>
 
+> [!NOTE]
+> **Different from Sanic**
+> The options for the startup banner (`--motd`, `--coffee`) and the interactive shell (`--repl`) are accepted and do nothing. Those for TLS, HTTP/3, the background mode, the inspector and the simple file server end the command with a message that names a replacement.
+
 #### As a module
 
-Sanic applications can also be called directly as a module.
+The same command, called through Python:
 
 ```bash
-python -m sanic server.app --host=0.0.0.0 --port=1337 --workers=4
+python -m sanic server:app --host=0.0.0.0 --port=1337 --workers=4
 ```
 
 #### Using a factory
 
-A very common solution is to develop your application *not* as a global variable, but instead using the factory pattern. In this context, "factory" means a function that returns an instance of `Sanic(...)`.
-
-Suppose that you have this in your `server.py`
+A factory is a function that returns an instance of `Sanic(...)`. It takes the place of the global variable.
 
 ```python
+# server.py
 from sanic import Sanic
 
 def create_app() -> Sanic:
@@ -183,27 +117,23 @@ def create_app() -> Sanic:
     return app
 ```
 
-You can run this application now by referencing it in the CLI explicitly as a factory:
+The command recognizes a factory. These three do the same:
 
-```sh
-sanic server:create_app --factory
-```
-Or, explicitly like this:
-```sh
-sanic "server:create_app()"
-```
-Or, implicitly like this:
 ```sh
 sanic server:create_app
 ```
+```sh
+sanic "server:create_app()"
+```
+```sh
+sanic server:create_app --factory
+```
 
-*Implicit command added in v23.3*
+[Dynamic applications](app-loader.md) shows a factory with arguments.
 
 ### Low level `app.run`
 
-When using `app.run` you will just call your Python file like any other script.
-
-`app.run` must be properly nested inside of a name-main block.
+A script that calls `app.run()` is started like any other. The call must be inside of a name-main block.
 
 ```python
 # server.py
@@ -214,9 +144,7 @@ if __name__ == "__main__":
 ```
 
 > [!CAUTION]
-> Be *careful* when using this pattern. A very common mistake is to put too much logic inside of the `if __name__ == "__main__":` block.
->
-> 🚫 This is a mistake
+> Only the start of the server belongs in the `if __name__ == "__main__":` block. This is a mistake:
 >
 > ```python
 > from sanic import Sanic
@@ -229,79 +157,69 @@ if __name__ == "__main__":
 >     app.run()
 > ```
 >
-> If you do this, your [blueprint](../best-practices/blueprints.md) will not be attached to your application. This is because the `__main__` block will only run on Sanic's main worker process, **NOT** any of its [worker processes](manager.md). This goes for anything else that might impact your application (like attaching listeners, signals, middleware, etc). The only safe operations are anything that is meant for the main process, like the `app.main_*` listeners.
->
-> Perhaps something like this is more appropriate:
+> The [blueprint](../best-practices/blueprints.md) is missing in the server, and its URLs answer 404. The block runs in the main process only, and the requests are served by [worker processes](manager.md), which import the module again. The same goes for routes, listeners, signals and middleware. Register them outside of the block:
 >
 > ```python
 > from sanic import Sanic
 > from my.other.module import bp
 >
 > app = Sanic("MyApp")
+> app.blueprint(bp)
 >
-> if __name__ == "__mp_main__":
->     app.blueprint(bp)
-> elif __name__ == "__main__":
+> if __name__ == "__main__":
 >     app.run()
 > ```
 
-To use the low-level `run` API, after defining an instance of `sanic.Sanic`, we can call the run method with the following keyword arguments:
+`app.run()` takes these keyword arguments:
 
 |       Parameter       |     Default      |                                           Description                                     |
 | :-------------------: | :--------------: | :---------------------------------------------------------------------------------------- |
-|  **host**             | `"127.0.0.1"`    | Address to host the server on.                                                            |
-|  **port**             | `8000`           | Port to host the server on.                                                               |
-|  **unix**             | `None`           | Unix socket name to host the server on (instead of TCP).                                  |
-|  **dev**              | `False`          | Equivalent to `debug=True` and `auto_reload=True`.                                        |
-|  **debug**            | `False`          | Enables debug output (slows server).                                                      |
-|  **ssl**              | `None`           | SSLContext for SSL encryption of worker(s).                                               |
-|  **sock**             | `None`           | Socket for the server to accept connections from.                                         |
-|  **workers**          | `1`              | Number of worker processes to spawn. Cannot be used with fast.                            |
-|  **loop**             | `None`           | An asyncio-compatible event loop. If none is specified, Sanic creates its own event loop. |
-|  **protocol**         | `HttpProtocol`   | Subclass of asyncio.protocol.                                                             |
-|  **version**          | `HTTP.VERSION_1` | The HTTP version to use (`HTTP.VERSION_1` or `HTTP.VERSION_3`).                           |
-|  **access_log**       | `True`           | Enables log on handling requests (significantly slows server).                            |
-|  **auto_reload**      | `None`           | Enables auto-reload on the source directory.                                              |
-|  **reload_dir**       | `None`           | A path or list of paths to directories the auto-reloader should watch.                    |
-|  **noisy_exceptions** | `None`           | Whether to set noisy exceptions globally. None means leave as default.                    |
-|  **motd**             | `True`           | Whether to display the startup message.                                                   |
-|  **motd_display**     | `None`           | A dict with extra key/value information to display in the startup message                 |
-|  **fast**             | `False`          | Whether to maximize worker processes.  Cannot be used with workers.                       |
-|  **verbosity**        | `0`              | Level of logging detail. Max is 2.                                                        |
-|  **auto_tls**         | `False`          | Whether to auto-create a TLS certificate for local development. Not for production.       |
-|  **single_process**   | `False`          | Whether to run Sanic in a single process.                                                 |
+|  **host**             | `"127.0.0.1"`    | Address to serve on.                                                                      |
+|  **port**             | `8000`           | Port to serve on.                                                                         |
+|  **unix**             | `None`           | Path of a unix socket to serve on, instead of an address and a port.                      |
+|  **sock**             | `None`           | A socket to accept connections from.                                                      |
+|  **backlog**          | `2048`           | How many connections may wait to be accepted.                                             |
+|  **dev**              | `False`          | The same as `debug=True` and `auto_reload=True`.                                          |
+|  **debug**            | `False`          | Debug mode; it makes the server slower.                                                   |
+|  **auto_reload**      | `None`           | Restart when a file of the source directory changes.                                      |
+|  **reload_dir**       | `None`           | A directory, or a list of them, to watch as well.                                         |
+|  **workers**          | `1`              | Number of worker processes. Not together with `fast`.                                     |
+|  **fast**             | `False`          | One worker process for each CPU. Not together with `workers`.                             |
+|  **single_process**   | `False`          | Run everything in one process.                                                            |
+|  **access_log**       | `None`           | Log each request. `None` leaves it to the setting `ACCESS_LOG`, which is off by default, and switches it on in debug mode.  |
+|  **noisy_exceptions** | `None`           | Log all exceptions, also those that are quiet. `None` leaves it to `NOISY_EXCEPTIONS`.    |
+|  **verbosity**        | `0`              | Level of detail of the log, at most 2.                                                    |
+|  **protocol**         | `None`           | A protocol class of your own. The application is then served by the slower server that is written in Python. |
 
-For example, we can turn off the access log in order to increase performance, and bind to a custom host and port.
+`motd`, `motd_display` and `coffee` are accepted and do nothing. `ssl`, `auto_tls` and `version=3` raise an exception.
+
+For example, on all addresses and with an access log:
 
 ```python
 # server.py
 app = Sanic("MyApp")
 
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=1337, access_log=False)
+    app.run(host='0.0.0.0', port=1337, access_log=True)
 ```
-
-Now, just execute the python script that has `app.run(...)`
 
 ```sh
 python server.py
 ```
 
-For a slightly more advanced implementation, it is good to know that `app.run` will call `app.prepare` and `Sanic.serve` under the hood.
-
-Therefore, these are equivalent:
+`app.run()` calls `app.prepare()` and `Sanic.serve()`. These are the same:
 
 ```python
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=1337, access_log=False)
+    app.run(host='0.0.0.0', port=1337)
 ```
 ```python
 if __name__ == "__main__":
-    app.prepare(host='0.0.0.0', port=1337, access_log=False)
+    app.prepare(host='0.0.0.0', port=1337)
     Sanic.serve()
 ```
 
-This can be useful if you need to bind your appliction(s) to multiple ports.
+With the second form one start can serve several addresses and several applications:
 
 ```python
 if __name__ == "__main__":
@@ -311,167 +229,75 @@ if __name__ == "__main__":
     Sanic.serve()
 ```
 
-### Sanic Simple Server
+### Serving a directory
 
-Sometimes you just have a directory of static files that need to be served. This especially can be handy for quickly standing up a localhost server. Sanic ships with a Simple Server, where you only need to point it at a directory.
-
-```sh
-sanic ./path/to/dir --simple
-```
-
-This could also be paired with auto-reloading.
+oldman-sanic does not have Sanic's `--simple` option. For a look at some files on your own machine, Python has a server:
 
 ```sh
-sanic ./path/to/dir --simple --reload --reload-dir=./path/to/dir
+python -m http.server --directory ./path/to/dir
 ```
 
-*Added in v21.6*
+An application serves a directory with [`app.static()`](../basics/routing.md#static-files).
 
-### Daemon mode
+### Running in the background
 
-> [!NOTE]
-> **New in v25.12**
->
-> This feature was added in version 25.12
+oldman-sanic does not have Sanic's `--daemon` option and the commands `status`, `stop` and `restart`. Run the server under a process manager, which also starts it again after a failure or a reboot. A unit for systemd:
 
-Sanic can run as a background daemon process. Use the `-D` or `--daemon` flag to start the server in the background.
+```ini
+# /etc/systemd/system/myapp.service
+[Unit]
+Description=My application
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/srv/myapp
+ExecStart=/srv/myapp/.venv/bin/sanic path.to.server:app --host=127.0.0.1 --port=8000 --workers=4
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
 
 ```sh
-sanic path.to.server:app --daemon
-sanic path.to.server:app -D
+systemctl enable --now myapp     # start it, now and at each boot
+systemctl status myapp
+systemctl restart myapp
+systemctl stop myapp
 ```
 
-You can manage the daemon with additional commands:
-
-```sh
-sanic path.to.server:app status   # Check if running
-sanic path.to.server:app stop     # Stop the daemon
-```
-
-Additional options are available for daemon configuration:
-
-```sh
-sanic path.to.server:app -D --pidfile=/var/run/sanic.pid
-sanic path.to.server:app -D --logfile=/var/log/sanic.log
-sanic path.to.server:app -D --user=www-data
-sanic path.to.server:app -D --group=www-data
-```
-
-Lower-level commands are also available to manage processes by PID:
-
-```sh
-sanic kill --pid=<PID>
-sanic kill --pidfile=/var/run/sanic.pid
-sanic status --pid=<PID>
-sanic status --pidfile=/var/run/sanic.pid
-```
-
-*Added in v25.12*
+`systemctl stop` sends SIGTERM. The server then takes no new connections, finishes the requests in progress for at most `GRACEFUL_SHUTDOWN_TIMEOUT` (15 seconds by default), and ends. A container manager such as [Docker](../deployment/docker.md) serves the same purpose.
 
 ### HTTP/3
 
-Sanic server offers HTTP/3 support using [aioquic](https://github.com/aiortc/aioquic). This **must** be installed to use HTTP/3:
-
-```sh
-pip install sanic aioquic
-```
-
-```sh
-pip install sanic[http3]
-```
-
-To start HTTP/3, you must explicitly request it when running your application.
-
-```sh
-sanic path.to.server:app --http=3
-```
-
-```sh
-sanic path.to.server:app -3
-```
-
-```python
-app.run(version=3)
-```
-
-To run both an HTTP/3 and HTTP/1.1 server simultaneously, you can use [application multi-serve](https://sanic.dev/en/release-notes/2022/v22.3.html#application-multi-serve) introduced in v22.3. This will automatically add an [Alt-Svc](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Alt-Svc) header to your HTTP/1.1 requests to let the client know that it is also available as HTTP/3.
-
-```sh
-sanic path.to.server:app --http=3 --http=1
-```
-
-```sh
-sanic path.to.server:app -3 -1
-```
-
-```python
-app.prepare(version=3)
-app.prepare(version=1)
-Sanic.serve()
-```
-
-Because HTTP/3 requires TLS, you cannot start a HTTP/3 server without a TLS certificate. You should [set it up yourself](../how-to/tls.md) or use `mkcert` if in `DEBUG` mode. Currently, automatic TLS setup for HTTP/3 is not compatible with `trustme`. See [development](development.md) for more details.
-
-*Added in v22.6*
+oldman-sanic serves HTTP/1.1. For HTTP/2 or HTTP/3 between the browser and your site, put a proxy that supports them in front of the application, such as [Caddy](../deployment/caddy.md) or [nginx](../deployment/nginx.md). The proxy talks HTTP/1.1 to the application.
 
 ## ASGI
 
-Sanic is also ASGI-compliant. This means you can use your preferred ASGI webserver to run Sanic. The three main implementations of ASGI are [Daphne](http://github.com/django/daphne), [Uvicorn](https://www.uvicorn.org/), and [Hypercorn](https://pgjones.gitlab.io/hypercorn/index.html).
+An application of oldman-sanic is not an ASGI application. A command such as `uvicorn myapp:app` or `hypercorn myapp:app` fails with a message that says so. Start it with the `sanic` command or `app.run()` instead: the server that comes with it is written in C++ and is the reason for its speed.
 
-> [!WARNING]
-> Daphne does not support the ASGI `lifespan` protocol, and therefore cannot be used to run Sanic. See [Issue #264](https://github.com/django/daphne/issues/264) for more details.
-
-Follow their documentation for the proper way to run them, but it should look something like:
-
-```sh
-uvicorn myapp:app
-```
-```sh
-hypercorn myapp:app
-```
-
-A couple things to note when using ASGI:
-
-1. When using the Sanic webserver, websockets will run using the `websockets` package. In ASGI mode, there is no need for this package since websockets are managed in the ASGI server.
-2. The ASGI lifespan protocol <https://asgi.readthedocs.io/en/latest/specs/lifespan.html>, supports only two server events: startup and shutdown. Sanic has four: before startup, after startup, before shutdown, and after shutdown. Therefore, in ASGI mode, the startup and shutdown events will run consecutively and not actually around the server process beginning and ending (since that is now controlled by the ASGI server). Therefore, it is best to use `after_server_start` and `before_server_stop`.
-
-### Trio
-
-Sanic has experimental support for running on Trio with:
-
-```sh
-hypercorn -k trio myapp:app
-```
+Sanic's support for Trio needs an ASGI server and does not exist here either.
 
 ## Gunicorn
 
-[Gunicorn](http://gunicorn.org/) ("Green Unicorn") is a WSGI HTTP Server for UNIX based operating systems. It is a pre-fork worker model ported from Ruby’s Unicorn project.
+Gunicorn runs Sanic through uvicorn's worker class, so it cannot run oldman-sanic. What it does, starting and supervising several processes, is the job of the [worker manager](manager.md):
 
-In order to run Sanic application with Gunicorn, you need to use it with the adapter from [uvicorn](https://www.uvicorn.org/). Make sure uvicorn is installed and run it with `uvicorn.workers.UvicornWorker` for Gunicorn worker-class argument:
-
-```sh
-gunicorn myapp:app --bind 0.0.0.0:1337 --worker-class uvicorn.workers.UvicornWorker
-```
-
-See the [Gunicorn Docs](http://docs.gunicorn.org/en/latest/settings.html#max-requests) for more information.
-
-> [!WARNING]
-> It is generally advised to not use `gunicorn` unless you need it. The Sanic Server is primed for running Sanic in production. Weigh your considerations carefully before making this choice. Gunicorn does provide a lot of configuration options, but it is not the best choice for getting Sanic to run at its fastest.
+| Gunicorn | oldman-sanic |
+|---|---|
+| `--bind 0.0.0.0:1337` | `--host=0.0.0.0 --port=1337` |
+| `--bind unix:/run/myapp.sock` | `--unix=/run/myapp.sock` |
+| `--workers 4` | `--workers=4` |
+| `--graceful-timeout 30` | the setting `GRACEFUL_SHUTDOWN_TIMEOUT` |
+| `--timeout 30` | the setting `WORKER_HEALTH_TIMEOUT` restarts a worker that hangs, `RESPONSE_TIMEOUT` ends a request |
+| `--daemon` | [a process manager](#running-in-the-background) |
 
 ## Performance considerations
 
-When running in production, make sure you turn off `debug`.
+- Do not use `--debug` or `--dev` in production.
+- Leave the access log off, which is the default. If you need one, a [proxy](../deployment/nginx.md) in front writes it at less cost than Python.
+- Start as many workers as there are CPUs when the handlers compute much, with `--workers` or `--fast`. By default, the workers share the machine's CPUs out among themselves, so that they do not disturb each other.
+- On Linux the server can use io_uring instead of epoll. Set the environment variable `SANIC_NATIVE_REACTOR_BACKEND=io_uring` and compare with your own application: which one is faster depends on the machine and the kernel. Containers often do not allow io_uring.
 
-```sh
-sanic path.to.server:app
-```
+The settings of the server under oldman-sanic are listed in [oldman-server's documentation](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings). They can be given as `SANIC_NATIVE_...` environment variables or in `app.config`.
 
-Sanic will also perform fastest if you turn off `access_log`.
-
-If you still require access logs, but want to enjoy this performance boost, consider using [Nginx as a proxy](../deployment/nginx.md), and letting that handle your access logging. It will be much faster than anything Python can handle.
-
-```sh
-sanic path.to.server:app --no-access-logs
-```
-
-<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
