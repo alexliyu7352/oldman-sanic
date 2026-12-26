@@ -1,3 +1,4 @@
+import logging
 import subprocess
 import sys
 
@@ -464,6 +465,17 @@ def test_validate_a_boolean_in_text(app, kind, model, data, expected):
     else:
         assert response.status == 200
         assert response.json is expected or response.json == expected
+
+
+def test_a_model_that_cannot_be_validated(caplog):
+    class Plain:
+        name: str
+
+    with caplog.at_level(logging.WARNING):
+        validate(json=Flag)
+        assert not caplog.records
+        validate(json=Plain)
+    assert "Requests are not validated with Plain" in caplog.text
 
 
 def test_validate_without_the_optional_packages():

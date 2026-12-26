@@ -53,7 +53,16 @@ def generate_schema(param):
     except TypeError:
         ...
 
-    return make_schema({}, param) if isclass(param) else param
+    if not isclass(param):
+        return param
+
+    schema = make_schema({}, param)
+    if not schema:
+        logger.warning(
+            f"Requests are not validated with {param.__name__}: it is not a "
+            "dataclass, nor a model of attrs, msgspec or pydantic"
+        )
+    return schema
 
 
 def _get_validator(model, schema, allow_multiple, allow_coerce, strict=True):
