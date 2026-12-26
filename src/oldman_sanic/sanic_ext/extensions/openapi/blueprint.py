@@ -169,6 +169,11 @@ def blueprint_factory(config: Config):
 
                 if hasattr(_handler, "view_class"):
                     _handler = getattr(_handler.view_class, method.lower())
+                elif (
+                    isinstance(_handler, partial)
+                    and _handler.func == app._websocket_handler
+                ):
+                    _handler = _handler.args[0]
                 store = OperationStore()
                 if (
                     _handler not in store

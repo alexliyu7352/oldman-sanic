@@ -50,3 +50,23 @@ def test_exclude_bp(app: Sanic):
     assert "/op2" in paths
     assert "/op1" not in paths
     assert paths["/op2"]["get"]["summary"] == "handler 2"
+
+
+def test_websocket_routes(app: Sanic):
+    @app.websocket("/one")
+    @openapi.exclude()
+    async def one(request, ws): ...
+
+    @app.websocket("/two")
+    @openapi.parameter("room", str)
+    async def two(request, ws):
+        """The second feed"""
+
+    @app.websocket("/three")
+    async def three(request, ws): ...
+
+    paths = get_spec(app)["paths"]
+    assert "/one" not in paths
+    assert paths["/two"]["get"]["summary"] == "The second feed"
+    assert paths["/two"]["get"]["parameters"][0]["name"] == "room"
+    assert paths["/three"]["get"]["summary"] == "Three"
