@@ -156,11 +156,17 @@ class Schema(Definition):
         if isinstance(value, Schema):
             return value
         if isclass(value) and (reference := _reference(value)):
+            # Some versions of pydantic have their own reference here
+            others = [
+                each
+                for each in kwargs.pop("allOf", ())
+                if not (isinstance(each, dict) and "$ref" in each)
+            ]
             # Nothing else may stand beside a reference. The title is only
             # the name of the field.
-            if kwargs.keys() <= {"title"}:
+            if not others and kwargs.keys() <= {"title"}:
                 return reference
-            return Schema(allOf=[reference], **kwargs)
+            return Schema(allOf=[reference, *others], **kwargs)
         if value is bool:
             return Boolean(**kwargs)
         elif value is int:

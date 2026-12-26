@@ -7,6 +7,8 @@ I.e., the objects described https://swagger.io/docs/specification
 
 from __future__ import annotations
 
+import sys
+
 from inspect import isclass
 from typing import (
     Any,
@@ -413,6 +415,12 @@ class Components(Definition):
     callbacks: dict[str, Schema]  # TODO
 
 
+def _of_python(cls: type) -> bool:
+    """str, UUID and the like. A component that is made of one of them, such
+    as an email address, does not say what it is in other places."""
+    return cls.__module__.partition(".")[0] in sys.stdlib_module_names
+
+
 def Component(
     obj: Any, *, name: str = "", field: str = "schemas"
 ) -> Reference:
@@ -483,6 +491,7 @@ def Component(
             isclass(obj)
             and field == "schemas"
             and spec.has_component(field, name)
+            and not _of_python(obj)
         ):
             # Later uses of the class refer to it. Not where another class
             # has the name already.

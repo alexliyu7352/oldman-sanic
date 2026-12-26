@@ -121,3 +121,54 @@ def test_two_classes_with_the_name_of_a_component(app: Sanic):
     body = get_spec(app)["paths"]["/"]["post"]["requestBody"]
     schema = body["content"]["application/json"]["schema"]
     assert list(schema["properties"]) == ["street"]
+
+
+def test_components_of_types_that_python_has(app: Sanic):
+    """An email address is a text, but a text is no email address."""
+    openapi.component(str, name="Email")
+    openapi.component(str, name="Phone")
+    openapi.component(int, name="Age")
+
+    @app.post("/<number:int>")
+    @openapi.body({"application/json": {"name": str}})
+    async def handler(_, number: int): ...
+
+    spec = get_spec(app)
+    integer = {"type": "integer", "format": "int32"}
+    assert spec["components"]["schemas"] == {
+        "Email": {"type": "string"},
+        "Phone": {"type": "string"},
+        "Age": integer,
+    }
+    operation = spec["paths"]["/{number}"]["post"]
+    assert operation["parameters"][0]["schema"] == integer
+    schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    assert schema["properties"]["name"] == {"type": "string"}
+
+
+def test_component_in_a_field_with_a_schema(app: Sanic):
+    """allOf, as pydantic before 2.9 writes it for a field with a description,
+    or the application itself."""
+    first = [{"$ref": "#/$defs/Place"}]
+
+    @dataclass
+    class Trip:
+        start: Place = field(
+            metadata={"openapi": {"allOf": first, "description": "From"}}
+        )
+        end: Place = field(
+            metadata={"openapi": {"allOf": [{"minProperties": 1}]}}
+        )
+
+    openapi.component(Place)
+
+    @app.post("/")
+    @openapi.body({"application/json": Trip})
+    async def handler(_): ...
+
+    body = get_spec(app)["paths"]["/"]["post"]["requestBody"]
+    properties = body["content"]["application/json"]["schema"]["properties"]
+    place = {"$ref": "#/components/schemas/Place"}
+    assert properties["start"]["allOf"] == [place]
+    assert properties["start"]["description"] == "From"
+    assert properties["end"]["allOf"] == [place, {"minProperties": 1}]
