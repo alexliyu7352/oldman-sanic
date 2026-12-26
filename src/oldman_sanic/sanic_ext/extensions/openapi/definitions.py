@@ -74,7 +74,9 @@ class Example(Definition):
     externalValue: str
 
     def __init__(self, value: Any = None, **kwargs):
-        super().__init__(value=value, **kwargs)
+        if "externalValue" not in kwargs:
+            kwargs["value"] = value
+        super().__init__(**kwargs)
 
     @staticmethod
     def make(value: Any, **kwargs):
@@ -88,6 +90,8 @@ class Example(Definition):
 class MediaType(Definition):
     schema: Schema
     example: Any
+    examples: dict[str, Example]
+    encoding: dict[str, Any]
 
     def __init__(self, schema: Union[Schema, dict[str, Any]], **kwargs):
         if isinstance(schema, dict) and contains_annotations(schema):
@@ -96,6 +100,8 @@ class MediaType(Definition):
 
     @staticmethod
     def make(value: Any):
+        if isinstance(value, MediaType):
+            return value
         if isinstance(value, dict):
             kwargs = {}
             if "schema" in value:
@@ -123,6 +129,8 @@ class Response(Definition):
     content: Union[Any, dict[str, Union[Any, MediaType]]]
     description: Optional[str]
     status: Union[Literal["default"], int]
+    headers: dict[str, Any]
+    links: dict[str, Any]
 
     __nullable__ = None
     __ignore__ = ["status"]
@@ -218,6 +226,12 @@ class Parameter(Definition):
     required: Optional[bool]
     deprecated: Optional[bool]
     allowEmptyValue: Optional[bool]
+    style: str
+    explode: bool
+    allowReserved: bool
+    example: Any
+    examples: dict[str, Example]
+    content: dict[str, Union[Any, MediaType]]  # in place of the schema
 
     __nullable__ = None
 
@@ -232,6 +246,9 @@ class Parameter(Definition):
         allowEmptyValue: Optional[bool] = None,
         **kwargs,
     ):
+        if "content" in kwargs:
+            kwargs["content"] = MediaType.all(kwargs["content"])
+            schema = None
         super().__init__(
             name=name,
             schema=schema,

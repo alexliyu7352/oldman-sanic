@@ -318,9 +318,10 @@ def response(
                 "other arguments."
             )
 
-        status = response.fields["status"]
-        content = response.fields["content"]
-        description = response.fields["description"]
+        kwargs = {**response.fields}
+        status = kwargs.pop("status")
+        content = kwargs.pop("content")
+        description = kwargs.pop("description")
 
     def inner(func):
         OperationStore()[func].response(status, content, description, **kwargs)
