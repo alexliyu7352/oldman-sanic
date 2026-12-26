@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import _HAS_DEFAULT_FACTORY  # type: ignore
 from typing import (
     Any,
@@ -163,8 +164,11 @@ class Hint(NamedTuple):
 
 
 def _to_bool(value):
-    # For bool(), "false" is true.
-    return str_to_bool(value) if isinstance(value, str) else bool(value)
+    # For bool(), "false" is true. Other texts are: a browser sends the value
+    # of a checkbox, which can be anything.
+    with suppress(AttributeError, ValueError):
+        return str_to_bool(value)
+    return bool(value)
 
 
 def check_data(model, data, schema, allow_multiple=False, allow_coerce=False):
