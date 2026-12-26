@@ -1,4 +1,4 @@
-from asyncio import run
+from asyncio import create_task, run, sleep
 from re import compile
 from socket import socket
 
@@ -7,7 +7,7 @@ import pytest
 from httpx import AsyncClient
 
 from oldman_server import CORS
-from sanic import Blueprint, Sanic, text
+from sanic import Blueprint, Request, Sanic, text
 
 from sanic_ext import Extend, cors
 from sanic_ext.exceptions import InitError
@@ -357,7 +357,8 @@ def test_middleware_that_removes_the_header(bare_app: Sanic, origins, of):
 @pytest.mark.parametrize("cors_of", ("settings", "route", "nothing"))
 @pytest.mark.parametrize("first", (True, False))
 def test_middleware_beside_other_middleware(bare_app: Sanic, cors_of, first):
-    """Only what can change the headers, or what they depend on, needs it."""
+    """Only what can change the headers, keep the middleware from running, or
+    allow an origin itself needs it."""
     if first:
         Extend(bare_app, cors_origins=ORIGIN * (cors_of == "settings"))
     bare_app.config.CORS_ORIGINS = ORIGIN * (cors_of == "settings")
@@ -373,8 +374,189 @@ def test_middleware_beside_other_middleware(bare_app: Sanic, cors_of, first):
     bare_app.add_route(handler, "/")
     bare_app.test_client.get("/")
     # Middleware that is added first runs last.
-    needed = first if cors_of == "nothing" else not first
+    needed = first or cors_of != "nothing"
     assert len(bare_app.response_middleware) == 1 + needed
+
+
+def _remove(response):
+    response.headers.pop("access-control-allow-origin", None)
+
+
+class OwnMiddleware(Sanic):
+    async def _run_response_middleware(self, *args, **kwargs):
+        response = await super()._run_response_middleware(*args, **kwargs)
+        _remove(response)
+        return response
+
+
+class OwnDispatch(Sanic):
+    async def dispatch(self, event, *args, context=None, **kwargs):
+        if event == "http.lifecycle.response":
+            _remove(context["response"])
+        return await super().dispatch(event, *args, context=context, **kwargs)
+
+
+class OwnRespond(Request):
+    async def respond(self, response=None, **_):
+        return self.stream.respond(response)  # without any middleware
+
+
+SIGNALS = {
+    "signal": "http.lifecycle.response",
+    "middleware signal": "http.middleware.after",
+    "any signal": "http.lifecycle.<name>",
+    "any middleware signal": "http.middleware.<name>",
+}
+CLASSES = {"middleware": OwnMiddleware, "dispatch": OwnDispatch}
+
+
+@pytest.mark.parametrize("of_the_route", (False, True))
+@pytest.mark.parametrize(
+    "way", (*SIGNALS, "other response", *CLASSES, "request")
+)
+def test_application_that_removes_the_header(way, of_the_route):
+    """Whatever sees a response with Sanic Extensions sees the headers too."""
+    app = CLASSES.get(way, Sanic)(
+        "app", request_class=OwnRespond if way == "request" else None
+    )
+    app.config.CORS_ORIGINS = "" if of_the_route else ORIGIN
+    # Else only handlers of the exact name are called, if there are some
+    app.config.TOUCHUP = not way.startswith(("any", "dispatch"))
+
+    async def signal(response=None, **_):
+        if response:
+            _remove(response)
+
+    if way in SIGNALS:
+        event = SIGNALS[way]
+        of_middleware = {"attach_to": "response"} if "middleware" in way else None
+        app.add_signal(signal, event, condition=of_middleware)
+    elif way == "other response":
+
+        @app.on_response
+        async def replace(request, response):
+            return text("")  # the middleware after this one does not run
+
+    async def handler(_):
+        return text("")
+
+    if of_the_route:
+        handler = cors(origin=ORIGIN)(handler)
+    app.add_route(handler, "/")
+
+    _, response = app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.status == 200
+    assert "access-control-allow-origin" not in response.headers
+
+
+async def _removed(request):
+    _remove(await request.respond(text("")))
+
+
+async def _removed_from_a_stream(request):
+    response = await request.respond(content_type="text/plain")
+    _remove(response)
+    await response.send("a")
+    await response.eof()
+
+
+async def _removed_in_a_task(request):
+    await create_task(_removed_from_a_stream(request))
+
+
+async def _removed_after_a_while(request):
+    response = await request.respond(text("a"))
+    send = request.stream.send
+    await sleep(0)
+    _remove(response)
+    await send(b"a", end_stream=True)
+
+
+async def _another_response(request):
+    await request.respond(text("a"))
+    request.reset_response()
+    return text("b")
+
+
+async def _another_response_with_headers(request):
+    await request.respond(text("a"))
+    request.reset_response()
+    return text("b", headers={"x-one": "1"})
+
+
+async def _another_stream(request):
+    await request.respond(text("a"))
+    request.reset_response()
+    response = await request.respond(content_type="text/plain")
+    await response.send("b")
+    await response.eof()
+
+
+async def _kept(request):
+    await request.respond(text(""))
+
+
+async def _kept_in_a_stream(request):
+    response = await request.respond(content_type="text/plain")
+    await response.send("a")
+    await response.eof()
+
+
+async def _changed(request):
+    response = await request.respond(text(""))
+    response.headers["access-control-allow-origin"] = "https://c.example"
+
+
+@BOTH
+@pytest.mark.parametrize("of_the_route", (False, True))
+@pytest.mark.parametrize(
+    "handler,expected",
+    (
+        (_removed, []),
+        (_removed_from_a_stream, []),
+        (_removed_in_a_task, []),
+        (_removed_after_a_while, []),
+        (_another_response, []),
+        (_another_response_with_headers, []),
+        (_another_stream, []),
+        (_kept, [ORIGIN]),
+        (_kept_in_a_stream, [ORIGIN]),
+        (_changed, ["https://c.example"]),
+    ),
+)
+def test_handler_that_responds_itself(
+    bare_app: Sanic, origins, of_the_route, handler, expected
+):
+    """request.respond() returns a response that has the headers."""
+    Extend(bare_app, cors_origins="https://b.example" if of_the_route else origins)
+
+    async def respond(request):
+        return await handler(request)
+
+    if of_the_route:
+        respond = cors(origin=origins)(respond)
+    bare_app.add_route(respond, "/", methods=["GET", "HEAD"])
+
+    for method in ("get", "head"):
+        _, response = bare_app.test_client.request(
+            "/", http_method=method, headers={"origin": ORIGIN}
+        )
+        assert response.status == 200
+        headers = response.headers
+        assert headers.get_list("access-control-allow-origin") == expected
+
+
+def test_handler_that_responds_itself_on_a_route_of_the_server(bare_app: Sanic):
+    """Only the server knows the policy of cors=."""
+    Extend(bare_app, cors_origins="https://b.example")
+
+    @bare_app.get("/", cors=CORS(origins=ORIGIN))
+    async def handler(request):
+        await request.respond(text(""))
+
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    headers = response.headers
+    assert headers.get_list("access-control-allow-origin") == [ORIGIN]
 
 
 LISTENERS = ("before_server_start", "after_server_start")

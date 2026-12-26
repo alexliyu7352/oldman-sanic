@@ -3,7 +3,10 @@
 Its policies are those of Sanic Extensions where an application has them
 (sanic_ext/extensions/http/cors.py), and else come from OLDMAN_SERVER_CORS_*
 variables. In both cases a handler may have written such headers as well: a
-browser refuses an answer that has two of them."""
+browser refuses an answer that has two of them.
+
+A response that a handler gets from request.respond() has the headers at once,
+as with Sanic Extensions: the handler may change them."""
 
 import sys
 
@@ -13,9 +16,16 @@ from importlib import import_module
 from typing import Any, NamedTuple, Optional
 
 from oldman_server import cors
+from oldman_server.http.constants import Stage
+from oldman_server.http.http1 import Http
 from oldman_server.request import Request
+from oldman_server.response import BaseHTTPResponse, ResponseStream
 
 NOTHING = {"origins": ()}
+# Request._response_middleware_started where the headers were added in Python
+DONE = "done"
+# The number of a policy that no server has: it adds nothing
+NONE = 0x7FFFFF
 
 
 class Policies(NamedTuple):
@@ -26,6 +36,10 @@ class Policies(NamedTuple):
     default: Optional[dict[str, Any]]
     # left_out(CORS(...), where): the values that cors=CORS(...) leaves out
     left_out: Callable[[cors.CORS, str], dict[str, Any]]
+    # add(request, response): adds the headers to a response that a handler
+    # sends itself, unless only the server knows them. None if a middleware
+    # does, or there are none
+    add: Optional[Callable[[Any, Any], bool]] = None
     # complete(request, response): adds the headers of the settings where only
     # a handler allows the origin
     complete: Optional[Callable[[Any, Any], None]] = None
@@ -39,6 +53,7 @@ class Handed(NamedTuple):
 
 
 _settings, _resolve, _compile = cors._settings, cors._resolve, cors.compile
+_response_headers = cors.CorsTable.response_headers
 _server_config: Any = {}
 _policies: Optional[Policies] = None  # of the application that is compiled
 
@@ -103,38 +118,80 @@ class Table(cors.CorsTable):
 
     def __init__(self, *args):
         super().__init__(*args)
-        _in_the_native_host()
+        _in_the_servers()
 
     def response_headers(self, code, origin):
         # The server in Python adds these to the response at once
-        lines = super().response_headers(code, origin)
-        request = Request._current.get(None)
-        response = request and request.stream and request.stream.response
-        if response:
-            _join(request, response, lines)
+        global _sending
+        http, _sending = _sending, None
+        request = http and http.fixed is None and http.request
+        if request and request._response_middleware_started is DONE:
+            return []
+        lines = _response_headers(self, code, origin)
+        if request and http.response:
+            _join(request, http.response, lines)
         return lines
 
 
-def _in_the_native_host() -> None:
-    """The native host adds its lines where Python no longer sees them. The
-    headers that a handler has written all pass here before."""
+_respond = Request.respond
+_sending: Optional[Http] = None  # the one that sends the head of a response
+_exchange = _done = None  # the native host's class for a request, and Done
+
+
+@wraps(_respond)
+async def respond(self, *args, **kwargs):
+    response = await _respond(self, *args, **kwargs)
+    policies = getattr(self.app, "_cors", None)
+    if (
+        policies
+        and policies.add
+        and self._response_middleware_started is not DONE
+        and isinstance(response, (BaseHTTPResponse, ResponseStream))
+        and policies.add(self, response)
+    ):
+        # Also for another response, after request.reset_response(): it has no
+        # headers, as with middleware, which runs once.
+        self._response_middleware_started = DONE
+        if _exchange and type(self.stream) is _exchange:
+            self.stream.__class__ = _done
+    return response
+
+
+def _in_the_servers() -> None:
+    """The headers that a handler has written pass here before the server adds
+    its own."""
+    global _exchange, _done
+    if hasattr(Http.send.fget, "__wrapped__"):
+        return
+    send = Http.send.fget
+
+    @wraps(send)
+    def noted(self):
+        # BaseHTTPResponse.send() reads this directly before the server
+        # calls Table.response_headers().
+        global _sending
+        if self.stage is Stage.HANDLER:
+            _sending = self
+        return send(self)
+
+    Http.send = property(noted)
+
     try:
         from oldman_server.native.host import _BufferedExchange
     except ImportError:
         return
-    encode = _BufferedExchange._encode_headers
-    if hasattr(encode, "__wrapped__"):
-        return
+    encode, slot = _BufferedExchange._encode_headers, _BufferedExchange.result
 
     @wraps(encode)
     def _encode_headers(self, response):
+        # The native host adds its lines where Python no longer sees them
         headers = response.headers
         if (
             "access-control-allow-origin" in headers
             or "access-control-allow-credentials" in headers
             or "access-control-expose-headers" in headers
         ):
-            request = Request._current.get(None)
+            request = self.request
             table = request and request.app._cors_table
             if table:
                 code = getattr(getattr(request.route, "extra", None), "cors_code", 0)
@@ -142,11 +199,28 @@ def _in_the_native_host() -> None:
                 _join(
                     request,
                     response,
-                    cors.CorsTable.response_headers(table, code, origin),
+                    _response_headers(table, code, origin),
                 )
         return encode(self, response)
 
+    class Done(_BufferedExchange):
+        """That of a request whose response has the headers already: every
+        answer names a policy that the host does not have."""
+
+        __slots__ = ()
+        _encode_headers = encode
+
+        def _cors_code(self):
+            return NONE
+
+        def _name_the_policy(self, answer):
+            status, body, headers, kind, length = (*answer, 0, len(answer[1]))[:5]
+            slot.__set__(self, (status, body, headers, kind | NONE << 8, length))
+
+        result = property(slot.__get__, _name_the_policy)
+
     _BufferedExchange._encode_headers = _encode_headers
+    _exchange, _done = _BufferedExchange, Done
 
 
 cors._settings, cors._resolve, cors.compile = _default, resolve, compile
@@ -154,3 +228,4 @@ cors.CorsTable = Table
 import_module("oldman_server.app").cors_compile = compile
 if host := sys.modules.get("oldman_server.native.host"):
     host.cors_compile = compile
+Request.respond = respond

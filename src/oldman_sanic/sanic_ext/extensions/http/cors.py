@@ -43,6 +43,12 @@ SETTINGS = {
     "max_age": "CORS_MAX_AGE",
 }
 REFUSED = CORS()  # stands for a policy that the server cannot express
+RESPONSE_SIGNALS = (
+    "http.lifecycle.response",
+    "http.middleware.after",
+    "http.middleware.*",  # with a parameter
+)
+RESPONSE_METHODS = ("dispatch", "_run_response_middleware")
 
 
 @dataclass(frozen=True)
@@ -67,12 +73,12 @@ def add_cors(app: Sanic) -> Callable[[], None]:
 
     - if the server cannot express one of the policies, such as a regular
       expression for the origins,
-    - if the application has response middleware that runs after this one: it
-      may remove the headers, or allow fewer origins,
+    - if something else of the application sees the responses, such as other
+      response middleware: it may remove the headers, or allow fewer origins,
     - if no origin is allowed, but the application may allow some itself. The
       other headers are added to such a response."""
     _setup_cors_settings(app)
-    app.on_response(_add_cors_headers)
+    app.on_response(_middleware)
     middleware = app.response_middleware[0]
 
     def finalize() -> None:
@@ -93,8 +99,8 @@ def add_cors(app: Sanic) -> Callable[[], None]:
             if each is not middleware
         ]
         if any(policies):
-            in_python = REFUSED in policies or any(
-                order > middleware.order for order in others
+            in_python = bool(
+                REFUSED in policies or others or _sees_responses(app)
             )
         else:
             in_python = _may_allow_itself(app) or any(
@@ -109,9 +115,16 @@ def add_cors(app: Sanic) -> Callable[[], None]:
         def left_out(own: CORS, where: str) -> dict[str, Any]:
             return _left_out(app, own, where)
 
+        def add(request: Request, response) -> bool:
+            route = _route(request)
+            if not default and not (route and vars(route.ctx._cors)):
+                return False  # it has those of the server, or none
+            return _add_headers(request, response)
+
         app._cors = Policies(
             default and (NOTHING if in_python else _values(default)),
             left_out,
+            None if in_python or not any(policies) else add,
             None if in_python else _complete,
         )
         for group, policy in groups:
@@ -120,6 +133,23 @@ def add_cors(app: Sanic) -> Callable[[], None]:
                     route.extra.cors = Handed(None if in_python else policy)
 
     return finalize
+
+
+def _sees_responses(app: Sanic) -> bool:
+    """Whether a signal handler or an overridden method may change a response
+    after the middleware of the extension, or keep that from running. (What
+    follows request.respond() needs nothing: see Policies.add.)"""
+    return (
+        any(
+            route.name in RESPONSE_SIGNALS
+            for route in app.signal_router.routes
+        )
+        or any(
+            getattr(type(app), name) is not getattr(Sanic, name)
+            for name in RESPONSE_METHODS
+        )
+        or (app.request_class or Request).respond is not Request.respond
+    )
 
 
 def _may_allow_itself(app: Sanic) -> bool:
@@ -285,10 +315,15 @@ def _route(request: Request):
         return None
 
 
-async def _add_cors_headers(request, response):
+async def _middleware(request, response):
+    _add_headers(request, response)
+
+
+def _add_headers(request, response) -> bool:
+    """False if only the server knows them."""
     route = _route(request)
     if route and _only_the_server_knows(route):
-        return
+        return False
 
     if _is_preflight(request) and not request.headers.get(
         REQUEST_METHOD_HEADER
@@ -302,6 +337,7 @@ async def _add_cors_headers(request, response):
         or ORIGIN_HEADER in response.headers  # the application allows it
     ):
         _add_other_headers(request, response, route)
+    return True
 
 
 def _complete(request, response) -> None:

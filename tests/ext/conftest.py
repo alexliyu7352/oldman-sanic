@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from oldman_server.touchup import TouchUp
 from sanic import Sanic
 
 from sanic_ext import Extend, Extension
@@ -25,6 +26,10 @@ def reset_globals():
     Extend.reset()
     Extension.reset()
     Sanic._app_registry.clear()
+    # The start of an application compiles the signals out that it does not
+    # use, for all applications of the process.
+    for (target, name), method in TouchUp._originals.items():
+        setattr(target, name, method)
 
 
 @pytest.fixture(autouse=True)
