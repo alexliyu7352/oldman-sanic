@@ -252,6 +252,7 @@ def body(
                     body_argument=body_argument,
                     allow_multiple=allow_multiple,
                     allow_coerce=allow_coerce,
+                    strict=not allow_coerce,
                 )
 
             retval = func(*handler_args, **handler_kwargs)

@@ -201,3 +201,16 @@ def test_validation_without_a_single_model(app: Sanic, caplog, content):
     with caplog.at_level(logging.WARNING):
         openapi.body(content, validate=True)
     assert "needs a body that is described with one class" in caplog.text
+
+
+@pytest.mark.parametrize("model", (Amount, PydanticAmount, MsgspecAmount))
+def test_validation_of_a_form(app: Sanic, model):
+    @app.post("/")
+    @openapi.body({FORM: model}, validate=True)
+    async def handler(_, body: model):
+        return json(body.n)
+
+    _, response = app.test_client.post("/", data={"n": "3"})
+    assert (response.status, response.json) == (200, 3)
+    _, response = app.test_client.post("/", data={"n": "x"})
+    assert response.status == 400
