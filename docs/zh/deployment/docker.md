@@ -152,5 +152,5 @@ docker compose up -d
 
 `http://localhost` 现在通过 nginx 响应。应用本身没有 `ports` 设置，只能通过 nginx 访问。TLS 的配置见 [nginx](nginx.md) 与 [Caddy](caddy.md)。
 
-<!-- source: en/deployment/docker.md @ 3f8ed543 -->
-<!-- from: guide/content/en/guide/deployment/docker.md, Sanic 25.12.1; not verified -->
+<!-- source: en/deployment/docker.md @ c4e13490 -->
+<!-- from: guide/content/en/guide/deployment/docker.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

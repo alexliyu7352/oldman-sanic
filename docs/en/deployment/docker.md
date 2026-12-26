@@ -152,4 +152,4 @@ docker compose up -d
 
 `http://localhost` now answers through nginx. The application has no `ports` of its own and can only be reached through it. For TLS, see [nginx](nginx.md) and [Caddy](caddy.md).
 
-<!-- from: guide/content/en/guide/deployment/docker.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/deployment/docker.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
