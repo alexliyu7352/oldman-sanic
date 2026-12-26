@@ -61,7 +61,7 @@ class OperationBuilder:
         self.responses = {}
         self._default = {}
         self._autodoc = None
-        self._exclude = False
+        self._exclude = None  # not said: as the blueprint
         self._allow_autodoc = True
         self._app: Optional[Sanic] = None
 
@@ -226,7 +226,6 @@ class SpecificationBuilder:
     _components: dict[str, Any]
     _servers: list[Server]
     _schemas: dict[type, Schema]  # references to the components
-    _excluded: dict[str, bool]  # by the name of a blueprint
     # _components: ComponentsBuilder
     # deliberately not included
     _singleton: Optional[SpecificationBuilder] = None
@@ -242,7 +241,6 @@ class SpecificationBuilder:
         instance._components = defaultdict(dict)
         instance._contact = None
         instance._description = None
-        instance._excluded = {}
         instance._external = None
         instance._license = None
         instance._paths = defaultdict(dict)

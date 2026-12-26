@@ -1,3 +1,5 @@
+import pytest
+
 from sanic import Blueprint, Request, Sanic, text
 from sanic.views import HTTPMethodView
 
@@ -87,3 +89,43 @@ def test_exclude_a_blueprint_before_it_has_routes(app: Sanic):
         app.blueprint(bp)
 
     assert set(get_spec(app)["paths"]) == {"/2/handler", "/2/view"}
+
+
+@pytest.mark.parametrize("registered", (False, True))
+def test_exclude_a_blueprint_but_for_one_handler(app: Sanic, registered):
+    bp = Blueprint("bp")
+
+    @bp.get("/one")
+    async def one(_): ...
+
+    @bp.get("/two")
+    async def two(_): ...
+
+    if registered:
+        app.blueprint(bp)
+    openapi.exclude(bp=bp)
+    openapi.exclude(False)(two)
+    if not registered:
+        app.blueprint(bp)
+
+    assert set(get_spec(app)["paths"]) == {"/two"}
+
+
+def test_exclude_a_blueprint_and_take_it_back(app: Sanic):
+    bp = Blueprint("bp")
+    openapi.exclude(bp=bp)
+    openapi.exclude(False, bp=bp)
+    bp.add_route(lambda _: ..., "/", name="handler")
+    app.blueprint(bp)
+
+    assert set(get_spec(app)["paths"]) == {"/"}
+
+
+def test_exclude_a_blueprint_of_another_application(app: Sanic):
+    """Even if both have the same name."""
+    openapi.exclude(bp=Blueprint("bp"))
+    bp = Blueprint("bp")
+    bp.add_route(lambda _: ..., "/", name="handler")
+    app.blueprint(bp)
+
+    assert set(get_spec(app)["paths"]) == {"/"}

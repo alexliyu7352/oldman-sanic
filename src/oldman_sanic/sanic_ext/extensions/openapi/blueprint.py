@@ -194,9 +194,13 @@ def blueprint_factory(config: Config):
                 operation = store[_handler]
                 blueprint_name = blueprints.get(route_name)
 
+                exclude = operation._exclude
+                if exclude is None and blueprint_name in app.blueprints:
+                    ctx = app.blueprints[blueprint_name].ctx
+                    exclude = getattr(ctx, "_openapi_exclude", False)
+
                 if (
-                    operation._exclude
-                    or specification._excluded.get(blueprint_name)
+                    exclude
                     or "openapi" in operation.tags
                     or blueprint_name == "openapi"
                 ):
