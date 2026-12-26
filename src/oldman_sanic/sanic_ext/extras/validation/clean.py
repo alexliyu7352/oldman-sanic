@@ -33,16 +33,27 @@ def keep_lists(
 ) -> dict[str, Any]:
     """The same for a model of msgspec, with the lists of all fields that take
     many values: its types never accept a single one, and no validator is
-    called before."""
+    called before. Only the text "null" stands for None there."""
     hints = get_type_hints(model)
     for name, alias in zip(
         model.__struct_fields__, model.__struct_encode_fields__
     ):
         hints.setdefault(alias, hints.get(name))
     return {
-        key: value if _takes_many(hints.get(key)) else _coerce(None, value)
+        key: value
+        if _takes_many(hint := hints.get(key)) and not _is_null(hint, value)
+        else _coerce(None, value)
         for key, value in data.items()
     }
+
+
+def _is_null(hint: Any, value: Any) -> bool:
+    return (
+        type(None) in get_args(hint)
+        and isinstance(value, list)
+        and len(value) == 1
+        and str(value[0]).lower() == "null"
+    )
 
 
 def _coerce(param_type: Optional[Type], value: Any) -> Any:

@@ -554,3 +554,26 @@ def test_validate_query_with_a_renamed_list(app):
     _, response = app.test_client.get("/search?myTags=a")
     assert response.status == 200
     assert response.json == ["a"]
+
+
+@pytest.mark.parametrize(
+    "query,expected",
+    (
+        ("ids=null&names=NULL", [None, None]),
+        ("ids=1&names=a", [[1], ["a"]]),
+        ("ids=1&ids=2&names=null&names=a", [[1, 2], ["null", "a"]]),
+    ),
+)
+def test_validate_query_with_null_for_a_list(app, query, expected):
+    class Search(Struct):
+        ids: Optional[list[int]]
+        names: Optional[list[str]]
+
+    @app.get("/search")
+    @validate(query=Search)
+    async def handler(_, query: Search):
+        return json([query.ids, query.names])
+
+    _, response = app.test_client.get(f"/search?{query}")
+    assert response.status == 200, response.text
+    assert response.json == expected

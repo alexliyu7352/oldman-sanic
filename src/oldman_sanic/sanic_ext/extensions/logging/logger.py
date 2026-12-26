@@ -4,12 +4,12 @@ import logging
 import pickle
 import sys
 
-from contextlib import suppress
 from logging import FileHandler, Handler, LogRecord, StreamHandler
 from logging.handlers import QueueHandler
 from queue import Empty, Full
 from signal import SIGINT, SIGTERM
 from signal import signal as signal_func
+from time import monotonic
 from typing import Any, Optional
 
 from oldman_server.logging.formatter import AutoFormatter
@@ -30,7 +30,8 @@ async def setup_logger(app: Sanic, *_):
         Logger(),
         {
             "queue": app.shared_ctx.logger_queue,
-            "config": pack_loggers(app.config.LOGGERS),
+            # Not "config", which app.m.restart() replaces
+            "loggers": pack_loggers(app.config.LOGGERS),
             "log_extra": AutoFormatter.LOG_EXTRA,
         },
         transient=True,
@@ -146,13 +147,13 @@ class Logger:
             name: [] for name in self.LOGGERS
         }
 
-    def __call__(self, queue, config, log_extra) -> None:
+    def __call__(self, queue, loggers, log_extra) -> None:
         signal_func(SIGINT, self.stop)
         signal_func(SIGTERM, self.stop)
 
         AutoFormatter.LOG_EXTRA = log_extra
         handlers: dict[int, Handler] = {}
-        for name, packed in config.items():
+        for name, packed in loggers.items():
             for number, data in packed:
                 if number not in handlers:
                     handlers[number] = unpack(data)
@@ -160,17 +161,24 @@ class Logger:
 
         while self.run:
             self.read(queue, 0.05)
-        # What the workers have logged until they stopped
-        while self.read(queue, 0.5):
+        # What the workers have logged until they stopped. After a restart they
+        # go on, and another process reads as well.
+        end = monotonic() + 10
+        while self.read(queue, 0.5) and monotonic() < end:
             ...
 
     def read(self, queue, timeout: float) -> bool:
-        with suppress(Empty):
+        try:
             name, ident, record = queue.get(timeout=timeout)
-            AutoFormatter.IDENT = ident  # the worker's
-            handle(record, self.loggers[name])
-            return True
-        return False
+        except Empty:
+            return False
+        except (EOFError, OSError):
+            # The process that has the queue is gone: everything is stopping
+            self.run = False
+            return False
+        AutoFormatter.IDENT = ident  # the worker's
+        handle(record, self.loggers[name])
+        return True
 
     def stop(self, *_):
         self.run = False

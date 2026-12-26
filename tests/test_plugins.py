@@ -1,6 +1,7 @@
 """Extensions made for Sanic, as they are: each requires Sanic's own package,
 so that one is installed as well and must not be the one that runs."""
 
+import contextlib
 import json
 import pickle
 import subprocess
@@ -583,3 +584,44 @@ async def boom(request, n):
     with serve(source, env=env) as server:
         assert server.request("/boom/3")[0] == 500
         assert "SENT RuntimeError boom" in server.output()
+
+
+RESTARTED = """
+import os
+from sanic import Sanic
+from sanic.log import logger
+from sanic.response import json
+
+app = Sanic("Restarted")
+app.config.LOGGING = True
+
+@app.get("/log/<number>")
+async def log(request, number):
+    logger.info("the handler has %s.", number)
+    return json(None)
+
+@app.get("/restart")
+async def restart(request):
+    request.app.m.restart(all_workers=True)
+    return json(None)
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ["PORT"]))
+"""
+
+
+@needs("sanic_ext")
+def test_logging_after_a_restart_of_all_processes(serve, env):
+    with serve(RESTARTED, env=env) as server:
+        server.get("/restart")
+        time.sleep(2)  # the previous logger ends once nothing is logged
+        end = time.monotonic() + 20
+        while True:
+            with contextlib.suppress(OSError):  # not serving yet
+                server.get("/log/more")
+                break
+            assert time.monotonic() < end, server.output()
+            time.sleep(0.1)
+        while "the handler has more." not in server.output():
+            assert time.monotonic() < end, server.output()
+            time.sleep(0.05)
