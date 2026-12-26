@@ -1094,6 +1094,8 @@ def test_policy_of_a_route_with_create_server(bare_app: Sanic, free_port):
     """The native host reads the policies before the extensions are set up."""
     bare_app.config.CORS_ORIGINS = ORIGIN
     bare_app.add_route(lambda _: text(""), "/", cors=CORS(max_age=9))
+    bare_app.add_fixed_response("/none", "", cors=False)
+    bare_app.add_fixed_response("/fixed", "", cors=CORS(max_age=9))
 
     async def main():
         server = await bare_app.create_server(
@@ -1103,12 +1105,18 @@ def test_policy_of_a_route_with_create_server(bare_app: Sanic, free_port):
         await server.before_start()
         await server.after_start()
         async with AsyncClient() as client:
-            response = await client.get(
-                f"http://127.0.0.1:{free_port}/", headers={"origin": ORIGIN}
-            )
+            responses = [
+                await client.get(
+                    f"http://127.0.0.1:{free_port}{path}",
+                    headers={"origin": ORIGIN},
+                )
+                for path in ("/", "/fixed", "/none")
+            ]
         server.close()
         await server.wait_closed()
-        return response
+        return [
+            response.headers.get("access-control-allow-origin")
+            for response in responses
+        ]
 
-    response = run(main())
-    assert response.headers["access-control-allow-origin"] == ORIGIN
+    assert run(main()) == [ORIGIN, ORIGIN, None]

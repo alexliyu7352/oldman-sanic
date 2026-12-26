@@ -95,6 +95,15 @@ def compile(app):
         # then, a policy that needs its settings allows nothing.
         if app.router.finalized:
             raise
+        if app._fixed_cors and app._cors_table is None:
+            # The native host keeps the numbers that these have now
+            fixed = {
+                path: 1 if option is False else number
+                for number, (path, option) in enumerate(
+                    app._fixed_cors.items(), 2
+                )
+            }
+            app._cors_table = Table([None] * (len(fixed) + 1), 0, False, fixed)
 
 
 def _join(request, response, lines) -> None:
