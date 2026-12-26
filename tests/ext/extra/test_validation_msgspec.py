@@ -540,3 +540,17 @@ def test_validate_combined_query_lax_body_strict(app):
         "/data", params={"page": "5"}, json={"count": "10"}
     )
     assert response.status == 400
+
+
+def test_validate_query_with_a_renamed_list(app):
+    class Search(Struct, rename="camel"):
+        my_tags: list[str]
+
+    @app.get("/search")
+    @validate(query=Search)
+    async def handler(_, query: Search):
+        return json(query.my_tags)
+
+    _, response = app.test_client.get("/search?myTags=a")
+    assert response.status == 200
+    assert response.json == ["a"]

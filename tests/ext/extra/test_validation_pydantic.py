@@ -1,4 +1,4 @@
-from typing import Any, List
+from typing import Any, List, Optional, Union
 from unittest import mock
 
 import pydantic
@@ -246,6 +246,53 @@ async def test_validate_with_aliased_fields():
     kwargs = await validate(query=Model)(dummy_handler)(request)
 
     assert kwargs["query"] == Model(AliasedField="a")
+
+
+class Bare(pydantic.BaseModel):
+    tags: list
+
+
+class Nullable(pydantic.BaseModel):
+    tags: Optional[list[str]] = None
+
+
+class Unique(pydantic.BaseModel):
+    tags: set[str]
+
+
+class Aliased(pydantic.BaseModel):
+    tags: list[str] = pydantic.Field(alias="Tags")
+
+
+class Choice(pydantic.BaseModel):
+    tags: list[str] = pydantic.Field(
+        validation_alias=pydantic.AliasChoices("t", "Tags")
+    )
+
+
+class OneOrMany(pydantic.BaseModel):
+    tags: Union[str, list[str]]
+
+
+@pytest.mark.parametrize(
+    "model,args,expected",
+    (
+        (Bare, {"tags": ["a"]}, ["a"]),
+        (Nullable, {"tags": ["a"]}, ["a"]),
+        (Nullable, {}, None),
+        (Unique, {"tags": ["a"]}, {"a"}),
+        (Aliased, {"Tags": ["a"]}, ["a"]),
+        (Choice, {"Tags": ["a"]}, ["a"]),
+        (OneOrMany, {"tags": ["a"]}, "a"),
+        (OneOrMany, {"tags": ["a", "b"]}, ["a", "b"]),
+    ),
+)
+async def test_a_list_with_a_single_value(model, args, expected):
+    """`?tags=a` for a field that takes many values, whatever its type is."""
+    request = mock.Mock(spec=Request, args=args)
+    kwargs = await validate(query=model)(dummy_handler)(request)
+
+    assert kwargs["query"].tags == expected
 
 
 class User(pydantic.BaseModel):
