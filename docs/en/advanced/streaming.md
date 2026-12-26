@@ -83,16 +83,15 @@ The `sanic.response.file_stream` function is useful when you want to send a larg
 A typical use case is streaming a video file.
 
 ```python
+from sanic.response import file_stream
+
 @app.route("/mp4")
 async def handler_file_stream(request):
-    return await response.file_stream(
+    return await file_stream(
         "/path/to/sample.mp4",
         chunk_size=1024,
-        mime_type="application/metalink4+xml",
-        headers={
-            "Content-Disposition": 'Attachment; filename="nicer_name.meta4"',
-            "Content-Type": "application/metalink4+xml",
-        },
+        mime_type="video/mp4",
+        headers={"Content-Disposition": 'Attachment; filename="nicer_name.mp4"'},
     )
 ```
 
