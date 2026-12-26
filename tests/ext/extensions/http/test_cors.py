@@ -612,6 +612,16 @@ def test_deprecated(bare_app: Sanic, name):
         Extend(bare_app, config={f"cors_{name}".upper(): False})
 
 
+def test_origin_in_capitals(bare_app: Sanic):
+    """A browser sends it in small letters. The expression has the middleware
+    of the extension add the headers."""
+    capitals = "https://A.Example"
+    Extend(bare_app, cors_origins=[capitals, compile("https://b[.]example$")])
+    bare_app.add_route(lambda _: text(""), "/")
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == ORIGIN
+
+
 @pytest.mark.parametrize("of", ("settings", "route", "nothing"))
 @pytest.mark.parametrize("automatic", (False, True))
 def test_without_automatic_options(bare_app: Sanic, of, automatic):

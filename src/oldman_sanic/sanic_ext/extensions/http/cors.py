@@ -515,7 +515,7 @@ def _parse_allow_origins(
     return tuple(
         pattern
         if isinstance(pattern, re.Pattern)
-        else re.compile(re.escape(pattern) + "$")
+        else re.compile(re.escape(pattern.lower()) + "$")
         for pattern in (origins or [])
     )
 
