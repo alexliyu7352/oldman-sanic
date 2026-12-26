@@ -31,6 +31,21 @@ def add_http_methods(
     )
 
 
+def _hosts(group):
+    if not group.requirements:
+        return [None]
+    return set(map(itemgetter("host"), group.requirements))
+
+
+def _route_name(group):
+    """That of the application's own route, not of one that was added here."""
+    names = [route.name for route in group]
+    for name in names:
+        if not name.endswith(("_head", "_trace")):
+            return name
+    return names[0]
+
+
 def add_auto_handlers(
     app: Sanic, auto_head: bool, auto_options: bool, auto_trace: bool
 ) -> None:
@@ -55,12 +70,8 @@ def add_auto_handlers(
     async def trace_handler(request, *args, **kwargs):
         cleaned_head = b""
         for line in request.head.split(b"\r\n"):
-            first_word, _ = line.split(b" ", 1)
-
-            if (
-                first_word.lower().replace(b":", b"").decode("utf-8")
-                not in request.app.config.TRACE_EXCLUDED_HEADERS
-            ):
+            name = line.split(b":", 1)[0].strip().lower().decode("utf-8")
+            if name not in request.app.config.TRACE_EXCLUDED_HEADERS:
                 cleaned_head += line + b"\r\n"
 
         message = "\r\n\r\n".join(
@@ -107,6 +118,9 @@ def add_auto_handlers(
                         uri=group.uri,
                         methods=["TRACE"],
                         strict_slashes=group.strict,
+                        name=f"{_route_name(group)}_trace",
+                        host=_hosts(group),
+                        unquote=group.unquote,
                     )
             app.finalize()
 
@@ -114,23 +128,10 @@ def add_auto_handlers(
             app.router.reset()
             for group in app.router.groups.values():
                 if "OPTIONS" not in group.methods:
-                    if not group.requirements:
-                        hosts = [None]
-                    else:
-                        hosts = set(
-                            map(itemgetter("host"), group.requirements)
-                        )
-
-                    try:
-                        base_route = next(
-                            r for r in group if not r.name.endswith("_head")
-                        )
-                    except StopIteration:
-                        base_route = group[0]
-
-                    name = f"{base_route.name}_options"
+                    route_name = _route_name(group)
+                    name = f"{route_name}_options"
                     handler = openapi.definition(
-                        summary=clean_route_name(base_route.name).title(),
+                        summary=clean_route_name(route_name).title(),
                         description="Retrieve OPTIONS details",
                     )(partial(options_handler, methods=group.methods))
                     handler.__auto_handler__ = True
@@ -140,7 +141,7 @@ def add_auto_handlers(
                         methods=["OPTIONS"],
                         strict_slashes=group.strict,
                         name=name,
-                        host=hosts,
+                        host=_hosts(group),
                         unquote=group.unquote,
                     )
             app.finalize()

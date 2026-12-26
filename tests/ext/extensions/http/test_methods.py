@@ -1,7 +1,9 @@
+import asyncio
+
 import pytest
 
 from sanic import Sanic
-from sanic.response import empty, text
+from sanic.response import empty, raw, text
 
 from sanic_ext.bootstrap import Extend
 
@@ -141,3 +143,55 @@ def test_unquote_add_route(app, unquote):
 
     _, response = app.test_client.get(r"/%E5%95%8A")
     assert response.text == value
+
+
+def test_auto_trace_of_several_routes(bare_app: Sanic):
+    Extend(bare_app, config={"http_auto_trace": True})
+
+    @bare_app.get("/one", name="one")
+    @bare_app.get("/two", name="two")
+    async def handler(_):
+        return text("...")
+
+    # An error at the start of a server, not only for the test client
+    names = []
+
+    @bare_app.after_server_start
+    async def note(app):
+        names.extend(route.name for route in app.router.routes)
+
+    for path in ("/one", "/two"):
+        request, response = bare_app.test_client.request(
+            path, http_method="trace", headers={"authorization": "secret"}
+        )
+        assert response.status == 200
+        assert response.body.startswith(f"TRACE {path} ".encode())
+        assert b"secret" not in response.body
+        _, response = bare_app.test_client.options(path)
+        assert response.status == 204
+    assert {"one", "one_trace", "one_options"} <= {
+        name.split(".", 1)[1] for name in names
+    }
+
+
+def test_trace_of_a_header_without_a_space(bare_app: Sanic):
+    Extend(bare_app, config={"http_auto_trace": True})
+
+    @bare_app.get("/")
+    async def handler(request):
+        reader, writer = await asyncio.open_connection(
+            "127.0.0.1", request.server_port
+        )
+        writer.write(
+            b"TRACE / HTTP/1.1\r\nhost:a\r\nx-one:1\r\ncookie:b=c\r\n"
+            b"connection:close\r\n\r\n"
+        )
+        answer = await reader.read()
+        writer.close()
+        return raw(answer)
+
+    _, response = bare_app.test_client.get("/")
+    head, body = response.body.split(b"\r\n\r\n", 1)
+    assert head.startswith(b"HTTP/1.1 200 ")
+    assert b"x-one:" in body
+    assert b"cookie" not in body
