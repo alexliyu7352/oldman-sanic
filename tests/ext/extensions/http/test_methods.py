@@ -65,6 +65,20 @@ def test_auto_trace(bare_app: Sanic):
     assert response.body.startswith(request.head)
 
 
+def test_auto_trace_of_a_route_with_parameters(bare_app: Sanic):
+    Extend(bare_app, config={"http_auto_trace": True})
+
+    @bare_app.get("/foo/<number:int>")
+    async def foo_handler(_, number: int):
+        return text("...")
+
+    request, response = bare_app.test_client.request(
+        "/foo/3", http_method="trace"
+    )
+    assert response.status == 200
+    assert response.body.startswith(request.head)
+
+
 def test_auto_head_with_vhosts(app: Sanic, get_docs):
     @app.get("/foo", host="one.com", name="one")
     async def foo_handler_one(_):
