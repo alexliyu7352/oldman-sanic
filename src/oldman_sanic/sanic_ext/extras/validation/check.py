@@ -12,6 +12,8 @@ from typing import (
     get_origin,
 )
 
+from sanic.utils import str_to_bool
+
 from sanic_ext.utils.typing import (
     UnionType,
     is_generic,
@@ -137,6 +139,8 @@ class Hint(NamedTuple):
         else:
             coerce_types = [self.coerce_type]
         for coerce_type in coerce_types:
+            if coerce_type is bool:
+                coerce_type = _to_bool
             try:
                 if isinstance(value, list):
                     value = [coerce_type(item) for item in value]
@@ -156,6 +160,11 @@ class Hint(NamedTuple):
         if is_optional(coerce_type):
             coerce_type = get_args(self.hint)[0]
         return coerce_type
+
+
+def _to_bool(value):
+    # For bool(), "false" is true.
+    return str_to_bool(value) if isinstance(value, str) else bool(value)
 
 
 def check_data(model, data, schema, allow_multiple=False, allow_coerce=False):

@@ -411,6 +411,61 @@ def test_validate_query(app):
     assert response.json["q"] == "Snoopy"
 
 
+@dataclass
+class Flag:
+    flag: bool
+
+
+@dataclass
+class MaybeFlag:
+    flag: Optional[bool] = None
+
+
+@dataclass
+class Flags:
+    flag: list[bool]
+
+
+@pytest.mark.parametrize("kind", ("query", "form"))
+@pytest.mark.parametrize(
+    "model,data,expected",
+    (
+        (Flag, "flag=true", True),
+        (Flag, "flag=1", True),
+        (Flag, "flag=on", True),
+        (Flag, "flag=false", False),
+        (Flag, "flag=0", False),
+        (Flag, "flag=No", False),
+        (Flag, "flag=perhaps", 400),
+        (MaybeFlag, "flag=true", True),
+        (MaybeFlag, "flag=false", False),
+        (MaybeFlag, "flag=perhaps", 400),
+        (MaybeFlag, "other=", None),
+        (Flags, "flag=false&flag=true", [False, True]),
+        (Flags, "flag=false", [False]),
+    ),
+)
+def test_validate_a_boolean_in_text(app, kind, model, data, expected):
+    @app.route("/", methods=["GET", "POST"])
+    @validate(**{kind: model})
+    async def handler(_, query=None, body=None):
+        return json((query or body).flag)
+
+    if kind == "query":
+        _, response = app.test_client.get(f"/?{data}")
+    else:
+        _, response = app.test_client.post(
+            "/",
+            data=data,
+            headers={"content-type": "application/x-www-form-urlencoded"},
+        )
+    if expected == 400:
+        assert response.status == 400
+    else:
+        assert response.status == 200
+        assert response.json is expected or response.json == expected
+
+
 def test_validate_without_the_optional_packages():
     program = """
 import sys
