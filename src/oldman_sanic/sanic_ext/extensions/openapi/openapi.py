@@ -93,24 +93,23 @@ def _content_or_component(content):
 
 
 def _model_of(content) -> Optional[type]:
-    """The class that a body is described with, if it is a single one."""
-    if isclass(content):
-        return content
-    if isinstance(content, definitions.Reference):
-        return content.model
-    if isinstance(content, definitions.MediaType):
-        return _model_of(content.fields["schema"])
+    """The class that a body is described with, if it is a single one for all
+    of its media types."""
     if isinstance(content, dict):
-        models = {
-            _model_of(
-                value["schema"]
-                if isinstance(value, dict) and "schema" in value
-                else value
-            )
-            for value in content.values()
-        }
+        models = {_class_of(value) for value in content.values()}
         return models.pop() if len(models) == 1 else None
-    return None
+    return _class_of(content)
+
+
+def _class_of(schema) -> Optional[type]:
+    if isinstance(schema, definitions.MediaType):
+        schema = schema.fields["schema"]
+    elif isinstance(schema, dict):
+        # Without a "schema" it is one itself: {"name": str}
+        schema = schema.get("schema")
+    if isinstance(schema, definitions.Reference):
+        return schema.model
+    return schema if isclass(schema) else None
 
 
 @overload

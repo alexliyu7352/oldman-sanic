@@ -59,8 +59,8 @@ def generate_schema(param):
     schema = make_schema({}, param)
     if not schema:
         logger.warning(
-            f"Requests are not validated with {param.__name__}: it is not a "
-            "dataclass, nor a model of attrs, msgspec or pydantic"
+            f"{param.__name__} cannot be used to validate requests: it is not "
+            "a dataclass, nor a model of attrs, msgspec or pydantic"
         )
     return schema
 

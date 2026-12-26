@@ -475,7 +475,7 @@ def test_a_model_that_cannot_be_validated(caplog):
         validate(json=Flag)
         assert not caplog.records
         validate(json=Plain)
-    assert "Requests are not validated with Plain" in caplog.text
+    assert "Plain cannot be used to validate requests" in caplog.text
 
 
 def test_validate_without_the_optional_packages():

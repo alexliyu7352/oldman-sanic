@@ -195,7 +195,16 @@ def test_validation_with_another_class_than_the_description(app: Sanic):
 
 
 @pytest.mark.parametrize(
-    "content", ({JSON: {"type": "object"}}, {JSON: Amount, FORM: UserProfile})
+    "content",
+    (
+        {JSON: {"type": "object"}},
+        {JSON: {"name": str}},
+        {JSON: {"amount": Amount}},
+        {JSON: {"schema": {"amount": Amount}}},
+        {JSON: MediaType({"amount": Amount})},
+        {JSON: [Amount]},
+        {JSON: Amount, FORM: UserProfile},
+    ),
 )
 def test_validation_without_a_single_model(app: Sanic, caplog, content):
     with caplog.at_level(logging.WARNING):
