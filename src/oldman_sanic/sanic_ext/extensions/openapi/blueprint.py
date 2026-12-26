@@ -164,7 +164,7 @@ def blueprint_factory(config: Config):
             # Methods
             # --------------------------------------------------------------- #
 
-            excluded = False
+            described = set()
             for method, _handler in [
                 *method_handlers,
                 *_automatic(app, method_handlers, methods[uri]),
@@ -173,7 +173,15 @@ def blueprint_factory(config: Config):
                     (method == "OPTIONS" and app.config.OAS_IGNORE_OPTIONS)
                     or (method == "HEAD" and app.config.OAS_IGNORE_HEAD)
                     or method == "TRACE"
-                    or (excluded and _handler is _by_the_server)
+                    or (
+                        _handler is _by_the_server
+                        # The handler of GET answers HEAD
+                        and (
+                            "GET" not in described
+                            if method == "HEAD"
+                            else not described
+                        )
+                    )
                 ):
                     continue
 
@@ -204,8 +212,8 @@ def blueprint_factory(config: Config):
                     or "openapi" in operation.tags
                     or blueprint_name == "openapi"
                 ):
-                    excluded = True
                     continue
+                described.add(method)
 
                 # One for each path and method. The same handler there again
                 # is on another host, which is added to it.

@@ -4,6 +4,7 @@ import pytest
 
 from sanic import Blueprint, Sanic
 from sanic.response import empty, raw, text
+from sanic.views import HTTPMethodView
 
 from sanic_ext import openapi
 from sanic_ext.bootstrap import Extend
@@ -244,6 +245,20 @@ def test_described(bare_app: Sanic):
     @blueprint.websocket("/feed")
     async def feed(request, ws): ...
 
+    class Things(HTTPMethodView):
+        async def get(self, _): ...
+
+        @openapi.exclude()
+        async def delete(self, _): ...
+
+    class Hidden(HTTPMethodView):
+        @openapi.exclude()
+        async def get(self, _): ...
+
+        async def post(self, _): ...
+
+    blueprint.add_route(Things.as_view(), "/things")
+    blueprint.add_route(Hidden.as_view(), "/post")
     bare_app.blueprint(blueprint)
     _, response = bare_app.test_client.get("/docs/openapi.json")
     paths = response.json["paths"]
@@ -251,6 +266,8 @@ def test_described(bare_app: Sanic):
         "/{number}": {"get", "head", "options", "post"},
         "/own": {"options", "post"},
         "/feed": {"get"},
+        "/things": {"get", "head", "options"},
+        "/post": {"options", "post"},
     }
     head = paths["/{number}"]["head"]
     assert head["description"] == "Retrieve HEAD details"
