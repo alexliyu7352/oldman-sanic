@@ -40,6 +40,19 @@ class PublishedPageTest(unittest.TestCase):
         self.assertIn('editUrl: "https://github.com/alexliyu7352/oldman-sanic/edit/main/docs/en/users/a.md"', head)
         self.assertEqual("First [b](/docs/users/a).\n\n## Two\n", rest)
 
+    def test_the_description_is_the_first_paragraph_of_text(self) -> None:
+        for first in (
+            "```python\nx = 1\n\ny = 2\n```",
+            "~~~\na\n\nb\n~~~",
+            "> [!TIP]\n> a\n>\n> b",
+            "- a\n\n  ```css\n  a: b\n\n  c: d\n  ```",
+            "| a |\n|---|",
+            "![a](https://e.com/a.png)",
+        ):
+            with self.subTest(first):
+                page = stager.published("a.md", pages(a=f"# a\n\n{first}\n\nIts _own_ `text_`, *the*\n**first** `_one_`.\n\nMore.\n"), ENGLISH)
+                self.assertIn('\ndescription: "Its own text_, the first _one_."\n', page)
+
     def test_links_name_the_published_address(self) -> None:
         text = "# a\n\n[1](b.md#x) [2](../README.md) [3](README.md) [4](https://e.com/x.md) [5](#x) `[6](b.md)`\n\n```md\n[7](b.md)\n```\n"
         self.assertEqual(

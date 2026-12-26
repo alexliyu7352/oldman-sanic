@@ -88,7 +88,9 @@ ASIDES = {"NOTE": "note", "TIP": "tip", "WARNING": "caution", "CAUTION": "danger
 #: checked. `not verified` puts a note at the top of the page; anything else does not.
 NOT_VERIFIED = re.compile(r"^<!-- from: .+; not verified -->$", re.MULTILINE)
 #: What a page's description leaves out: link targets, and the marks of code and emphasis.
-MARKUP = re.compile(r"\]\([^)]*\)|[\[`*]")
+MARKUP = re.compile(r"\]\([^)]*\)|[\[`*]|(?<![\w`])_(?=[^\W_])|(?<=[^\W_])_(?![\w`])")
+#: A block of code or a notice, from its first line to its last.
+BLOCK = re.compile(r"^ *(```|~~~|:::).*\n(?:.*\n)*? *\1 *$", re.MULTILINE)
 
 
 def source_files(language: str) -> dict[str, Path]:
@@ -207,9 +209,9 @@ def with_asides(text: str) -> str:
 
 
 def description_of(text: str) -> str:
-    """The first paragraph below the title, for search engines."""
-    for block in text.split("\n\n"):
-        if re.match(r"[^\s#>|`~<:-]", block := block.strip()):
+    """The first paragraph of the page itself, not of its code or its notices, for search engines."""
+    for block in BLOCK.sub("", text).split("\n\n"):
+        if re.match(r"[^\s#>|`~<:!-]", block := block.strip()):
             plain = " ".join(MARKUP.sub("", block).split())
             return plain if len(plain) <= 160 else f"{plain[:159].rstrip()}…"
     return ""
