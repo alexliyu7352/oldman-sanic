@@ -314,12 +314,41 @@ def test_options_has_a_route(bare_app: Sanic):
         ["elsewhere", "elsewhere"],
         origin,
     )
-    # The route itself still has the middleware of the blueprint
-    _, response = bare_app.test_client.post(
-        "/things/1", headers={"host": "a.example"}
-    )
-    assert response.status == 200
-    assert response.headers["x-things"] == "1"
+
+
+def test_options_changes_nothing_for_the_route(bare_app: Sanic):
+    """The middleware of its blueprint still runs for the next requests."""
+    Extend(bare_app)
+    blueprint = Blueprint("things")
+
+    @blueprint.on_response
+    async def of_the_blueprint(_, response):
+        response.headers["x-things"] = "1"
+
+    @blueprint.get("/thing")
+    async def thing(_):
+        return text("")
+
+    @bare_app.get("/")
+    async def ask(request):
+        answers = b""
+        for method in ("OPTIONS", "GET"):
+            reader, writer = await asyncio.open_connection(
+                "127.0.0.1", request.server_port
+            )
+            writer.write(
+                f"{method} /thing HTTP/1.1\r\nhost: a\r\n"
+                "connection: close\r\n\r\n".encode()
+            )
+            answers += await reader.read()
+            writer.close()
+        return raw(answers)
+
+    bare_app.blueprint(blueprint)
+    _, response = bare_app.test_client.get("/")
+    options, get = response.body.split(b"HTTP/1.1 ")[1:]
+    assert options.startswith(b"204") and b"x-things" not in options
+    assert get.startswith(b"200") and b"x-things: 1" in get
 
 
 def test_described(bare_app: Sanic):
