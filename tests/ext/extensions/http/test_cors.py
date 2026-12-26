@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from oldman_server import CORS
 from sanic import Blueprint, Request, Sanic, text
+from sanic.exceptions import Forbidden
 from sanic_testing.reusable import ReusableClient
 
 from sanic_ext import Extend, cors
@@ -409,6 +410,42 @@ SIGNALS = {
     "any middleware signal": "http.middleware.<name>",
 }
 CLASSES = {"middleware": OwnMiddleware, "dispatch": OwnDispatch}
+
+
+def test_signal_handler_before_the_middleware(bare_app: Sanic):
+    """The middleware of the extension does not run after an error in it."""
+    bare_app.config.CORS_ORIGINS = ORIGIN
+    called = []
+
+    @bare_app.signal(
+        "http.middleware.before", condition={"attach_to": "response"}
+    )
+    async def refuse(**_):
+        called.append(True)
+        raise Forbidden
+
+    bare_app.add_route(lambda _: text(""), "/")
+    _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert called
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_method_that_is_replaced_in_the_class(monkeypatch):
+    run = Sanic._run_response_middleware
+
+    async def replaced(self, *args, **kwargs):
+        response = await run(self, *args, **kwargs)
+        _remove(response)
+        return response
+
+    monkeypatch.setattr(Sanic, "_run_response_middleware", replaced)
+    app = Sanic("app")
+    app.config.CORS_ORIGINS = ORIGIN
+    app.config.TOUCHUP = False
+    app.add_route(lambda _: text(""), "/")
+    _, response = app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.status == 200
+    assert "access-control-allow-origin" not in response.headers
 
 
 @pytest.mark.parametrize("of_the_route", (False, True))

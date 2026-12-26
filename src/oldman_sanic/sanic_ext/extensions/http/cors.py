@@ -7,6 +7,7 @@ from itertools import chain
 from types import SimpleNamespace
 from typing import Any, Optional, Union
 
+from oldman_server import OldmanServer
 from oldman_server.cors import _UNSET, CORS, DEFAULT_METHODS
 from oldman_server.cors import _policy as check
 from sanic import HTTPResponse, Request, Sanic
@@ -45,6 +46,7 @@ SETTINGS = {
 REFUSED = CORS()  # stands for a policy that the server cannot express
 RESPONSE_SIGNALS = (
     "http.lifecycle.response",
+    "http.middleware.before",
     "http.middleware.after",
     "http.middleware.*",  # with a parameter
 )
@@ -145,7 +147,7 @@ def _sees_responses(app: Sanic) -> bool:
             for route in app.signal_router.routes
         )
         or any(
-            getattr(type(app), name) is not getattr(Sanic, name)
+            getattr(type(app), name) is not getattr(OldmanServer, name)
             for name in RESPONSE_METHODS
         )
         or (app.request_class or Request).respond is not Request.respond

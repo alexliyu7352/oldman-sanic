@@ -80,7 +80,7 @@ If a handler or a middleware writes `Access-Control-Allow-Origin` itself, for an
 In the following cases a middleware written in Python adds the headers of the whole application, as in Sanic Extensions. Each request takes more time, and preflight requests pass through the middleware of the application. Routes with [`cors=`](#cors-the-interface-of-oldman-server) are not concerned: the server adds their headers in any case, and after all middleware.
 
 - The application has other response middleware, which may remove the headers or allow fewer origins.
-- It sees the responses in another way: it has a handler for the signal `http.lifecycle.response` or `http.middleware.after`, a class of its own that overrides `dispatch()` or the method of `Sanic` that runs the response middleware, or a request class that overrides `respond()`.
+- It sees the responses in another way: it has a handler for the signal `http.lifecycle.response`, `http.middleware.before` or `http.middleware.after`, a class of its own that overrides `dispatch()` or the method of `Sanic` that runs the response middleware, or a request class that overrides `respond()`.
 - A regular expression as an origin. It has to match the beginning of the origin, so end it with `$`. Subdomains do not need one: see `cors=` below.
 - An origin that is not of the form `scheme://host[:port]`, such as `"null"`.
 - Every origin (`"*"`) on a route with `supports_credentials=True`, and `"*"` in `CORS_METHODS` or `CORS_EXPOSE_HEADERS` together with credentials.
