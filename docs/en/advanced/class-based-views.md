@@ -55,7 +55,7 @@ app.add_route(FooBar.as_view(), "/foobar")
 
 ## Defining a view
 
-A class-based view should subclass `sanic.views.HTTPMethodView`. You can then implement class methods with the name of the corresponding HTTP method. If a request is received that has no defined method, a `405: Method not allowed` response will be generated.
+A class-based view should subclass [`sanic.views.HTTPMethodView`](https://sanic.dev/api/sanic.views.html). You can then implement class methods with the name of the corresponding HTTP method. If a request is received that has no defined method, a `405: Method not allowed` response will be generated.
 
 To register a class-based view on an endpoint, the `app.add_route` method is used. The first argument should be the defined class with the method `as_view` invoked, and the second should be the URL endpoint.
 

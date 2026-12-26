@@ -4,7 +4,7 @@ See API docs: [sanic.app](https://sanic.dev/api/sanic.app.html)
 
 ## Instance
 
-The most basic building block is the `sanic.app.Sanic` instance. It is not required, but the custom is to instantiate this in a file called `server.py`.
+The most basic building block is the [`sanic.app.Sanic`](https://sanic.dev/api/sanic.app.html) instance. It is not required, but the custom is to instantiate this in a file called `server.py`.
 
 ```python
 # /path/to/server.py
@@ -51,7 +51,7 @@ from sanic import Sanic
 app = Sanic.get_app("my_awesome_server")
 ```
 
-If you call `Sanic.get_app("non-existing")` on an app that does not exist, it will raise `sanic.exceptions.SanicException` by default. You can, instead, force the method to return a new instance of Sanic with that name.
+If you call `Sanic.get_app("non-existing")` on an app that does not exist, it will raise [`sanic.exceptions.SanicException`](https://sanic.dev/api/sanic.exceptions.html) by default. You can, instead, force the method to return a new instance of Sanic with that name.
 
 ```python
 app = Sanic.get_app(
@@ -97,7 +97,7 @@ There is much [more detail about configuration](../running/configuration.md) lat
 
 ## Factory pattern
 
-Many of the examples in these docs will show the instantiation of the `sanic.app.Sanic` instance in a file called `server.py` in the "global scope" (i.e. not inside a function). This is a common pattern for very simple "hello world" style applications, but it is often beneficial to use a factory pattern instead.
+Many of the examples in these docs will show the instantiation of the [`sanic.app.Sanic`](https://sanic.dev/api/sanic.app.html) instance in a file called `server.py` in the "global scope" (i.e. not inside a function). This is a common pattern for very simple "hello world" style applications, but it is often beneficial to use a factory pattern instead.
 
 A "factory" is just a function that returns an instance of the object you want to use. This allows you to abstract the instantiation of the object, but also may make it easier to isolate the application instance.
 
@@ -132,7 +132,7 @@ For complete details, see the [API docs](https://sanic.dev/api/sanic.app.html).
 
 This simplest form of custom configuration would be to pass your own object directly into that Sanic application instance
 
-If you create a custom configuration object, it is *highly* recommended that you subclass the `sanic.config.Config` option to inherit its behavior. You could use this option for adding properties, or your own set of custom logic.
+If you create a custom configuration object, it is *highly* recommended that you subclass the [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html) option to inherit its behavior. You could use this option for adding properties, or your own set of custom logic.
 
 *Added in v21.6*
 
@@ -281,12 +281,12 @@ sanic.app.Sanic[sanic.config.Config, types.SimpleNamespace]
 
 It refers to two generic types:
 
-1. The first is the type of the configuration object. It defaults to `sanic.config.Config`, but can be any subclass of that.
+1. The first is the type of the configuration object. It defaults to [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html), but can be any subclass of that.
 2. The second is the type of the application context. It defaults to [`SimpleNamespace()`](https://docs.python.org/3/library/types.html#types.SimpleNamespace), but can be **any object** as show above.
 
 Let's look at some examples of how the type will change.
 
-Consider this example where we pass a custom subclass of `sanic.config.Config` and a custom context object.
+Consider this example where we pass a custom subclass of [`sanic.config.Config`](https://sanic.dev/api/sanic.config.html) and a custom context object.
 
 ```python
 from sanic import Sanic

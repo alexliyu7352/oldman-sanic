@@ -344,7 +344,6 @@ If using a `Response` object, you should not pass any other arguments.
 ```
 
 Do not forget to use `add_security_scheme`. See [security](openapi-security.md) for more details.
-``
 
 ## Integration with Pydantic
 

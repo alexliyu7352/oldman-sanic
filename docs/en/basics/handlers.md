@@ -2,7 +2,7 @@
 
 The next important building block are your _handlers_. These are also sometimes called "views".
 
-In Sanic, a handler is any callable that takes at least a `sanic.request.Request` instance as an argument, and returns either an `sanic.response.HTTPResponse` instance, or a coroutine that does the same.
+In Sanic, a handler is any callable that takes at least a [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) instance as an argument, and returns either an [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) instance, or a coroutine that does the same.
 
 Huh? 😕
 
@@ -20,7 +20,7 @@ async def i_am_ALSO_a_handler(request):
 
 Two more important items to note:
 
-1. You almost *never* will want to use `sanic.response.HTTPresponse` directly. It is much simpler to use one of the [convenience methods](response.md#methods).
+1. You almost *never* will want to use [`sanic.response.HTTPresponse`](https://sanic.dev/api/sanic.response.html) directly. It is much simpler to use one of the [convenience methods](response.md#methods).
 
     - `from sanic import json`
     - `from sanic import html`

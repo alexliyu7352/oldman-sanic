@@ -2,9 +2,9 @@
 
 See API docs: [sanic.request](https://sanic.dev/api/sanic.request.html)
 
-The `sanic.request.Request` instance contains **a lot** of helpful information available on its parameters. Refer to the [API documentation](https://sanic.readthedocs.io/) for full details.
+The [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) instance contains **a lot** of helpful information available on its parameters. Refer to the [API documentation](https://sanic.readthedocs.io/) for full details.
 
-As we saw in the section on [handlers](handlers.md), the first argument in a route handler is usually the `sanic.request.Request` object. Because Sanic is an async framework, the handler will run inside of a [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) and will be scheduled by the event loop. This means that the handler will be executed in an isolated context and the request object will be unique to that handler's task.
+As we saw in the section on [handlers](handlers.md), the first argument in a route handler is usually the [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) object. Because Sanic is an async framework, the handler will run inside of a [`asyncio.Task`](https://docs.python.org/3/library/asyncio-task.html#asyncio.Task) and will be scheduled by the event loop. This means that the handler will be executed in an isolated context and the request object will be unique to that handler's task.
 
 By convention, the argument is named `request`, but you can name it whatever you want. The name of the argument is not important. Both of the following handlers are valid.
 
@@ -186,7 +186,7 @@ request.conn_info.ctx.foo=3
 
 ### Custom Request Objects
 
-As discussed in [application customization](app.md#custom-requests), you can create a subclass of `sanic.request.Request` to add additional functionality to the request object. This is useful for adding additional attributes or methods that are specific to your application.
+As discussed in [application customization](app.md#custom-requests), you can create a subclass of [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) to add additional functionality to the request object. This is useful for adding additional attributes or methods that are specific to your application.
 
 For example, imagine your application sends a custom header that contains a user ID. You can create a custom request object that will parse that header and store the user ID for you.
 
@@ -215,7 +215,7 @@ By default, the request context (`request.ctx`) is a [`Simplenamespace`](https:/
 
 To help with this, you can create a custom request context object that will be used instead of the default `SimpleNamespace`. This allows you to add type hints to the context object and have them be available in your IDE.
 
-Start by subclassing the `sanic.request.Request` class to create a custom request type. Then, you will need to add a `make_context()` method that returns an instance of your custom context object. *NOTE: the `make_context` method should be a static method.*
+Start by subclassing the [`sanic.request.Request`](https://sanic.dev/api/sanic.request.html) class to create a custom request type. Then, you will need to add a `make_context()` method that returns an instance of your custom context object. *NOTE: the `make_context` method should be a static method.*
 
 ```python
 from sanic import Sanic, Request

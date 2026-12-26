@@ -3,10 +3,10 @@
 All [handlers](handlers.md) *usually* return a response object, and [middleware](middleware.md) may optionally return a response object.
 
 To clarify that statement:
-- unless the handler is a streaming endpoint handling its own pattern for sending bytes to the client, the return value must be an instance of `sanic.response.HTTPResponse` (to learn more about this exception see [streaming responses](../advanced/streaming.md#response-streaming)). In **most** use cases, you will need to return a response.
+- unless the handler is a streaming endpoint handling its own pattern for sending bytes to the client, the return value must be an instance of [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) (to learn more about this exception see [streaming responses](../advanced/streaming.md#response-streaming)). In **most** use cases, you will need to return a response.
 - if a middleware does return a response object, that will be used instead of whatever the handler would do (see [middleware](middleware.md) to learn more).
 
-A most basic handler would look like the following. The `sanic.response.HTTPResponse` object will allow you to set the status, body, and headers to be returned to the client.
+A most basic handler would look like the following. The [`sanic.response.HTTPResponse`](https://sanic.dev/api/sanic.response.html) object will allow you to set the status, body, and headers to be returned to the client.
 
 ```python
 from sanic import HTTPResponse, Sanic
@@ -176,7 +176,7 @@ async def create_new(request):
 
 ## Returning JSON data
 
-Starting in v22.12, When you use the `sanic.json` convenience method, it will return a subclass of `HTTPResponse` called `sanic.response.types.JSONResponse`. This object will
+Starting in v22.12, When you use the `sanic.json` convenience method, it will return a subclass of `HTTPResponse` called [`sanic.response.types.JSONResponse`](https://sanic.dev/api/sanic.response.html). This object will
 have several convenient methods available to modify common JSON body.
 
 ```python
