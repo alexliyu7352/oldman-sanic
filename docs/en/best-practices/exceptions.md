@@ -1,6 +1,6 @@
 # Exceptions
 
-## Using Sanic exceptions
+## Using the built-in exceptions
 
 To stop a handler and answer with a status code, raise a `SanicException`. The framework builds the error response.
 

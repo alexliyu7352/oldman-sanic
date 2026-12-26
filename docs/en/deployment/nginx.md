@@ -2,7 +2,7 @@
 
 nginx stands between the internet and the application. It does what oldman-sanic does not, TLS and HTTP/2, and it can serve several sites on one address and the static files. In this example the application listens on 127.0.0.1:8001 only, and nginx serves it as `https://example.com`.
 
-## Proxied Sanic app
+## The application
 
 ```python
 from sanic import Sanic

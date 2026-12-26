@@ -31,7 +31,7 @@ def create_app():
     return app
 ```
 
-If the factory needs arguments, start the server from Python with an `AppLoader`. Each [worker process](manager.md#how-sanic-server-starts-processes) creates the application for itself, and the `AppLoader` tells it how. It takes a callable that returns the application.
+If the factory needs arguments, start the server from Python with an `AppLoader`. Each [worker process](manager.md#how-processes-are-started) creates the application for itself, and the `AppLoader` tells it how. It takes a callable that returns the application.
 
 ```python
 import sys

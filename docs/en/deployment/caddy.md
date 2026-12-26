@@ -4,7 +4,7 @@
 
 Most package managers have Caddy, under the name `caddy`.
 
-## Proxied Sanic app
+## The application
 
 ```python
 from sanic import Sanic

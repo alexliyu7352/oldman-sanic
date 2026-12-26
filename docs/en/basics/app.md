@@ -1,4 +1,4 @@
-# Sanic Application
+# Application
 
 ## Instance
 
@@ -141,7 +141,7 @@ class MyConfig(Config):
 app = Sanic(..., config=MyConfig())
 ```
 
-A useful example of this feature would be if you wanted to use a config file in a form that differs from what is [supported](../running/configuration.md#using-sanicupdate_config).
+A useful example of this feature would be if you wanted to use a config file in a form that differs from what is [supported](../running/configuration.md#using-appupdate_config).
 
 ```python
 from typing import Any, Dict

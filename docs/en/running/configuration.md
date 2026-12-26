@@ -55,7 +55,7 @@ An empty prefix switches the loading off.
 app = Sanic(__name__, env_prefix="")
 ```
 
-### Using Sanic.update_config
+### Using `app.update_config`
 
 `app.update_config()` takes settings from a file, a dictionary, a class or another object.
 

@@ -14,7 +14,7 @@ flowchart TD
 
 The manager runs two kinds of processes: server processes, which answer requests, and others. In this documentation, "worker" and "worker process" mean a server process.
 
-## How Sanic Server starts processes
+## How processes are started
 
 Processes are started with Python's method [spawn](https://docs.python.org/3/library/multiprocessing.html#contexts-and-start-methods): each one is a new Python that imports your application again. A script that starts the server itself therefore has to do so inside of a name-main block, so that only the main process does it.
 
@@ -286,7 +286,7 @@ if __name__ == "__main__":
     Sanic.serve_single()
 ```
 
-## Sanic and multiprocessing
+## The manager and multiprocessing
 
 The manager uses Python's [`multiprocessing`](https://docs.python.org/3/library/multiprocessing.html) and sets its start method. Your application should not set it too.
 
@@ -294,7 +294,7 @@ The manager uses Python's [`multiprocessing`](https://docs.python.org/3/library/
 
 Python can start a process in three ways: `fork`, `spawn` and `forkserver`. `fork` copies the running process with its memory. `spawn` starts a new Python, which imports the application again. `spawn` is the only one on Windows and the safest one on Linux, because a copy can contain locks and connections that were in use. The [Python documentation](https://docs.python.org/3/library/multiprocessing.html#contexts-and-start-methods) explains the differences.
 
-### Sanic and start methods
+### The manager's start method
 
 The manager uses `spawn`. To use `fork` on Linux or macOS, set it at the top of your application, before other imports:
 

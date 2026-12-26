@@ -54,7 +54,7 @@ Some important points to note:
 - In **debug** mode, log lines carry the time only, without the date and the time zone.
 - The logs are colored when they are written to a terminal. If you are running in Docker with docker-compose, you may need to set `tty: true` in your `docker-compose.yml` file to see the colors.
 
-## Sanic's loggers
+## The loggers
 
 There are five loggers, with the names that Sanic uses:
 
@@ -140,7 +140,7 @@ A default logging configuration is used when you do not provide your own. It is 
 }
 ```
 
-## Changing Sanic loggers
+## Changing the loggers
 
 To use your own configuration, pass it as `log_config` when you create the application, or call `logging.config.dictConfig` after you have created it. A call made before is overwritten by the defaults.
 
