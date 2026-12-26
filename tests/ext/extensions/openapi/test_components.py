@@ -1,7 +1,10 @@
+from dataclasses import dataclass, field, make_dataclass
+from typing import Optional
 from uuid import UUID
 
 import pytest
 
+from attrs import define
 from sanic import Sanic
 
 from sanic_ext import openapi
@@ -44,3 +47,77 @@ def test_a_component_that_is_not_a_class(app: Sanic, obj, field, expected):
     openapi.component(obj, name="it", field=field)
 
     assert get_spec(app)["components"] == {field: {"it": expected}}
+
+
+@dataclass
+class Place:
+    x: int
+
+
+@define
+class Tag:
+    name: str
+
+
+@dataclass
+class Person:
+    name: str
+    home: Place
+    work: Optional[Place]
+    seen: list[Place]
+    named: dict[str, Place]
+    tag: Tag
+    born: Place = field(metadata={"openapi": {"description": "Where"}})
+
+
+def test_components_in_a_component(app: Sanic):
+    openapi.component(Place)
+    openapi.component(Person)
+
+    @app.post("/")
+    @openapi.body({"application/json": Person})
+    @openapi.response(200, {"application/json": list[Place]})
+    async def handler(_): ...
+
+    spec = get_spec(app)
+    place = {"$ref": "#/components/schemas/Place"}
+    schemas = spec["components"]["schemas"]
+    assert set(schemas) == {"Place", "Person"}
+    assert schemas["Place"]["properties"]["x"]["type"] == "integer"
+    properties = schemas["Person"]["properties"]
+    assert properties["home"] == place
+    assert properties["work"] == {
+        "allOf": [place],
+        "nullable": True,
+        "title": "Work",
+    }
+    assert properties["seen"]["items"] == place
+    assert properties["named"]["additionalProperties"] == place
+    assert properties["tag"]["properties"]["name"]["type"] == "string"
+    assert properties["born"] == {
+        "allOf": [place],
+        "description": "Where",
+        "title": "Born",
+    }
+
+    operation = spec["paths"]["/"]["post"]
+    assert operation["requestBody"]["content"]["application/json"] == {
+        "schema": {"$ref": "#/components/schemas/Person"}
+    }
+    assert operation["responses"]["200"]["content"]["application/json"] == {
+        "schema": {"type": "array", "items": place}
+    }
+
+
+def test_two_classes_with_the_name_of_a_component(app: Sanic):
+    other = make_dataclass("Place", [("street", str)])
+    openapi.component(Place)
+    openapi.component(other)
+
+    @app.post("/")
+    @openapi.body({"application/json": other})
+    async def handler(_): ...
+
+    body = get_spec(app)["paths"]["/"]["post"]["requestBody"]
+    schema = body["content"]["application/json"]["schema"]
+    assert list(schema["properties"]) == ["street"]

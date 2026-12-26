@@ -453,6 +453,15 @@ def Component(
             )
             spec.add_component(field, name, component)
 
+        if (
+            isclass(obj)
+            and field == "schemas"
+            and spec.has_component(field, name)
+        ):
+            # Later uses of the class refer to it. Not where another class
+            # has the name already.
+            spec._schemas[obj] = ref
+
     return ref
 
 

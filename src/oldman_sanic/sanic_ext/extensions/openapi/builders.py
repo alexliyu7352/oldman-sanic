@@ -32,6 +32,7 @@ from .definitions import (
     Server,
     Tag,
 )
+from .types import Schema
 
 
 if TYPE_CHECKING:
@@ -210,6 +211,7 @@ class SpecificationBuilder:
     _security: list[SecurityRequirement]
     _components: dict[str, Any]
     _servers: list[Server]
+    _schemas: dict[type, Schema]  # references to the components
     _excluded: dict[str, bool]  # by the name of a blueprint
     # _components: ComponentsBuilder
     # deliberately not included
@@ -230,6 +232,7 @@ class SpecificationBuilder:
         instance._external = None
         instance._license = None
         instance._paths = defaultdict(dict)
+        instance._schemas = {}
         instance._servers = []
         instance._tags = {}
         instance._security = []

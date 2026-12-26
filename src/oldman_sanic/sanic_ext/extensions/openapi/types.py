@@ -155,6 +155,12 @@ class Schema(Definition):
 
         if isinstance(value, Schema):
             return value
+        if isclass(value) and (reference := _reference(value)):
+            # Nothing else may stand beside a reference. The title is only
+            # the name of the field.
+            if kwargs.keys() <= {"title"}:
+                return reference
+            return Schema(allOf=[reference], **kwargs)
         if value is bool:
             return Boolean(**kwargs)
         elif value is int:
@@ -389,6 +395,13 @@ class Array(Schema):
 
     def __init__(self, items: Any, **kwargs):
         super().__init__(type="array", items=Schema.make(items), **kwargs)
+
+
+def _reference(cls: type) -> Optional[Schema]:
+    """To the component that was made of a class."""
+    from sanic_ext.extensions.openapi.builders import SpecificationBuilder
+
+    return SpecificationBuilder()._schemas.get(cls)
 
 
 def _serialize(value) -> Any:
