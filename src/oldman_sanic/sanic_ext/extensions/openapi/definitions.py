@@ -34,6 +34,8 @@ except ImportError:
 
 
 class Reference(Schema):
+    model = None  # the class that was made the component
+
     def __init__(self, value):
         super().__init__(**{"$ref": value})
 
@@ -430,6 +432,7 @@ def Component(
     spec = SpecificationBuilder()
     refval = f"#/components/{field}/{name}"
     ref = Reference(refval)
+    ref.model = obj if isclass(obj) else None
 
     if not spec.has_component(field, name):
         prop_info = hints[field]

@@ -1,10 +1,16 @@
+import logging
+
 from dataclasses import dataclass
 
+import pytest
+
+from msgspec import Struct
+from pydantic import BaseModel
 from sanic import Request, Sanic
-from sanic.response import text
+from sanic.response import json, text
 
 from sanic_ext import openapi
-from sanic_ext.extensions.openapi.definitions import RequestBody
+from sanic_ext.extensions.openapi.definitions import MediaType, RequestBody
 
 from .utils import get_spec
 
@@ -120,3 +126,78 @@ def test_bodies_of_one_handler_on_several_routes(app: Sanic):
         assert content["text/plain"]["schema"]["type"] == schema
     assert "tags" not in paths["/c"]["post"]
     assert "requestBody" not in paths["/c"]["post"]
+
+
+@dataclass
+class Amount:
+    n: int
+
+
+class PydanticAmount(BaseModel):
+    n: int
+
+
+class MsgspecAmount(Struct):
+    n: int
+
+
+JSON = "application/json"
+FORM = "application/x-www-form-urlencoded"
+
+
+@pytest.mark.parametrize("model", (Amount, PydanticAmount, MsgspecAmount))
+@pytest.mark.parametrize(
+    "kind", (None, dict, "schema", MediaType, RequestBody, "several")
+)
+@pytest.mark.parametrize("component", (False, True))
+@pytest.mark.parametrize("definition", (False, True))
+def test_validation_of_a_described_body(
+    app: Sanic, model, kind, component, definition
+):
+    content = openapi.Component(model) if component else model
+    if kind is dict:
+        content = {JSON: content}
+    elif kind == "schema":
+        content = {JSON: {"schema": content, "example": {"n": 1}}}
+    elif kind is MediaType:
+        content = {JSON: MediaType(content)}
+    elif kind is RequestBody:
+        content = RequestBody({JSON: content})
+    elif kind == "several":
+        content = {JSON: content, FORM: content}
+
+    decorator = (
+        openapi.definition(body=content, validate=True)
+        if definition
+        else openapi.body(content, validate=True)
+    )
+
+    @app.post("/")
+    @decorator
+    async def handler(_, body: model):
+        assert isinstance(body, model)
+        return json(body.n)
+
+    _, response = app.test_client.post("/", json={"n": 3})
+    assert (response.status, response.json) == (200, 3)
+    _, response = app.test_client.post("/", json={"n": "x"})
+    assert response.status == 400
+
+
+def test_validation_with_another_class_than_the_description(app: Sanic):
+    @app.post("/")
+    @openapi.body({JSON: str}, validate=Amount)
+    async def handler(_, body: Amount):
+        return json(body.n)
+
+    _, response = app.test_client.post("/", json={"n": 3})
+    assert (response.status, response.json) == (200, 3)
+
+
+@pytest.mark.parametrize(
+    "content", ({JSON: {"type": "object"}}, {JSON: Amount, FORM: UserProfile})
+)
+def test_validation_without_a_single_model(app: Sanic, caplog, content):
+    with caplog.at_level(logging.WARNING):
+        openapi.body(content, validate=True)
+    assert "needs a body that is described with one class" in caplog.text

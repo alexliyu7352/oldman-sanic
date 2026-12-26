@@ -19,6 +19,7 @@ from typing import (
 
 from sanic import Blueprint
 from sanic.exceptions import InvalidUsage, SanicException
+from sanic.log import logger
 
 from sanic_ext.extensions.openapi import definitions
 from sanic_ext.extensions.openapi.builders import (
@@ -89,6 +90,27 @@ def _content_or_component(content):
         if spec._components["schemas"].get(content.__name__):
             content = definitions.Component(content)
     return content
+
+
+def _model_of(content) -> Optional[type]:
+    """The class that a body is described with, if it is a single one."""
+    if isclass(content):
+        return content
+    if isinstance(content, definitions.Reference):
+        return content.model
+    if isinstance(content, definitions.MediaType):
+        return _model_of(content.fields["schema"])
+    if isinstance(content, dict):
+        models = {
+            _model_of(
+                value["schema"]
+                if isinstance(value, dict) and "schema" in value
+                else value
+            )
+            for value in content.values()
+        }
+        return models.pop() if len(models) == 1 else None
+    return None
 
 
 @overload
@@ -198,8 +220,13 @@ def body(
         if callable(validate):
             model = validate
         else:
-            model = body_content
-            validation_schema = generate_schema(body_content)
+            model = _model_of(body_content) or body_content
+        validation_schema = generate_schema(model)
+        if not callable(model):
+            logger.warning(
+                "openapi.body(validate=True) needs a body that is described "
+                f"with one class. No request can pass: {body_content}"
+            )
 
     def inner(func):
         @wraps(func)
