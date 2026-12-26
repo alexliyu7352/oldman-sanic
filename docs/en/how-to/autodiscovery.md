@@ -2,9 +2,9 @@
 
 > How do I autodiscover the components I am using to build my application?
 
-One of the first problems someone faces when building an application, is *how* to structure the project. Sanic makes heavy use of decorators to register route handlers, middleware, and listeners. And, after creating blueprints, they need to be mounted to the application.
+One of the first problems someone faces when building an application, is how to structure the project. The framework makes heavy use of decorators to register route handlers, middleware, and listeners. And, after creating blueprints, they need to be mounted to the application.
 
-A possible solution is a single file in which **everything** is imported and applied to the Sanic instance. Another is passing around the Sanic instance as a global variable. Both of these solutions have their drawbacks.
+A possible solution is a single file in which **everything** is imported and applied to the `Sanic` instance. Another is passing the `Sanic` instance around as a global variable. Both of these solutions have their drawbacks.
 
 An alternative is autodiscovery. You point your application at modules (already imported, or strings), and let it wire everything up.
 
@@ -17,7 +17,7 @@ from sanic.response import empty
 import blueprints
 from utility import autodiscover
 
-app = Sanic("auto", register=True)
+app = Sanic("auto")
 autodiscover(
     app,
     blueprints,
@@ -28,14 +28,20 @@ autodiscover(
 
 app.route("/")(lambda _: empty())
 ```
-```bash
-[2021-03-02 21:37:02 +0200] [880451] [INFO] Goin' Fast @ http://127.0.0.1:9999
-[2021-03-02 21:37:02 +0200] [880451] [DEBUG] something
-[2021-03-02 21:37:02 +0200] [880451] [DEBUG] something @ nested
-[2021-03-02 21:37:02 +0200] [880451] [DEBUG] something @ level1
-[2021-03-02 21:37:02 +0200] [880451] [DEBUG] something @ level3
-[2021-03-02 21:37:02 +0200] [880451] [DEBUG] something inside __init__.py
-[2021-03-02 21:37:02 +0200] [880451] [INFO] Starting worker [880451]
+```text
+Main  20:01:56 INFO: oldman-server 0.1.4: auto on http://127.0.0.1:8000 (debug mode, 1 worker)
+Main  20:01:57 DEBUG: Creating multiprocessing context using 'spawn'
+Main  20:01:57 DEBUG: Starting a process: Sanic-Server-0-0
+Main  20:01:57 DEBUG: Starting a process: Sanic-Reloader-0
+Srv 0 20:01:57 INFO: Starting native worker [2507134]
+Srv 0 20:01:57 DEBUG: Process ack: Sanic-Server-0-0 [2507134]
+Srv 0 20:01:57 INFO: The native host serves auto without its fast path: TOUCHUP is off (debug mode turns it off)
+Srv 0 20:01:57 DEBUG: something
+Srv 0 20:01:57 DEBUG: something @ level1
+Srv 0 20:01:57 DEBUG: something inside __init__.py
+Srv 0 20:01:57 DEBUG: something @ nested
+Srv 0 20:01:57 DEBUG: something @ level3
+Srv 0 20:01:57 INFO: Worker ready [2507134]
 ```
 
 ## `utility.py`
@@ -97,7 +103,7 @@ from sanic.log import logger
 level1 = Blueprint("level1")
 
 @level1.after_server_start
-def print_something(app, loop):
+def print_something(app):
     logger.debug("something @ level1")
 ```
 
@@ -110,7 +116,7 @@ from sanic.log import logger
 level3 = Blueprint("level3")
 
 @level3.after_server_start
-def print_something(app, loop):
+def print_something(app):
     logger.debug("something @ level3")
 ```
 
@@ -123,7 +129,7 @@ from sanic.log import logger
 app = Sanic.get_app("auto")
 
 @app.after_server_start
-def print_something(app, loop):
+def print_something(app):
     logger.debug("something")
 ```
 
@@ -136,7 +142,7 @@ from sanic.log import logger
 bp = Blueprint("__init__")
 
 @bp.after_server_start
-def print_something(app, loop):
+def print_something(app):
     logger.debug("something inside __init__.py")
 ```
 
@@ -149,19 +155,18 @@ from sanic.log import logger
 nested = Blueprint("nested")
 
 @nested.after_server_start
-def print_something(app, loop):
+def print_something(app):
     logger.debug("something @ nested")
 ```
 
 ---
 
 ```text
-here is the dir tree
-generate with 'find . -type d -name "__pycache__" -exec rm -rf {} +; tree'
+here is the directory tree
 
-. # run 'sanic sever -d' here
+. # run 'sanic server -d' here
 ├── blueprints
-│   ├── __init__.py # you need add this file, just empty
+│   ├── __init__.py # you need to add this file, it can be empty
 │   ├── level1.py
 │   └── one
 │       └── two
@@ -177,18 +182,18 @@ generate with 'find . -type d -name "__pycache__" -exec rm -rf {} +; tree'
 ```
 
 ```sh
-source ./.venv/bin/activate # activate the python venv which sanic is installed in
-sanic sever -d # run this in the directory containing server.py
+source ./.venv/bin/activate # activate the virtual environment in which oldman-sanic is installed
+sanic server -d # run this in the directory that contains server.py
 ```
+
+Among these, the listeners write messages such as the following. The order of the blueprints' listeners may differ from start to start, because `autodiscover` collects the blueprints in a set.
 
 ```text
-you will see "something ***" like this:
-
-[2023-07-12 11:23:36 +0000] [113704] [DEBUG] something
-[2023-07-12 11:23:36 +0000] [113704] [DEBUG] something inside __init__.py
-[2023-07-12 11:23:36 +0000] [113704] [DEBUG] something @ level3
-[2023-07-12 11:23:36 +0000] [113704] [DEBUG] something @ level1
-[2023-07-12 11:23:36 +0000] [113704] [DEBUG] something @ nested
+Srv 0 20:01:57 DEBUG: something
+Srv 0 20:01:57 DEBUG: something @ level1
+Srv 0 20:01:57 DEBUG: something inside __init__.py
+Srv 0 20:01:57 DEBUG: something @ nested
+Srv 0 20:01:57 DEBUG: something @ level3
 ```
 
-<!-- from: guide/content/en/guide/how-to/autodiscovery.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/autodiscovery.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

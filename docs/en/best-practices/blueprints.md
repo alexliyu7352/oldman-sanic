@@ -2,13 +2,13 @@
 
 ## Overview
 
-Blueprints are objects that can be used for sub-routing within an application. Instead of adding routes to the application instance, blueprints define similar methods for adding routes, which are then registered with the application in a flexible and pluggable manner.
+Blueprints are objects that can be used for sub-routing within an application. Instead of adding routes to the application instance, blueprints define similar methods for adding routes. The blueprint is then registered with the application, so that parts of an application can be written separately and plugged in.
 
-Blueprints are especially useful for larger applications, where your application logic can be broken down into several groups or areas of responsibility.
+Blueprints are especially useful for larger applications, where the logic can be divided into several groups or areas of responsibility.
 
 ## Creating and registering
 
-First, you must create a blueprint. It has a very similar API as the `Sanic()` app instance with many of the same decorators.
+First, you must create a blueprint. Its API is very similar to that of the `Sanic` application, with many of the same decorators.
 
 ```python
 # ./my_blueprint.py
@@ -34,7 +34,7 @@ app.blueprint(bp)
 
 Blueprints also have the same `websocket()` decorator and `add_websocket_route` method for implementing websockets.
 
-Beginning in v21.12, a Blueprint may be registered before or after adding objects to it. Previously, only objects attached to the Blueprint at the time of registration would be loaded into application instance.
+A blueprint may be registered before or after objects are added to it.
 
 ```python
 app.blueprint(bp)
@@ -46,7 +46,7 @@ async def bp_root(request):
 
 ## Copying
 
-Blueprints along with everything that is attached to them can be copied to new instances using the `copy()` method. The only required argument is to pass it a new `name`. However, you could also use this to override any of the values from the old blueprint.
+Blueprints along with everything that is attached to them can be copied to new instances using the `copy()` method. The only required argument is a new `name`. Other arguments override the values of the old blueprint.
 
 ```python
 v1 = Blueprint("Version1", version=1)
@@ -61,18 +61,15 @@ app.blueprint(v1)
 app.blueprint(v2)
 ```
 
-```
+```text
 Available routes:
 /v1/something
 /v2/something
-
 ```
-
-*Added in v21.9*
 
 ## Blueprint groups
 
-Blueprints may also be registered as part of a list or tuple, where the registrar will recursively cycle through any sub-sequences of blueprints and register them accordingly. The Blueprint.group method is provided to simplify this process, allowing a ‘mock’ backend directory structure mimicking what’s seen from the front end. Consider this (quite contrived) example:
+Blueprints may also be registered as part of a list or tuple, and sequences nested inside them are registered too. The `Blueprint.group` method simplifies this, and lets the directory structure of the code mirror the structure of the URLs. Consider this example:
 
 ```text
 api/
@@ -141,7 +138,7 @@ All blueprints are now registered
 ```python
 # app.py
 from sanic import Sanic
-from .api import api
+from api import api
 
 app = Sanic(__name__)
 app.blueprint(api)
@@ -149,9 +146,9 @@ app.blueprint(api)
 
 ### Blueprint group prefixes and composability
 
-As shown in the code above, when you create a group of blueprints you can extend the URL prefix of all the blueprints in the group by passing the `url_prefix` argument to the `Blueprint.group` method. This is useful for creating a mock directory structure for your API.
+As shown in the code above, when you create a group of blueprints you can extend the URL prefix of all the blueprints in the group by passing the `url_prefix` argument to the `Blueprint.group` method. This way the URLs of your API can have a structure like that of directories.
 
-In addition, there is a `name_prefix` argument that can be used to make blueprints reusable and composable. The is specifically necessary when applying a single blueprint to multiple groups. By doing this, the blueprint will be registered with a unique name for each group, which allows the blueprint to be registered multiple times and have its routes each properly named with a unique identifier.
+In addition, there is a `name_prefix` argument that can be used to make blueprints reusable and composable. This is necessary in particular when applying a single blueprint to multiple groups. By doing this, the blueprint will be registered with a unique name for each group, which allows the blueprint to be registered multiple times and have its routes each properly named with a unique identifier.
 
 Consider this example. The routes built will be named as follows:
 - `TestApp.group-a_bp1.route1`
@@ -177,8 +174,6 @@ app = Sanic("TestApp")
 app.blueprint(group_a)
 app.blueprint(group_b)
 ```
-
-*Name prefixing added in v23.6*
 
 ## Middleware
 
@@ -243,14 +238,14 @@ Blueprints can also have their own static handlers
 ```python
 bp = Blueprint("bp", url_prefix="/bp")
 bp.static("/web/path", "/folder/to/serve")
-bp.static("/web/path", "/folder/to/server", name="uploads")
+bp.static("/uploads", "/folder/to/uploads", name="uploads")
 ```
 
 Which can then be retrieved using `url_for()`. See [routing](../basics/routing.md) for more information.
 
 ```python
 >>> print(app.url_for("static", name="bp.uploads", filename="file.txt"))
-'/bp/web/path/file.txt'
+'/bp/uploads/file.txt'
 ```
 
 ## Listeners
@@ -259,11 +254,11 @@ Blueprints can also implement [listeners](../basics/listeners.md).
 
 ```python
 @bp.listener("before_server_start")
-async def before_server_start(app, loop):
+async def before_server_start(app):
     ...
 
 @bp.listener("after_server_stop")
-async def after_server_stop(app, loop):
+async def after_server_stop(app):
     ...
 ```
 
@@ -271,14 +266,14 @@ async def after_server_stop(app, loop):
 
 As discussed in the [versioning section](../advanced/versioning.md), blueprints can be used to implement different versions of a web API.
 
-The `version` will be prepended to the routes as `/v1` or `/v2`, etc.
+The `version` is put in front of the routes as `/v1`, `/v2`, and so on.
 
 ```python
-auth1 = Blueprint("auth", url_prefix="/auth", version=1)
-auth2 = Blueprint("auth", url_prefix="/auth", version=2)
+auth1 = Blueprint("auth1", url_prefix="/auth", version=1)
+auth2 = Blueprint("auth2", url_prefix="/auth", version=2)
 ```
 
-When we register our blueprints on the app, the routes `/v1/auth` and `/v2/auth` will now point to the individual blueprints, which allows the creation of sub-sites for each API version.
+When we register our blueprints on the app, the routes `/v1/auth` and `/v2/auth` point to the individual blueprints, which gives each API version its own part of the site. Two blueprints registered with one application must have different names.
 
 ```python
 from auth_blueprints import auth1, auth2
@@ -288,8 +283,7 @@ app.blueprint(auth1)
 app.blueprint(auth2)
 ```
 
-It is also possible to group the blueprints under a `BlueprintGroup` entity and version multiple of them together at the
-same time.
+Several blueprints can also be put in a group (`BlueprintGroup`) and versioned together.
 
 ```python
 auth = Blueprint("auth", url_prefix="/auth")
@@ -303,11 +297,9 @@ group = Blueprint.group(auth, metrics, version="v1")
 
 ## Composable
 
-A `Blueprint` may be registered to multiple groups, and each of `BlueprintGroup` itself could be registered and nested further. This creates a limitless possibility `Blueprint` composition.
+A `Blueprint` may belong to several groups, and a group can itself be registered and nested further, so blueprints can be combined in many ways.
 
-*Added in v21.6*
-
-Take a look at this example and see how the two handlers are actually mounted as five (5) distinct routes.
+In this example the two handlers are mounted as five distinct routes. Each route needs a name of its own, so both groups have a `name_prefix`.
 
 ```python
 app = Sanic(__name__)
@@ -320,8 +312,9 @@ group = Blueprint.group(
     version_prefix="/api/v",
     url_prefix="/grouped",
     strict_slashes=True,
+    name_prefix="grouped",
 )
-primary = Blueprint.group(group, url_prefix="/primary")
+primary = Blueprint.group(group, url_prefix="/primary", name_prefix="primary")
 
 @blueprint_1.route("/")
 def blueprint_1_default_route(request):
@@ -341,15 +334,14 @@ app.blueprint(blueprint_1)
 # /api/v1/primary/grouped/bp1
 # /api/v1/primary/grouped/bp2
 # /bp1
-
 ```
 
 ## Generating a URL
 
-When generating a url with `url_for()`, the endpoint name will be in the form:
+When generating a URL with `url_for()`, the endpoint name will be in the form:
 
 ```text
 {blueprint_name}.{handler_name}
 ```
 
-<!-- from: guide/content/en/guide/best-practices/blueprints.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/best-practices/blueprints.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

@@ -2,21 +2,19 @@
 
 ## Using Sanic exceptions
 
-Sometimes you just need to tell Sanic to halt execution of a handler and send back a status code response. You can raise a `SanicException` for this and Sanic will do the rest for you.
+To stop a handler and answer with a status code, raise a `SanicException`. The framework builds the error response.
 
-You can pass an optional `status_code` argument. By default, a SanicException will return an internal server error 500 response.
+The `status_code` argument is optional. Without it, a `SanicException` is answered with status 500 (Internal Server Error).
 
 ```python
 from sanic.exceptions import SanicException
 
 @app.route("/youshallnotpass")
 async def no_no(request):
-        raise SanicException("Something went wrong.", status_code=501)
+    raise SanicException("Something went wrong.", status_code=501)
 ```
 
-Sanic provides a number of standard exceptions. They each automatically will raise the appropriate HTTP status code in your response. [Check the API reference](https://sanic.readthedocs.io/en/latest/sanic/api_reference.html#module-sanic.exceptions) for more details.
-
-The more common exceptions you _should_ implement yourself include:
+The module `sanic.exceptions` has a number of standard exceptions, each of which is answered with its own HTTP status code. These are the ones you are most likely to raise yourself:
 
 - `BadRequest` (400)
 - `Unauthorized` (401)
@@ -38,7 +36,7 @@ async def login(request):
 
 ## Exception properties
 
-All exceptions in Sanic derive from `SanicException`. That class has a few properties on it that assist the developer in consistently reporting their exceptions across an application.
+The HTTP exceptions of the framework derive from `SanicException`. That class has a few properties that help you report errors consistently across an application.
 
 - `message`
 - `status_code`
@@ -47,11 +45,11 @@ All exceptions in Sanic derive from `SanicException`. That class has a few prope
 - `context`
 - `extra`
 
-All of these properties can be passed to the exception when it is created, but the first three can also be used as class variables as we will see.
+All of these properties can be passed to the exception when it is created, and the first four can also be set as class variables.
 
 ### `message`
 
-The `message` property obviously controls the message that will be displayed as with any other exception in Python. What is particularly useful is that you can set the `message` property on the class definition allowing for easy standardization of language across an application
+The `message` property is the message of the exception, as for any exception in Python. You can also set it in the class definition, which keeps the wording the same across an application.
 
 ```python
 class CustomError(SanicException):
@@ -64,7 +62,7 @@ raise CustomError("Override the default message with something else")
 
 ### `status_code`
 
-This property is used to set the response code when the exception is raised. This can particularly be useful when creating custom 400 series exceptions that are usually in response to bad information coming from the client.
+This property sets the status code of the response. It is particularly useful for your own exceptions of the 400 series, which usually answer bad input from the client.
 
 ```python
 class TeapotError(SanicException):
@@ -78,7 +76,7 @@ raise TeapotError(status_code=400)
 
 ### `quiet`
 
-By default, exceptions will be output by Sanic to the `error_logger`. Sometimes this may not be desirable, especially if you are using exceptions to trigger events in exception handlers (see [the following section](exceptions.md#handling)). You can suppress the log output using `quiet=True`.
+By default, exceptions are written to the `error_logger`. The built-in exceptions for client errors, such as `BadRequest`, `Unauthorized`, `Forbidden` and `NotFound`, are quiet and are not logged. You may not want a log entry for your own exceptions either, for example when they only trigger an exception handler (see [the section on handling](exceptions.md#handling)). `quiet=True` suppresses it.
 
 ```python
 class SilentError(SanicException):
@@ -90,9 +88,7 @@ raise SilentError
 raise InvalidUsage("blah blah", quiet=True)
 ```
 
-Sometimes while debugging you may want to globally ignore the `quiet=True` property. You can force Sanic to log out all exceptions regardless of this property using `NOISY_EXCEPTIONS`
-
-*Added in v21.12*
+While debugging you may want to log all exceptions, quiet ones too. The setting `NOISY_EXCEPTIONS` does that.
 
 ```python
 app.config.NOISY_EXCEPTIONS = True
@@ -100,7 +96,7 @@ app.config.NOISY_EXCEPTIONS = True
 
 ### `headers`
 
-Using `SanicException` as a tool for creating responses is super powerful. This is in part because not only can you control the `status_code`, but you can also control reponse headers directly from the exception.
+An exception can set response headers as well as the `status_code`.
 
 ```python
 class MyException(SanicException):
@@ -117,9 +113,7 @@ raise InvalidUsage("blah blah", headers={
 
 ### `extra`
 
-See [contextual exceptions](exceptions.md#contextual-exceptions)
-
-*Added in v21.12*
+See [contextual exceptions](exceptions.md#contextual-exceptions).
 
 ```python
 raise SanicException(..., extra={"name": "Adam"})
@@ -127,9 +121,7 @@ raise SanicException(..., extra={"name": "Adam"})
 
 ### `context`
 
-See [contextual exceptions](exceptions.md#contextual-exceptions)
-
-*Added in v21.12*
+See [contextual exceptions](exceptions.md#contextual-exceptions).
 
 ```python
 raise SanicException(..., context={"foo": "bar"})
@@ -137,11 +129,11 @@ raise SanicException(..., context={"foo": "bar"})
 
 ## Handling
 
-Sanic handles exceptions automatically by rendering an error page, so in many cases you don't need to handle them yourself. However, if you would like more control on what to do when an exception is raised, you can implement a handler yourself.
+The framework answers an exception with an error page, so in many cases you do not need to handle it yourself. For more control over what happens, write a handler.
 
-Sanic provides a decorator for this, which applies to not only the Sanic standard exceptions, but **any** exception that your application might throw.
+The decorator for this applies to the standard exceptions and to any other exception that your application raises.
 
-The easiest method to add a handler is to use `@app.exception()` and pass it one or more exceptions.
+The easiest way to add a handler is to use `@app.exception()` and pass it one or more exceptions.
 
 ```python
 from sanic.exceptions import NotFound
@@ -170,29 +162,29 @@ app.error_handler.add(Exception, server_error_handler)
 
 ## Built-in error handling
 
-Sanic ships with three formats for exceptions: HTML, JSON, and text. You can see examples of them below in the [Fallback handler](#fallback-handler) section.
+There are three built-in formats for error responses: HTML, JSON, and text. Examples of them are in the [Fallback handler](#fallback-handler) section below.
 
 You can control _per route_ which format to use with the `error_format` keyword argument.
 
-*Added in v21.9*
-
 ```python
-@app.request("/", error_format="text")
+@app.route("/", error_format="text")
 async def handler(request):
     ...
 ```
 
 ## Custom error handling
 
-In some cases, you might want to add some more error handling functionality to what is provided by default. In that case, you can subclass Sanic's default error handler as such:
+To add to the default error handling, subclass the default error handler:
 
 ```python
+from sanic import Request, HTTPResponse
 from sanic.handlers import ErrorHandler
+from sanic.response import json
 
 class CustomErrorHandler(ErrorHandler):
     def default(self, request: Request, exception: Exception) -> HTTPResponse:
         ''' handles errors that have no error handlers assigned '''
-        # You custom error handling logic...
+        # Your custom error handling logic...
         status_code = getattr(exception, "status_code", 500)
         return json({
           "error": str(exception),
@@ -204,15 +196,15 @@ app.error_handler = CustomErrorHandler()
 
 ## Fallback handler
 
-Sanic comes with three fallback exception handlers:
+There are three fallback exception handlers:
 
 1. HTML
 2. Text
 3. JSON
 
-These handlers present differing levels of detail depending upon whether your application is in [debug mode](../running/development.md) or not.
+They show more or less detail depending on whether your application is in [debug mode](../running/development.md). Debug mode is switched on with `app.run(debug=True)` or the `--debug` option of the `sanic` command; setting `app.config.DEBUG` does not switch it on.
 
-By default, Sanic will be in "auto" mode, which means that it will using the incoming request and potential matching handler to choose the appropriate response format. For example, when in a browser it should always provide an HTML error page. When using curl, you might see JSON or plain text.
+The default is `"auto"`: the format is chosen from the request and from the matching handler. A browser gets an HTML error page. With curl you may see JSON or plain text.
 
 ### HTML
 
@@ -221,13 +213,13 @@ app.config.FALLBACK_ERROR_FORMAT = "html"
 ```
 
 ```python
-app.config.DEBUG = True
+app.run(debug=True)
 ```
 
 ![Error](../../images/error-display-html-debug.png)
 
 ```python
-app.config.DEBUG = False
+app.run(debug=False)
 ```
 
 ![Error](../../images/error-display-html-prod.png)
@@ -239,15 +231,15 @@ app.config.FALLBACK_ERROR_FORMAT = "text"
 ```
 
 ```python
-app.config.DEBUG = True
+app.run(debug=True)
 ```
 
 ```sh
 curl localhost:8000/exc -i
 HTTP/1.1 500 Internal Server Error
-content-length: 620
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 627
+Connection: keep-alive
 
 ⚠️ 500 — Internal Server Error
 ==============================
@@ -257,26 +249,26 @@ ServerError: That time when that thing broke that other thing? That happened. wh
 Traceback of TestApp (most recent call last):
 
   ServerError: That time when that thing broke that other thing? That happened.
-    File /path/to/sanic/app.py, line 979, in handle_request
+    File /path/to/oldman_server/app.py, line 1507, in handle_request
     response = await response
 
-    File /path/to/server.py, line 16, in handler
+    File /path/to/server.py, line 10, in handler
     do_something(cause_error=True)
 
-    File /path/to/something.py, line 9, in do_something
+    File /path/to/something.py, line 6, in do_something
     raise ServerError(
 ```
 
 ```python
-app.config.DEBUG = False
+app.run(debug=False)
 ```
 
 ```sh
 curl localhost:8000/exc -i
 HTTP/1.1 500 Internal Server Error
-content-length: 134
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 134
+Connection: keep-alive
 
 ⚠️ 500 — Internal Server Error
 ==============================
@@ -289,16 +281,18 @@ That time when that thing broke that other thing? That happened.
 app.config.FALLBACK_ERROR_FORMAT = "json"
 ```
 
+The body is sent as compact JSON. It is formatted here for reading.
+
 ```python
-app.config.DEBUG = True
+app.run(debug=True)
 ```
 
 ```sh
 curl localhost:8000/exc -i
 HTTP/1.1 500 Internal Server Error
-content-length: 572
-connection: keep-alive
-content-type: application/jso
+content-type: application/json
+Content-Length: 579
+Connection: keep-alive
 
 {
   "description": "Internal Server Error",
@@ -312,20 +306,20 @@ content-type: application/jso
       "exception": "That time when that thing broke that other thing? That happened.",
       "frames": [
         {
-          "file": "/path/to/sanic/app.py",
-          "line": 979,
+          "file": "/path/to/oldman_server/app.py",
+          "line": 1507,
           "name": "handle_request",
           "src": "response = await response"
         },
         {
           "file": "/path/to/server.py",
-          "line": 16,
+          "line": 10,
           "name": "handler",
           "src": "do_something(cause_error=True)"
         },
         {
           "file": "/path/to/something.py",
-          "line": 9,
+          "line": 6,
           "name": "do_something",
           "src": "raise ServerError("
         }
@@ -336,34 +330,33 @@ content-type: application/jso
 ```
 
 ```python
-app.config.DEBUG = False
+app.run(debug=False)
 ```
 
 ```sh
 curl localhost:8000/exc -i
 HTTP/1.1 500 Internal Server Error
-content-length: 129
-connection: keep-alive
 content-type: application/json
+Content-Length: 129
+Connection: keep-alive
 
 {
   "description": "Internal Server Error",
   "status": 500,
   "message": "That time when that thing broke that other thing? That happened."
 }
-
 ```
 
 ### Auto
 
-Sanic also provides an option for guessing which fallback option to use.
+The `"auto"` format, which is the default, guesses which of the three to use.
 
 ```python
 app.config.FALLBACK_ERROR_FORMAT = "auto"
 ```
 ## Contextual Exceptions
 
-Default exception messages that simplify the ability to consistently raise exceptions throughout your application.
+Default messages on exception classes make it easy to raise exceptions consistently throughout an application.
 
 ```python
 class TeapotError(SanicException):
@@ -378,9 +371,7 @@ But this lacks two things:
 1. A dynamic and predictable message format
 2. The ability to add additional context to an error message (more on this in a moment)
 
-*Added in v21.12*
-
-Using one of Sanic's exceptions, you have two options to provide additional details at runtime:
+The exceptions of the framework have two ways to add details at runtime:
 
 ```python
 raise TeapotError(extra={"foo": "bar"}, context={"foo": "bar"})
@@ -391,7 +382,7 @@ What's the difference and when should you decide to use each?
 - `extra` - The object itself will **never** be sent to a production client. It is meant for internal use only. What could it be used for?
   - Generating (as we will see in a minute) a dynamic error message
   - Providing runtime details to a logger
-  - Debug information (when in development mode, it is rendered)
+  - Debug information (it is shown in debug mode)
 - `context` - This object is **always** sent to production clients. It is generally meant to be used to send additional details about the context of what happened. What could it be used for?
   - Providing alternative values on a `BadRequest` validation issue
   - Responding with helpful details for your customers to open a support ticket
@@ -399,7 +390,7 @@ What's the difference and when should you decide to use each?
 
 ### Dynamic and predictable message using `extra`
 
-Sanic exceptions can be raised using `extra` keyword arguments to provide additional information to a raised exception instance.
+The `extra` argument attaches additional information to the exception that is raised.
 
 ```python
 class TeapotError(SanicException):
@@ -412,7 +403,7 @@ class TeapotError(SanicException):
 raise TeapotError(extra={"name": "Adam"})
 ```
 
-The new feature allows the passing of `extra` meta to the exception instance, which can be particularly useful as in the above example to pass dynamic data into the message text. This `extra` info object **will be suppressed** when in `PRODUCTION` mode, but displayed in `DEVELOPMENT` mode.
+Here `extra` supplies the data for the message. The `extra` object itself is left out of the response in production mode and shown in debug mode.
 
 **DEVELOPMENT**
 
@@ -424,13 +415,13 @@ The new feature allows the passing of `extra` meta to the exception instance, wh
 
 ### Additional `context` to an error message
 
-Sanic exceptions can also be raised with a `context` argument to pass intended information along to the user about what happened. This is particularly useful when creating microservices or an API intended to pass error messages in JSON format. In this use case, we want to have some context around the exception beyond just a parseable error message to return details to the client.
+The `context` argument passes information about what happened to the client. This is particularly useful in microservices and APIs that answer errors as JSON, where the client needs more than an error message.
 
 ```python
-raise TeapotError(context={"foo": "bar"})
+raise TeapotError(extra={"name": "Adam"}, context={"foo": "bar"})
 ```
 
-This is information **that we want** to always be passed in the error (when it is available). Here is what it should look like:
+The context is part of the error response in both modes:
 
 **PRODUCTION**
 
@@ -455,6 +446,9 @@ This is information **that we want** to always be passed in the error (when it i
   "context": {
     "foo": "bar"
   },
+  "extra": {
+    "name": "Adam"
+  },
   "path": "/",
   "args": {},
   "exceptions": [
@@ -463,16 +457,16 @@ This is information **that we want** to always be passed in the error (when it i
       "exception": "Sorry Adam, I cannot make you coffee",
       "frames": [
         {
-          "file": "handle_request",
-          "line": 83,
+          "file": "/path/to/oldman_server/app.py",
+          "line": 1507,
           "name": "handle_request",
-          "src": ""
+          "src": "response = await response"
         },
         {
-          "file": "/tmp/p.py",
-          "line": 17,
-          "name": "handler",
-          "src": "raise TeapotError("
+          "file": "/path/to/server.py",
+          "line": 23,
+          "name": "teapot",
+          "src": "raise TeapotError(extra={\"name\": \"Adam\"}, context={\"foo\": \"bar\"})"
         }
       ]
     }
@@ -482,17 +476,15 @@ This is information **that we want** to always be passed in the error (when it i
 
 ## Error reporting
 
-Sanic has a [signal](../advanced/signals.md#built-in-signals) that allows you to hook into the exception reporting process. This is useful if you want to send exception information to a third party service like Sentry or Rollbar. This can be conveniently accomplished by attaching an error reporting handler as show below:
+A [signal](../advanced/signals.md#built-in-signals) lets you hook into the reporting of exceptions, for example to send them to a service such as Sentry or Rollbar. Attach an error reporting handler as shown below:
 
 ```python
 @app.report_exception
 async def catch_any_exception(app: Sanic, exception: Exception):
-print("Caught exception:", exception)
+    print("Caught exception:", exception)
 ```
 
 > [!NOTE]
-> This handler will be dispatched into a background task and **IS NOT** intended for use to manipulate any response data. It is intended to be used for logging or reporting purposes only, and should not impact the ability of your application to return the error response to the client.
+> This handler will be dispatched into a background task and is not intended for use to manipulate any response data. It is intended to be used for logging or reporting purposes only, and should not impact the ability of your application to return the error response to the client.
 
-*Added in v23.6*
-
-<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

@@ -28,7 +28,7 @@ def get_static_function(value:typing.Any) -> typing.Callable[..., typing.Any]:
 
 ### ROUTING ###
 # Iterate through the redirects
-for src, dest in REDIRECTS.items():
+for number, (src, dest) in enumerate(REDIRECTS.items()):
     # Create the redirect response object
     response:sanic.HTTPResponse = sanic.response.redirect(dest)
 
@@ -38,12 +38,13 @@ for src, dest in REDIRECTS.items():
     # ignored.
     handler = get_static_function(response)
 
-    # Route the src path to the handler
-    app.route(src)(handler)
+    # Route the src path to the handler. Each route needs
+    # a name of its own.
+    app.route(src, name=f"redirect_{number}")(handler)
 
 # Route some file and client resources
-app.static('/files/', 'files')
-app.static('/', 'client')
+app.static('/files/', 'files', name='files')
+app.static('/', 'client', name='client')
 
 ### RUN ###
 if __name__ == '__main__':
@@ -107,8 +108,8 @@ body {
 
 ---
 
-Also, checkout some resources from the community:
+Also, check out some resources from the community:
 
 - [Static Routing Example](https://github.com/Perzan/sanic-static-routing-example)
 
-<!-- from: guide/content/en/guide/how-to/static-redirects.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/static-redirects.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

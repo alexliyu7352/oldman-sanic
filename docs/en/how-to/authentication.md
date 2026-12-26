@@ -2,7 +2,7 @@
 
 > How do I control authentication and authorization?
 
-This is an _extremely_ complicated subject to cram into a few snippets. But, this should provide you with an idea on ways to tackle this problem. This example uses [JWTs](https://jwt.io/), but the concepts should be equally applicable to sessions or some other scheme.
+This subject is too large for a few snippets, but the following shows one way to approach it. The example uses [JWTs](https://jwt.io/) with [PyJWT](https://pyjwt.readthedocs.io/) (`pip install pyjwt`). The same ideas apply to sessions or other schemes.
 
 ## `server.py`
 
@@ -13,7 +13,7 @@ from auth import protected
 from login import login
 
 app = Sanic("AuthApp")
-app.config.SECRET = "KEEP_IT_SECRET_KEEP_IT_SAFE"
+app.config.SECRET = "KEEP_IT_SECRET_KEEP_IT_SAFE_AND_LONG"
 app.blueprint(login)
 
 @app.get("/secret")
@@ -77,41 +77,43 @@ This decorator pattern is taken from the [decorators page](../best-practices/dec
 
 ---
 
+Start the application with `sanic server:app --port=9999`, then send it some requests:
+
 ```bash
 $ curl localhost:9999/secret -i
 HTTP/1.1 401 Unauthorized
-content-length: 21
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 21
+Connection: keep-alive
 
 You are unauthorized.
 
 
 $ curl localhost:9999/login -X POST
-eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.e30.rjxS7ztIGt5tpiRWS8BGLUqjQFca4QOetHcZTi061DE
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.Je2U6rX0TWpkGS4Tai9E8CmEmsgXqrzGrTnOif6Xpak
 
 
-$ curl localhost:9999/secret -i -H "Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.e30.rjxS7ztIGt5tpiRWS8BGLUqjQFca4QOetHcZTi061DE"
+$ curl localhost:9999/secret -i -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.Je2U6rX0TWpkGS4Tai9E8CmEmsgXqrzGrTnOif6Xpak"
 HTTP/1.1 200 OK
-content-length: 29
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 29
+Connection: keep-alive
 
 To go fast, you must be fast.
 
 
-$ curl localhost:9999/secret -i -H "Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.e30.BAD"
+$ curl localhost:9999/secret -i -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.BAD"
 HTTP/1.1 401 Unauthorized
-content-length: 21
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 21
+Connection: keep-alive
 
 You are unauthorized.
 ```
 
-Also, checkout some resources from the community:
+Also, check out some resources from the community:
 
 - Awesome Sanic - [Authorization](https://github.com/mekicha/awesome-sanic/blob/master/README.md#authentication) & [Session](https://github.com/mekicha/awesome-sanic/blob/master/README.md#session)
 - [EuroPython 2020 - Overcoming access control in web APIs](https://www.youtube.com/watch?v=Uqgoj43ky6A)
 
-<!-- from: guide/content/en/guide/how-to/authentication.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/authentication.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

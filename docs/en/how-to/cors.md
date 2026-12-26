@@ -3,9 +3,19 @@
 > How do I configure my application for CORS?
 
 > [!NOTE]
-> 🏆 The best solution is to use [Sanic Extensions](../sanic-ext/http-cors.md).
+> The best solution is to use [Sanic Extensions](../sanic-ext/http-cors.md).
 >
 > However, if you would like to build your own version, you could use this limited example as a starting point.
+
+There is also a simpler way: the server under oldman-sanic can add the CORS headers itself, without any code in the application. It is configured with environment variables:
+
+```sh
+OLDMAN_SERVER_CORS_ORIGINS="https://mydomain.com" \
+OLDMAN_SERVER_CORS_ALLOW_CREDENTIALS=true \
+sanic server:app
+```
+
+It adds the headers for requests from the named origins, also to error responses, and answers their preflight requests. `CORS_*` values in `app.config` do not configure the server. All settings are described in the [configuration of oldman-server](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#cors).
 
 ### `server.py`
 
@@ -13,16 +23,12 @@
 from sanic import Sanic, text
 
 from cors import add_cors_headers
-from options import setup_options
 
 app = Sanic("app")
 
 @app.route("/", methods=["GET", "POST"])
 async def do_stuff(request):
     return text("...")
-
-# Add OPTIONS handlers to any route that is missing it
-app.register_listener(setup_options, "before_server_start")
 
 # Fill in CORS headers
 app.register_middleware(add_cors_headers, "response")
@@ -39,7 +45,7 @@ def _add_cors_headers(response, methods: Iterable[str]) -> None:
         allow_methods.append("OPTIONS")
     headers = {
         "Access-Control-Allow-Methods": ",".join(allow_methods),
-        "Access-Control-Allow-Origin": "mydomain.com",
+        "Access-Control-Allow-Origin": "https://mydomain.com",
         "Access-Control-Allow-Credentials": "true",
         "Access-Control-Allow-Headers": (
             "origin, content-type, accept, "
@@ -49,84 +55,50 @@ def _add_cors_headers(response, methods: Iterable[str]) -> None:
     response.headers.extend(headers)
 
 def add_cors_headers(request, response):
-    if request.method != "OPTIONS":
-        methods = [method for method in request.route.methods]
-        _add_cors_headers(response, methods)
+    if request.route:
+        methods = request.route.methods
+    else:
+        # OPTIONS and 405 responses have no route, but an Allow header
+        allow = response.headers.get("allow")
+        methods = allow.split(", ") if allow else []
+    _add_cors_headers(response, methods)
 ```
 
 ## `options.py`
 
-```python
-from collections import defaultdict
-from typing import Dict, FrozenSet
+oldman-sanic does not need this file. Every route answers `OPTIONS` without a handler of its own, with status 204 and an `Allow` header that lists the methods of the path, and the response middleware runs for that response too.
 
-from sanic import Sanic, response
-from sanic.router import Route
-
-from cors import _add_cors_headers
-
-def _compile_routes_needing_options(
-    routes: Dict[str, Route]
-) -> Dict[str, FrozenSet]:
-    needs_options = defaultdict(list)
-    # This is 21.12 and later. You will need to change this for older versions.
-    for route in routes.values():
-        if "OPTIONS" not in route.methods:
-            needs_options[route.uri].extend(route.methods)
-
-    return {
-        uri: frozenset(methods) for uri, methods in dict(needs_options).items()
-    }
-
-def _options_wrapper(handler, methods):
-    def wrapped_handler(request, *args, **kwargs):
-        nonlocal methods
-        return handler(request, methods)
-
-    return wrapped_handler
-
-async def options_handler(request, methods) -> response.HTTPResponse:
-    resp = response.empty()
-    _add_cors_headers(resp, methods)
-    return resp
-
-def setup_options(app: Sanic, _):
-    app.router.reset()
-    needs_options = _compile_routes_needing_options(app.router.routes_all)
-    for uri, methods in needs_options.items():
-        app.add_route(
-            _options_wrapper(options_handler, methods),
-            uri,
-            methods=["OPTIONS"],
-        )
-    app.router.finalize()
-```
+> [!NOTE]
+> **Different from Sanic**
+> Sanic answers `OPTIONS` with status 405 on a path that has no handler for it, so there the application has to add such handlers.
 
 ---
 
-```
+```text
 $ curl localhost:9999/ -i
 HTTP/1.1 200 OK
-Access-Control-Allow-Methods: OPTIONS,POST,GET
-Access-Control-Allow-Origin: mydomain.com
+Access-Control-Allow-Methods: GET,POST,OPTIONS
+Access-Control-Allow-Origin: https://mydomain.com
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Headers: origin, content-type, accept, authorization, x-xsrf-token, x-request-id
-content-length: 3
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 3
+Connection: keep-alive
 
 ...
 
 $ curl localhost:9999/ -i -X OPTIONS
 HTTP/1.1 204 No Content
-Access-Control-Allow-Methods: GET,POST,OPTIONS
-Access-Control-Allow-Origin: mydomain.com
+Allow: GET, HEAD, OPTIONS, POST
+Access-Control-Allow-Methods: GET,HEAD,POST,OPTIONS
+Access-Control-Allow-Origin: https://mydomain.com
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Headers: origin, content-type, accept, authorization, x-xsrf-token, x-request-id
-connection: keep-alive
+Connection: keep-alive
 ```
-Also, checkout some resources from the community:
+
+Also, check out some resources from the community:
 
 - [Awesome Sanic](https://github.com/mekicha/awesome-sanic/blob/master/README.md#frontend)
 
-<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/cors.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

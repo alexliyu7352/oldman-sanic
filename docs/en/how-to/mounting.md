@@ -50,4 +50,4 @@ $ curl localhost/api/foo
 URL: http://example.com/api/foo
 ```
 
-<!-- from: guide/content/en/guide/how-to/mounting.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/mounting.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

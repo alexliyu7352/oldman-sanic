@@ -1,14 +1,12 @@
 # Logging
 
-Sanic allows you to do different types of logging (access log, error log) on the requests based on the [Python logging API](https://docs.python.org/3/howto/logging.html). You should have some basic knowledge on Python logging if you want to create a new configuration.
+oldman-sanic writes an access log, an error log and messages of its own through the [Python logging API](https://docs.python.org/3/howto/logging.html). To write a configuration of your own you need some basic knowledge of Python logging.
 
-But, don't worry, out of the box Sanic ships with some sensible logging defaults. Out of the box it uses an `AutoFormatter` that will format the logs depending upon whether you are in debug mode or not. We will show you how to force this later on.
+The defaults are usable as they are. An `AutoFormatter` formats the messages according to whether debug mode is on. How to fix the format is shown below.
 
 ## Quick Start
 
-Let's start by looking at what logging might look like in local development. For this, we will use the default logging configuration that Sanic provides and make sure to run Sanic in development mode.
-
-A simple example using default settings would be like this:
+This example shows the log in local development, with the default configuration and in development mode.
 
 ```python
 from sanic import Sanic
@@ -23,30 +21,42 @@ async def test(request):
     return text('Hello World!')
 ```
 
-Because we are specifically trying to look at the development logs, we will make sure to run Sanic in development mode.
+Run it in development mode:
 
 ```sh
 sanic path.to.server:app --dev
 ```
 
-After the server is running, you should see logs like this.
+The server logs messages like these while it starts:
 
-![Sanic Logging Start](../../images/logging-debug-start.png)
+```text
+Main  19:52:14 INFO: oldman-server 0.1.4: logging_example on http://127.0.0.1:8000 (debug mode, 1 worker)
+Main  19:52:14 DEBUG: Creating multiprocessing context using 'spawn'
+Main  19:52:14 DEBUG: Starting a process: Sanic-Server-0-0
+Main  19:52:14 DEBUG: Starting a process: Sanic-Reloader-0
+Srv 0 19:52:14 INFO: Starting native worker [2456266]
+Srv 0 19:52:14 DEBUG: Process ack: Sanic-Server-0-0 [2456266]
+Srv 0 19:52:14 INFO: The native host serves logging_example without its fast path: TOUCHUP is off (debug mode turns it off)
+Srv 0 19:52:14 INFO: Worker ready [2456266]
+```
 
-You can send a request to server and it will print the log messages.
+A request to the server adds the message of the handler and a line of the access log:
 
-![Sanic Logging Access](../../images/logging-debug-access.png)
+```text
+Srv 0 19:52:17 INFO: Here is your log
+Srv 0 19:52:17 ACCESS: 127.0.0.1:46380 GET http://localhost:8000/ 200 12  0.5ms
+```
 
 Some important points to note:
 
 - The default log level in **production** mode is `INFO`.
 - The default log level in **debug** mode is `DEBUG`.
-- When in **debug** mode, the log messages will not have a timestamp (except on access logs).
-- Sanic will try to colorize the logs if the terminal supports it. If you are running in Docker with docker-compose, you may need to set `tty: true` in your `docker-compose.yml` file to see the colors.
+- In **debug** mode, log lines carry the time only, without the date and the time zone.
+- The logs are colored when they are written to a terminal. If you are running in Docker with docker-compose, you may need to set `tty: true` in your `docker-compose.yml` file to see the colors.
 
 ## Sanic's loggers
 
-Out of the box, Sanic ships with five loggers:
+There are five loggers, with the names that Sanic uses:
 
 | **Logger Name**   | **Use Case**                  |
 |-------------------|-------------------------------|
@@ -65,11 +75,15 @@ logger.info('This is a root logger message')
 ```
 
 > [!WARNING]
-> Feel free to use the root logger and the error logger yourself. But, you probably don't want to use the access logger, server logger, or websockets logger directly. These are used internally by Sanic and are configured to log in a specific way. If you want to change the way these loggers log, you should change the logging configuration.
+> Feel free to use the root logger and the error logger yourself. But, you probably don't want to use the access logger, server logger, or websockets logger directly. These are used internally by the framework and are configured to log in a specific way. If you want to change the way these loggers log, you should change the logging configuration.
 
 ## Default logging configuration
 
-Sanic ships with a default logging configuration that is used when you do not provide your own. This configuration is stored in `sanic.log.LOGGING_CONFIG_DEFAULTS`.
+A default logging configuration is used when you do not provide your own. It is stored in `sanic.log.LOGGING_CONFIG_DEFAULTS`.
+
+> [!NOTE]
+> **Different from Sanic**
+> The streams are given as strings, so the dictionary can be copied with `copy.deepcopy`. In Sanic it holds the stream objects themselves, and copying it fails.
 
 ```python
 {
@@ -106,17 +120,17 @@ Sanic ships with a default logging configuration that is used when you do not pr
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'generic',
-            'stream': sys.stdout
+            'stream': 'ext://sys.stdout'
         },
         'error_console': {
             'class': 'logging.StreamHandler',
             'formatter': 'generic',
-            'stream': sys.stderr
+            'stream': 'ext://sys.stderr'
         },
         'access_console': {
             'class': 'logging.StreamHandler',
             'formatter': 'access',
-            'stream': sys.stdout
+            'stream': 'ext://sys.stdout'
         }
     },
     'formatters': {
@@ -128,7 +142,7 @@ Sanic ships with a default logging configuration that is used when you do not pr
 
 ## Changing Sanic loggers
 
-To use your own logging config, simply use `logging.config.dictConfig`, or pass `log_config` when you initialize Sanic app.
+To use your own configuration, pass it as `log_config` when you create the application, or call `logging.config.dictConfig` after you have created it. A call made before is overwritten by the defaults.
 
 ```python
 app = Sanic('logging_example', log_config=LOGGING_CONFIG)
@@ -137,7 +151,7 @@ if __name__ == "__main__":
     app.run(access_log=False)
 ```
 
-But, what if you do not want to control the logging completely, just change the formatter for example? Here, we will import the default logging config and modify only the parts that we want to force (for example) to use the `ProdFormatter` all of the time.
+To change only a part, such as the formatter, modify the default configuration. This example uses the `ProdFormatter` at all times:
 
 ```python
 from sanic.log import LOGGING_CONFIG_DEFAULTS
@@ -149,26 +163,26 @@ app = Sanic('logging_example', log_config=LOGGING_CONFIG_DEFAULTS)
 ```
 
 > [!TIP]
-> Logging in Python is a relatively cheap operation. However, if you are serving a high number of requests and performance is a concern, all of that time logging out access logs adds up and becomes quite expensive.
+> Logging in Python is relatively cheap, but with a high number of requests the time spent on the access log adds up.
 >
-> This is a good opportunity to place Sanic behind a proxy (like nginx) and to do your access logging there. You will see a *significant* increase in overall performance by disabling the `access_log`.
+> The access log is off by default in production mode and on in debug mode; the `--access-logs` option of the `sanic` command switches it on. If you need an access log in production, consider writing it in a proxy, such as nginx, in front of the application.
 >
-> For optimal production performance, it is advised to run Sanic with `debug` and `access_log` disabled: `app.run(debug=False, access_log=False)`
+> For the best performance in production, run with `debug` and `access_log` disabled: `app.run(debug=False, access_log=False)`
 
 ## Access logger additional parameters
 
-Sanic provides additional parameters to the access logger.
+A record of the access logger has these additional parameters. Its message is empty, so a format string of your own has to name them, for example `%(request)s`.
 
 | Log Context Parameter | Parameter Value                       | Datatype |
 |-----------------------|---------------------------------------|----------|
-| `host`                | `request.ip`                          | `str`    |
+| `host`                | address and port of the peer: `request.ip`, `request.port` | `str` |
 | `request`             | `request.method + " " + request.url`  | `str`    |
-| `status`              | `response`                            | `int`    |
-| `byte`                | `len(response.body)`                  | `int`    |
-| `duration`            | <calculated>                          | `float`  |
+| `status`              | `response.status`                     | `int`    |
+| `byte`                | `Content-Length` of the response; `"chunked"` for a streamed response | `int` or `str` |
+| `duration`            | the time taken, such as `" 0.2ms"`     | `str`    |
 
 ## Legacy logging
 
-Many logging changes were introduced in Sanic 24.3. The main changes were related to logging formats. If you prefer the legacy logging format, you can use the `sanic.logging.formatter.LegacyFormatter` and `sanic.logging.formatter.LegacyAccessFormatter` formatters.
+If you prefer the older log format of Sanic, use the `sanic.logging.formatter.LegacyFormatter` and `sanic.logging.formatter.LegacyAccessFormatter` formatters.
 
-<!-- from: guide/content/en/guide/best-practices/logging.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/best-practices/logging.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

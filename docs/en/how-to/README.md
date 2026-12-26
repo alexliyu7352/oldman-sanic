@@ -1,6 +1,6 @@
 # How to
 
-We have compiled fully working examples to answer common questions and user cases. For the most part, the examples are as minimal as possible, but should be complete and runnable solutions.
+Complete examples for common questions. Each of them is as small as possible and can be run as it is.
 
 | Page | How do I ... |
 |:-----|:------------|
@@ -8,8 +8,8 @@ We have compiled fully working examples to answer common questions and user case
 | [Authentication](authentication.md)       | ... control authentication and authorization? |
 | [Autodiscovery](autodiscovery.md)         | ... autodiscover the components I am using to build my application? |
 | [CORS](cors.md)                           | ... configure my application for CORS? |
-| [ORM](orm.md)                                | ... use an ORM with Sanic? |
-| ["Static" Redirects](static-redirects.md) | ... configure static redirects |
-| [TLS/SSL/HTTPS](tls.md)                   | ... run Sanic via HTTPS?<br> ... redirect HTTP to HTTPS? |
+| [ORM](orm.md)                                | ... use an ORM? |
+| ["Static" Redirects](static-redirects.md) | ... configure static redirects? |
+| [TLS/SSL/HTTPS](tls.md)                   | ... serve my application over HTTPS?<br> ... redirect HTTP to HTTPS? |
 
-<!-- from: guide/content/en/guide/how-to/table-of-contents.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/how-to/table-of-contents.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

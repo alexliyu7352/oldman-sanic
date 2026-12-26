@@ -1,8 +1,8 @@
 # Decorators
 
-One of the best ways to create a consistent and DRY web API is to make use of decorators to remove functionality from the handlers, and make it repeatable across your views.
+A good way to keep a web API consistent and free of repetition is to move shared functionality out of the handlers into decorators, which can then be applied to any view.
 
-Therefore, it is very common to see a Sanic view handler with several decorators on it.
+It is therefore common to see a view handler with several decorators on it.
 
 ```python
 @app.get("/orders")
@@ -15,9 +15,9 @@ async def get_order_details(request, params, user):
 
 ## Example
 
-Here is a starter template to help you create decorators.
+Here is a starting point for your own decorators.
 
-In this example, let’s say you want to check that a user is authorized to access a particular endpoint. You can create a decorator that wraps a handler function, checks a request if the client is authorized to access a resource, and sends the appropriate response.
+Suppose that you want to check that a user is authorized to access a particular endpoint. You can create a decorator that wraps the handler function, checks whether the client is authorized to access the resource, and sends the appropriate response.
 ```python
 from functools import wraps
 from sanic.response import json
@@ -49,13 +49,11 @@ async def test(request):
 
 ## Templates
 
-Decorators are **fundamental** to building applications with Sanic. They increase the portability and maintainablity of your code.
+Decorators are fundamental to building applications with the framework. They make your code easier to reuse and to maintain.
 
-In paraphrasing the Zen of Python: "[decorators] are one honking great idea -- let's do more of those!"
+Here are three templates that you can copy.
 
-To make it easier to implement them, here are three examples of copy/pastable code to get you started.
-
-Don't forget to add these import statements. Although it is *not* necessary, using `@wraps` helps keep some of the metadata of your function intact. [See docs](https://docs.python.org/3/library/functools.html#functools.wraps). Also, we use the `isawaitable` pattern here to allow the route handlers to by regular or asynchronous functions.
+They need the following imports. `@wraps` is not required, but it keeps some of the metadata of your function intact; see the [Python documentation](https://docs.python.org/3/library/functools.html#functools.wraps). The `isawaitable` pattern allows the route handlers to be regular or asynchronous functions.
 
 ```python
 from inspect import isawaitable
@@ -64,7 +62,7 @@ from functools import wraps
 
 ### With args
 
-Often, you will want a decorator that will *always* need arguments. Therefore, when it is implemented you will always be calling it.
+A decorator that always needs arguments is always called when it is applied.
 
 ```python
 @app.get("/")
@@ -92,7 +90,7 @@ def foobar(arg1, arg2):
 
 ### Without args
 
-Sometimes you want a decorator that will not take arguments. When this is the case, it is a nice convenience not to have to call it
+A decorator that takes no arguments can be applied without being called.
 
 ```python
 @app.get("/")
@@ -120,7 +118,7 @@ def foobar(func):
 
 ### With or Without args
 
-If you want a decorator with the ability to be called or not, you can follow this pattern. Using keyword only arguments is not necessary, but might make implementation simpler.
+For a decorator that can be used with or without a call, follow this pattern. Keyword-only arguments are not required, but they keep the implementation simple.
 
 ```python
 @app.get("/")
@@ -153,4 +151,4 @@ def foobar(maybe_func=None, *, arg1=None, arg2=None):
     return decorator(maybe_func) if maybe_func else decorator
 ```
 
-<!-- from: guide/content/en/guide/best-practices/decorators.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/best-practices/decorators.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
