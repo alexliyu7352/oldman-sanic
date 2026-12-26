@@ -12,7 +12,7 @@ from pathlib import Path
 
 import oldman_sanic
 import pytest
-from conftest import SERVERS
+from conftest import SERVERS, free_port
 
 
 def needs(module):
@@ -202,6 +202,43 @@ def test_background_logger(serve, env, tmp_path, single):
         if sys.platform != "win32":
             assert text.count("last words") == 1
     assert "Traceback" not in output
+
+
+TWO_APPLICATIONS = """
+import os
+from sanic import Sanic
+from sanic.response import text
+
+class Greeting:
+    text = "hello"
+
+first, second = Sanic("First"), Sanic("Second")
+
+@first.get("/")
+async def index(request):
+    return text("first")
+
+@second.get("/")
+async def injected(request, greeting: Greeting):
+    return text(greeting.text)
+
+second.ext.add_dependency(Greeting)
+
+if __name__ == "__main__":
+    first.prepare(port=int(os.environ["PORT"]))
+    second.prepare(port=int(os.environ["PORT2"]))
+    Sanic.serve(primary=first)
+"""
+
+
+@needs("sanic_ext")
+def test_injection_of_the_second_application(serve, env):
+    """The first one, which starts before it, has nothing to inject."""
+    port = free_port()
+    with serve(TWO_APPLICATIONS, env={**env, "PORT2": str(port)}) as server:
+        assert server.get() == "first"
+        server.port = port
+        assert server.get() == "hello"
 
 
 CREATE_SERVER = """

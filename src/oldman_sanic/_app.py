@@ -345,10 +345,14 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
 
     async def _startup(self):
         _environment.in_worker()
-        if getattr(self, "_ext", None) is None:
-            setup_ext(self)
-        if extensions := getattr(self, "_ext", None):
-            extensions._before_startup()
+        # The first application of a process to start compiles what all of them
+        # use: only the signals that each of them has by then are sent.
+        for app in (self, *self._app_registry.values()):
+            if app is self or (isinstance(app, Sanic) and app.state.server_info):
+                if getattr(app, "_ext", None) is None:
+                    setup_ext(app)
+                if extensions := getattr(app, "_ext", None):
+                    extensions._before_startup()
         _apart.check()
         await super()._startup()
 
