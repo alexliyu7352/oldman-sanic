@@ -1,8 +1,9 @@
 import json
 import uuid
 
-from dataclasses import MISSING, is_dataclass
+from dataclasses import MISSING, asdict, is_dataclass
 from datetime import date, datetime, time
+from decimal import Decimal
 from enum import Enum
 from inspect import getmembers, isclass, isfunction, ismethod
 from typing import (
@@ -100,7 +101,7 @@ class Definition:
         }
 
     def __str__(self):
-        return json.dumps(self.serialize())
+        return json.dumps(self.serialize(), default=str)
 
     @staticmethod
     def _value(value):
@@ -417,13 +418,41 @@ def _serialize(value) -> Any:
     if isinstance(value, type) and issubclass(value, Enum):
         return [item.value for item in value.__members__.values()]
 
+    if isclass(value) or is_generic(value):
+        # In place of a schema
+        return Schema.make(value).serialize()
+
     if isinstance(value, dict):
         return {k: _serialize(v) for k, v in value.items()}
 
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple, set, frozenset)):
         return [_serialize(v) for v in value]
 
-    return value
+    return _to_json(value)
+
+
+def _to_json(value: Any) -> Any:
+    """An example or a default value. One of a type that JSON does not have
+    must not cost the whole document."""
+    if isinstance(value, Enum):
+        return _serialize(value.value)
+    if value is None or isinstance(value, (str, int, float, Decimal)):
+        return value
+    if isinstance(value, (date, time)):
+        return value.isoformat()
+
+    cls = type(value)
+    if is_pydantic(cls) and hasattr(value, "model_dump"):
+        return value.model_dump(mode="json")
+    if is_msgspec(cls):
+        return msgspec.to_builtins(value)
+    if is_attrs(cls):
+        return _serialize(attrs.asdict(value))
+    if is_dataclass(value):
+        return _serialize(asdict(value))
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode(errors="replace")
+    return str(value)
 
 
 def _properties(value: object) -> dict:

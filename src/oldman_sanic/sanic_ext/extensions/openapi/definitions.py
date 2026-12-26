@@ -22,6 +22,7 @@ from sanic.exceptions import SanicException
 
 from sanic_ext.utils.typing import (
     contains_annotations,
+    is_generic,
     is_msgspec,
     is_pydantic,
 )
@@ -135,6 +136,15 @@ class MediaType(Definition):
         return {x: MediaType.make(v) for x, v in media_types.items()}
 
 
+def _header(header: Any) -> Any:
+    """A type or a schema alone is the schema of the header."""
+    if isinstance(header, Reference) or not (
+        isinstance(header, Schema) or isclass(header) or is_generic(header)
+    ):
+        return header
+    return {"schema": Schema.make(header)}
+
+
 class Response(Definition):
     content: Union[Any, dict[str, Union[Any, MediaType]]]
     description: Optional[str]
@@ -152,6 +162,10 @@ class Response(Definition):
         description: Optional[str] = None,
         **kwargs,
     ):
+        if isinstance(headers := kwargs.get("headers"), dict):
+            kwargs["headers"] = {
+                name: _header(header) for name, header in headers.items()
+            }
         super().__init__(
             content=content,
             status=status,
