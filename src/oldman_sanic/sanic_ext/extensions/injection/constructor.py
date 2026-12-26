@@ -86,7 +86,11 @@ class Constructor:
             if is_optional(annotation):
                 annotation = get_args(annotation)[0]
             if not isclass(annotation):
-                missing.append((param, annotation))
+                # list[Client], for example, can be registered as well
+                if dependency := injection_registry.get(annotation):
+                    self.injections[param] = (annotation, dependency)
+                elif param not in self.constants:
+                    missing.append((param, annotation))
                 continue
             if issubclass(annotation, Request):
                 self.request_arg = param
