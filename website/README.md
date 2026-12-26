@@ -9,8 +9,8 @@ The pages are plain Markdown in `docs/en/`, one directory for each group of the 
 - **Title**: the first line, `# ...`. There is no frontmatter.
 - **Links** between pages are relative and name the file: `[Routing](../basics/routing.md#path-parameters)`. A link to a page or a heading that does not exist stops the build.
 - **Menu**: order and names come from the links in the `README.md` of each directory. A new page needs a row there. A name has up to 27 characters; the build says when one is longer.
-- **Notices** are written as on GitHub: `> [!NOTE]`, `[!TIP]`, `[!WARNING]`, `[!CAUTION]`. A first line that is all bold becomes the title.
-- **Pictures** are in `docs/images/`.
+- **Notices** are written as on GitHub: `> [!NOTE]`, `[!IMPORTANT]`, `[!TIP]`, `[!WARNING]`, `[!CAUTION]`. A first line that is all bold becomes the title.
+- **Pictures** are in `docs/images/` and written as `![text](../../images/name.png)`, not as HTML.
 - **Diagrams** are code blocks with the language `mermaid`. A note before the first message and `rect` stop the build, because they would not be drawn.
 
 ## Pages from Sanic's guide
@@ -27,11 +27,11 @@ The site shows "Not checked yet" at the top of a page as long as its last line s
 <!-- from: guide/content/en/guide/basics/app.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
 ```
 
-`pnpm check` lists the pages that are left. The guide is under Sanic's MIT license; `docs/LICENSE` has its notice and stays.
+`pnpm check` lists the pages that are left. The guide is under Sanic's MIT license; `docs/LICENSE` has its notice and stays; the site shows it at `/license.txt`.
 
 ## Working on the site
 
-Node.js 22.23 or later, pnpm 9 and [uv](https://docs.astral.sh/uv/) are needed. In `website/`:
+Node.js 22.23.4 or later, pnpm 9 and [uv](https://docs.astral.sh/uv/) are needed. In `website/`:
 
 ```sh
 pnpm install

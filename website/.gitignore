@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .astro/
+.wrangler/
 
 # Assembled by stage.py from docs/: the pages, their pictures and the menu.
 src/content/docs/

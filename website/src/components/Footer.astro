@@ -30,4 +30,6 @@ const label = (text: string) => (text.includes(".") ? t(text as Key) : text);
 ) : (
   <StarlightFooter />
 )}
-<p class="mt-12 text-xs leading-relaxed text-muted">{t("footer.origin")}</p>
+<p class="mt-12 text-xs leading-relaxed text-muted">
+  {t("footer.origin")} <a class="text-muted underline hover:text-ink" href="/license.txt">{t("footer.license")}</a>
+</p>

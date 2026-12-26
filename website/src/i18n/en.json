@@ -3,6 +3,7 @@
   "footer.configuration": "Configuration",
   "footer.docs": "Docs",
   "footer.issues": "Issues",
+  "footer.license": "License of the guide",
   "footer.origin": "MIT licensed. The pages began as the user guide of Sanic 25.12 by the Sanic Community Organization, which does not run or endorse this project.",
   "footer.project": "Project",
   "footer.related": "Related",

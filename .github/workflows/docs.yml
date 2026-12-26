@@ -4,8 +4,9 @@ name: Documentation site
 # correction is online at once and does not wait for a release. A push that only changes code leaves
 # the site alone.
 #
-# One-time setup: the Pages project "oldman-sanic", and two Actions secrets: CLOUDFLARE_API_TOKEN
-# (a token whose only permission is Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
+# One-time setup: the Pages project "oldman-sanic" with the production branch main and the domain
+# oldman-sanic.go5.si, and two Actions secrets: CLOUDFLARE_API_TOKEN (a token whose only permission
+# is Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
 
 on:
   push:

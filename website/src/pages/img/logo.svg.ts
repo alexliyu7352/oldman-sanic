@@ -1,4 +1,4 @@
-// The brand mark as a file of its own: the favicon, and the picture at the top of the README.
+// The brand mark as a file of its own: the favicon.
 // A picture cannot read the variables of the page around it, so it has its own colour for the dark theme.
 
 import type { APIRoute } from "astro";
