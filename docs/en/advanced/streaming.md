@@ -2,7 +2,7 @@
 
 ## Request streaming
 
-Sanic allows you to stream data sent by the client to begin processing data as the bytes arrive.
+You can stream the data sent by the client and begin processing it as the bytes arrive.
 
 When enabled on an endpoint, you can stream the request body using `await request.stream.read()`.
 
@@ -45,11 +45,11 @@ bp.add_route(
 ```
 
 > [!TIP]
-> Only post, put and patch decorators have stream argument.
+> All the method decorators, such as `post`, `get` and `delete`, have the `stream` argument.
 
 ## Response streaming
 
-Sanic allows you to stream content to the client.
+You can stream content to the client.
 
 ```python
 @app.route("/")
@@ -71,18 +71,16 @@ async def index(request):
     conn = await asyncpg.connect(database='test')
     async with conn.transaction():
         async for record in conn.cursor('SELECT generate_series(0, 10)'):
-            await response.send(record[0])
+            await response.send(str(record[0]))
 ```
 
-You can explicitly end a stream by calling `await response.eof()`. It a convenience method to replace `await response.send("", True)`. It should be called **one time** *after* your handler has determined that it has nothing left to send back to the client. While it is *optional* to use with Sanic server, if you are running Sanic in ASGI mode, then you **must** explicitly terminate the stream.
-
-*Calling `eof` became optional in v21.6*
+You can explicitly end a stream by calling `await response.eof()`. It is a convenience method that replaces `await response.send("", True)`. It should be called **one time** *after* your handler has determined that it has nothing left to send back to the client. Calling it is *optional*: the response is also completed when the handler returns.
 
 ## File streaming
 
-Sanic provides `sanic.response.file_stream` function that is useful when you want to send a large file. It returns a `StreamingHTTPResponse` object and will use chunked transfer encoding by default; for this reason Sanic doesn’t add `Content-Length` HTTP header in the response.
+The `sanic.response.file_stream` function is useful when you want to send a large file. It returns a `ResponseStream` object and uses chunked transfer encoding by default, so no `Content-Length` header is added to the response.
 
-A typical use case might be streaming an video file.
+A typical use case is streaming a video file.
 
 ```python
 @app.route("/mp4")
@@ -117,4 +115,4 @@ async def index(request):
     )
 ```
 
-<!-- from: guide/content/en/guide/advanced/streaming.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/streaming.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

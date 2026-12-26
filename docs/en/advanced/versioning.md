@@ -1,10 +1,10 @@
 # Versioning
 
-It is standard practice in API building to add versions to your endpoints. This allows you to easily differentiate incompatible endpoints when you try and change your API down the road in a breaking manner.
+It is common practice to add versions to the endpoints of an API, so that endpoints which are incompatible with earlier ones can be told apart.
 
 Adding a version will add a `/v{version}` url prefix to your endpoints.
 
-The version can be a `int`, `float`, or `str`. Acceptable values:
+The version can be an `int`, `float`, or `str`. Acceptable values:
 
 - `1`, `2`, `3`
 - `1.1`, `2.25`, `3.0`
@@ -41,19 +41,14 @@ def handle_request(request):
 
 ## Per Blueprint Group
 
-In order to simplify the management of the versioned blueprints, you can provide a version number in the blueprint
-group. The same will be inherited to all the blueprint grouped under it if the blueprints don't already override the
-same information with a value specified while creating a blueprint instance.
+To manage versioned blueprints together, you can give a version number to a blueprint group. All blueprints in the group
+inherit it, unless a blueprint has a version of its own.
 
-When using blueprint groups for managing the versions, the following order is followed to apply the Version prefix to
-the routes being registered.
+The version of a route is taken from the first of these that sets one:
 
 1. Route Level configuration
 2. Blueprint level configuration
 3. Blueprint Group level configuration
-
-If we find a more pointed versioning specification, we will pick that over the more generic versioning specification
-provided under the Blueprint or Blueprint Group
 
 ```python
 from sanic.blueprints import Blueprint
@@ -80,7 +75,7 @@ group = Blueprint.group(
 async def handle_endpoint_1_bp1(request):
     return json({"Source": "blueprint-1/endpoint-1"})
 
-# GET /v2/bp-group/bp2/endpoint-2
+# GET /v2/bp-group/bp2/endpoint-1
 @bp2.get("/endpoint-1")
 async def handle_endpoint_1_bp2(request):
     return json({"Source": "blueprint-2/endpoint-1"})
@@ -89,11 +84,13 @@ async def handle_endpoint_1_bp2(request):
 @bp2.get("/endpoint-2", version=1)
 async def handle_endpoint_2_bp2(request):
     return json({"Source": "blueprint-2/endpoint-2"})
+
+app.blueprint(group)
 ```
 
 ## Version prefix
 
-As seen above, the `version` that is applied to a route is **always** the first segment in the generated URI path. Therefore, to make it possible to add path segments before the version, every place that a `version` argument is passed, you can also pass `version_prefix`.
+The version is **always** the first part of the generated path. To put path segments before it, pass `version_prefix` wherever you pass `version`.
 
 The `version_prefix` argument can be defined in:
 
@@ -103,21 +100,28 @@ The `version_prefix` argument can be defined in:
 - `BlueprintGroup` instantiation
 - `app.blueprint` registration
 
-If there are definitions in multiple places, a more specific definition overrides a more general. This list provides that hierarchy.
+If it is defined in several places, the first of these applies:
+
+1. The route decorator
+2. `app.blueprint` registration of a single blueprint
+3. `Blueprint` instantiation
+4. `Blueprint.group` or `BlueprintGroup`
+5. `app.blueprint` registration of a group
 
 The default value of `version_prefix` is `/v`.
 
-An often requested feature is to be able to mount versioned routes on `/api`. This can easily be accomplished with `version_prefix`.
+A common wish is to mount versioned routes under `/api`, which `version_prefix` does.
 
 ```python
-# /v1/my/path
-app.route("/my/path", version=1, version_prefix="/api/v")
+# /api/v1/my/path
+@app.route("/my/path", version=1, version_prefix="/api/v")
+def handle_request(request):
+    return text("OK")
 ```
 
-Perhaps a more compelling usage is to load all `/api` routes into a single `BlueprintGroup`.
+Another way is to put all `/api` routes into one `BlueprintGroup`.
 
 ```python
-# /v1/my/path
 app = Sanic(__name__)
 v2ip = Blueprint("v2ip", url_prefix="/ip", version=2)
 api = Blueprint.group(v2ip, version_prefix="/api/version")
@@ -130,7 +134,7 @@ async def handler(request):
 app.blueprint(api)
 ```
 
-We can therefore learn that a route's URI is:
+The path of a route is therefore:
 
 ```
 version_prefix + version + url_prefix + URI definition
@@ -143,6 +147,4 @@ version_prefix + version + url_prefix + URI definition
 > version_prefix="/<foo:str>/v"
 > ```
 
-*Added in v21.6*
-
-<!-- from: guide/content/en/guide/advanced/versioning.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/versioning.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

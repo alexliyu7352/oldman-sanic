@@ -2,10 +2,10 @@
 
 When you use a reverse proxy server (e.g. nginx), the value of `request.ip` will contain the IP of a proxy, typically `127.0.0.1`. Almost always, this is **not** what you will want.
 
-Sanic may be configured to use proxy headers for determining the true client IP, available as `request.remote_addr`. The full external URL is also constructed from header fields _if available_.
+The application may be configured to use proxy headers for determining the true client IP, available as `request.remote_addr`. The full external URL is also constructed from header fields _if available_.
 
 > [!TIP]
-> Without proper precautions, a malicious client may use proxy headers to spoof its own IP. To avoid such issues, Sanic does not use any proxy headers unless explicitly enabled.
+> Without proper precautions, a malicious client may use proxy headers to spoof its own IP. To avoid such issues, no proxy headers are used unless explicitly enabled.
 
 Services behind reverse proxies must configure one or more of the following [configuration values](../running/configuration.md):
 
@@ -23,7 +23,7 @@ app.config.PROXIES_COUNT = 2
 
 In order to use the `Forwarded` header, you should set `app.config.FORWARDED_SECRET` to a value known to the trusted proxy server. The secret is used to securely identify a specific proxy server.
 
-Sanic ignores any elements without the secret key, and will not even parse the header if no secret is set.
+Elements without the secret key are ignored, and the header is not even parsed if no secret is set.
 
 All other proxy headers are ignored once a trusted forwarded element is found, as it already carries complete information about the client.
 
@@ -33,15 +33,15 @@ To learn more about the `Forwarded` header, read the related [MDN](https://devel
 
 ### IP Headers
 
-When your proxy forwards you the IP address in a known header, you can tell Sanic what that is with the `REAL_IP_HEADER` config value.
+When your proxy forwards you the IP address in a known header, you can tell the application what that is with the `REAL_IP_HEADER` config value.
 
 ### X-Forwarded-For
 
-This header typically contains a chain of IP addresses through each layer of a proxy. Setting `PROXIES_COUNT` tells Sanic how deep to look to get an actual IP address for the client. This value should equal the _expected_ number of IP addresses in the chain.
+This header typically contains a chain of IP addresses through each layer of a proxy. Setting `PROXIES_COUNT` tells the application how deep to look to get an actual IP address for the client. This value should equal the _expected_ number of IP addresses in the chain.
 
 ### Other X-headers
 
-If a client IP is found by one of these methods, Sanic uses the following headers for URL parts:
+If a client IP is found by one of these methods, the following headers are used for URL parts:
 
 - x-forwarded-proto
 - x-forwarded-host
@@ -82,7 +82,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 ```
@@ -117,7 +117,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -155,7 +155,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -187,7 +187,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -218,7 +218,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -249,7 +249,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -274,7 +274,7 @@ app.config.FORWARDED_SECRET = "mySecret"
 
 ##### Example 7
 
-Test escapes (modify this if you see anyone implementing quoted-pairs)
+Test escapes. Quoted pairs are not interpreted.
 
 ```sh
 curl localhost:8000/fwd \
@@ -282,7 +282,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -315,7 +315,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -347,7 +347,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -379,7 +379,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -411,7 +411,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "mySecret"
@@ -446,7 +446,7 @@ curl localhost:8000/fwd \
 ```
 
 ```python
-# Sanic application config
+# Application config
 app.config.PROXIES_COUNT = 1
 app.config.REAL_IP_HEADER = "x-real-ip"
 app.config.FORWARDED_SECRET = "_proxySecret"
@@ -467,4 +467,4 @@ app.config.FORWARDED_SECRET = "_proxySecret"
 
 ```
 
-<!-- from: guide/content/en/guide/advanced/proxy-headers.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/proxy-headers.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

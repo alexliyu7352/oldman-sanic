@@ -1,12 +1,12 @@
 # Custom CLI Commands
 
-Sanic ships with a [CLI](../running/running.md#running-via-command) for running the Sanic server. Sometimes, you may have the need to enhance that CLI to run your own custom commands. Commands are invoked using the following basic pattern:
+The server is started with the [`sanic` command](../running/running.md#running-via-command). You can add commands of your own to it. Commands are invoked using the following basic pattern:
 
 ```sh
 sanic path.to:app exec <command> [--arg=value]
 ```
 
-To enable this, you can use your `Sanic` app instance to wrap functions that can be callable from the CLI using the `@app.command` decorator.
+The `@app.command` decorator of a `Sanic` instance makes a function callable from the command line.
 
 ```python
 @app.command
@@ -14,13 +14,15 @@ async def hello(name="world"):
     print(f"Hello, {name}.")
 ```
 
-Now, you can easily invoke this command using the `exec` action.
+The `exec` action runs the command.
 
 ```sh
 sanic path.to:app exec hello --name=Adam
 ```
 
-Command handlers can be either synchronous or asynchronous. The handler can accept any number of keyword arguments, which will be passed in from the CLI.
+Command handlers can be either synchronous or asynchronous. Each parameter of the function becomes an option of the command with the same name, so the parameter `user_name` is given as `--user_name=Adam`. An option that is not given leaves the parameter at its default, or at `None` if it has none. Positional arguments and options that the function does not declare are refused; `**kwargs` does not collect them.
+
+Commands are registered on the application; a blueprint cannot register them.
 
 By default, the name of the function will be the command name. You can override this by passing the `name` argument to the decorator.
 
@@ -35,8 +37,6 @@ sanic path.to:app exec greet --name=Adam
 ```
 
 > [!WARNING]
-> This feature is still in **BETA** and may change in future versions. There is no type coercion or validation on the arguments passed in from the CLI, and the CLI will ignore any return values from the command handler. Future enhancements and changes are likely.
+> The arguments are not converted or validated: each value given on the command line arrives as a string, and every option needs a value. The return value of the handler is ignored.
 
-*Added in v24.12*
-
-<!-- from: guide/content/en/guide/advanced/commands.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/commands.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

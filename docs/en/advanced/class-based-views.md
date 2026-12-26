@@ -55,7 +55,13 @@ app.add_route(FooBar.as_view(), "/foobar")
 
 ## Defining a view
 
-A class-based view should subclass [`sanic.views.HTTPMethodView`](https://sanic.dev/api/sanic.views.html). You can then implement class methods with the name of the corresponding HTTP method. If a request is received that has no defined method, a `405: Method not allowed` response will be generated.
+A class-based view should subclass `sanic.views.HTTPMethodView`. You can then implement class methods with the name of the corresponding HTTP method. If a request is received whose method the view does not define, a `405: Method not allowed` response is generated.
+
+Two methods are answered even if the view does not define them. A `HEAD` request is handled by `get`, and its response has no body. An `OPTIONS` request gets status 204 with an `Allow` header listing the methods.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic answers both with 405 unless the view defines `head` or `options`.
 
 To register a class-based view on an endpoint, the `app.add_route` method is used. The first argument should be the defined class with the method `as_view` invoked, and the second should be the URL endpoint.
 
@@ -130,12 +136,12 @@ class ViewWithDecorator(HTTPMethodView):
   def post(self, request, name):
     return text("Hello I also have a decorator")
 
-app.add_route(ViewWithDecorator.as_view(), "/url")
+app.add_route(ViewWithDecorator.as_view(), "/url/<name>")
 ```
 
 ### Apply to individual methods
 
-But if you just want to decorate some methods and not all methods, you can as shown here.
+To decorate some methods only, decorate them individually.
 
 ```python
 class ViewWithSomeDecorator(HTTPMethodView):
@@ -170,4 +176,4 @@ class SpecialClassView(HTTPMethodView):
 app.add_route(SpecialClassView.as_view(), "/special_class_view")
 ```
 
-<!-- from: guide/content/en/guide/advanced/class-based-views.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/class-based-views.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

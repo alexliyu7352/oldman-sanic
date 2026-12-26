@@ -1,10 +1,10 @@
 # Websockets
 
-Sanic provides an easy to use abstraction on top of [websockets](https://websockets.readthedocs.io/en/stable/).
+oldman-sanic provides an easy-to-use abstraction on top of [websockets](https://websockets.readthedocs.io/en/stable/).
 
 ## Routing
 
-Websocket handlers can be hooked up to the router similar to regular handlers.
+WebSocket handlers are attached to the router in the same way as regular handlers.
 
 ```python
 from sanic import Request, Websocket
@@ -28,7 +28,7 @@ Typically, a websocket handler will want to hold open a loop.
 
 It can then use the `send()` and `recv()` methods on the second object injected into the handler.
 
-This example is a simple endpoint that echos back to the client messages that it receives.
+This example sends a greeting, waits for a message from the client, prints it and starts again.
 
 ```python
 from sanic import Request, Websocket
@@ -43,9 +43,7 @@ async def feed(request: Request, ws: Websocket):
         print("Received: " + data)
 ```
 
-You can simplify your loop by just iterating over the `Websocket` object in a for loop.
-
-*Added in v22.9*
+You can simplify the loop by iterating over the `Websocket` object. This endpoint sends every message it receives back to the client.
 
 ```python
 from sanic import Request, Websocket
@@ -55,6 +53,12 @@ async def feed(request: Request, ws: Websocket):
     async for msg in ws:
         await ws.send(msg)
 ```
+
+When the client closes the connection, the loop ends and the code after it runs.
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, the closing of the connection cancels the handler while it waits in the loop, so the code after the loop does not run.
 
 ## Configuration
 
@@ -66,4 +70,4 @@ app.config.WEBSOCKET_PING_INTERVAL = 20
 app.config.WEBSOCKET_PING_TIMEOUT = 20
 ```
 
-<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

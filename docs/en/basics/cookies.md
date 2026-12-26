@@ -54,7 +54,7 @@ To better understand the implications and usage of these values, it might be hel
 
 ## Deleting
 
-Cookies can be removed semantically or explicitly.
+`delete_cookie` removes a cookie. A cookie with a `max_age` removes itself after that time.
 
 ```python
 @app.route("/cookie")

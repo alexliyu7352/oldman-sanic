@@ -41,7 +41,7 @@ Note over Worker: Deliver response
 
 ## Attaching middleware
 
-This should probably look familiar by now. All you need to do is declare when you would like the middleware to execute: on the `request` or on the `response`.
+Declare when the middleware is to run: on the `request` or on the `response`.
 
 ```python
 async def extract_user(request):
@@ -50,7 +50,7 @@ async def extract_user(request):
 app.register_middleware(extract_user, "request")
 ```
 
-Again, the `Sanic` app instance also has a convenience decorator.
+The `Sanic` instance also has a decorator for this.
 
 ```python
 @app.middleware("request")
@@ -66,9 +66,7 @@ async def prevent_xss(request, response):
     response.headers["x-xss-protection"] = "1; mode=block"
 ```
 
-You can shorten the decorator even further. This is helpful if you have an IDE with autocomplete.
-
-This is the preferred usage, and is what we will use going forward.
+There are also the shorter decorators `on_request` and `on_response`, which an editor can complete. This is the preferred usage.
 
 ```python
 @app.on_request
@@ -111,7 +109,7 @@ async def index(request):
 
 ```
 
-You can modify the `request.match_info`. A useful feature that could be used, for example, in middleware to convert `a-slug` to `a_slug`.
+You can also modify `request.match_info`, for example to convert `a-slug` to `a_slug` in middleware.
 
 ```python
 @app.on_request
@@ -129,10 +127,10 @@ foo_bar_baz
 
 ## Responding early
 
-If middleware returns a `HTTPResponse` object, the request will stop processing and the response will be returned. If this occurs to a request before the route handler is reached, the handler will **not** be called. Returning a response will also prevent any further middleware from running.
+If middleware returns an `HTTPResponse` object, that response is returned to the client. If request middleware does so, the remaining request middleware and the route handler are **not** called, but the response middleware still runs. If response middleware does so, the remaining response middleware does not run.
 
 > [!TIP]
-> You can return a `None` value to stop the execution of the middleware handler to allow the request to process as normal. This can be useful when using early return to avoid processing requests inside of that middleware handler.
+> A middleware function can return `None` to end early and let the request continue as normal.
 
 ```python
 @app.on_request
@@ -144,11 +142,17 @@ async def halt_response(request, response):
     return text("I halted the response")
 ```
 
+An exception raised in response middleware goes to the error handler, like one raised in the route handler. Without a handler of your own for it, the client receives status 500. The error response does not pass through the response middleware.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic only logs the exception and sends the original response.
+
 ## Order of execution
 
 Request middleware is executed in the order declared. Response middleware is executed in **reverse order**.
 
-Given the following setup, we should expect to see this in the console.
+With the following setup, a request to `/handler` prints the lines shown below it.
 
 ```python
 @app.on_request
@@ -173,18 +177,17 @@ async def handler(request):
     return text("Done.")
 ```
 
-```bash
+```text
 middleware_1
 middleware_2
 ~ handler ~
 middleware_4
 middleware_3
-[INFO][127.0.0.1:44788]: GET http://localhost:8000/handler  200 5
 ```
 
 ### Middleware priority
 
-You can modify the order of execution of middleware by assigning it a higher priority. This happens inside of the middleware definition. The higher the value, the earlier it will execute relative to other middleware. The default priority for middleware is `0`.
+You can change the order of middleware by giving it a priority in its declaration. The default priority is `0`. Request middleware with a higher value runs earlier. Because response middleware runs in reverse order, response middleware with a higher value runs later.
 
 ```python
 @app.on_request
@@ -196,6 +199,4 @@ async def high_priority(request):
     ...
 ```
 
-*Added in v22.9*
-
-<!-- from: guide/content/en/guide/basics/middleware.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/middleware.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

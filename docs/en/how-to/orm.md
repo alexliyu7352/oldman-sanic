@@ -2,7 +2,7 @@
 
 > How do I use SQLAlchemy with oldman-sanic?
 
-Any ORM can be used. Prefer one that supports `async`/`await`: one that does not blocks the event loop while it waits for the database, and the worker serves no other request in the meantime. This page shows three:
+Any ORM can be used. Prefer one that supports `async`/`await`. Any other blocks the event loop while it waits for the database, and the worker serves no other request in the meantime. This page shows three:
 
 - [SQLAlchemy](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
 - [Tortoise ORM](https://tortoise.github.io/)

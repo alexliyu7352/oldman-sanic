@@ -5,21 +5,19 @@ So far we have seen a lot of this decorator in different forms.
 But what is it? And how do we use it?
 
 ```python
-@app.route("/stairway")
+@app.route("/users")
     ...
 
-@app.get("/to")
+@app.get("/users/<user_id>")
     ...
 
-@app.post("/heaven")
+@app.post("/users")
     ...
 ```
 
 ## Adding a route
 
 The most basic way to wire up a handler to an endpoint is with `app.add_route()`.
-
-See [API docs](https://sanic.readthedocs.io/en/stable/sanic/api_reference.html#sanic.app.Sanic.url_for) for more details.
 
 ```python
 async def handler(request):
@@ -120,12 +118,18 @@ async def handler(request):
 
 [MDN Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/OPTIONS)
 
+`HEAD` and `OPTIONS` requests are answered even without routes of their own. A `HEAD` request for a `GET` route is handled by that route, and the response has no body. An `OPTIONS` request for a path that has routes gets status 204 with an `Allow` header listing the methods. A route that you register for `HEAD` or `OPTIONS` takes precedence.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic answers both with 405 unless a route is registered for them.
+
 > [!WARNING]
-> By default, Sanic will **only** consume the incoming request body on non-safe HTTP methods: `POST`, `PUT`, `PATCH`, `DELETE`. If you want to receive data in the HTTP request on any other method, you will need to do one of the following two options:
+> By default, the server will **only** consume the incoming request body on non-safe HTTP methods: `POST`, `PUT`, `PATCH`, `DELETE`. If you want to receive data in the HTTP request on any other method, you will need to do one of the following two options:
 >
-> **Option #1 - Tell Sanic to consume the body using `ignore_body`**
+> **Option #1 - Consume the body with `ignore_body`**
 > ```python
-> @app.request("/path", ignore_body=False)
+> @app.route("/path", ignore_body=False)
 > async def handler(_):
 >     ...
 > ```
@@ -139,7 +143,7 @@ async def handler(request):
 
 ## Path parameters
 
-Sanic allows for pattern matching, and for extracting values from URL paths. These parameters are then injected as keyword arguments in the route handler.
+The router can match patterns and extract values from URL paths. These parameters are then injected as keyword arguments in the route handler.
 
 ```python
 @app.get("/tag/<tag>")
@@ -155,7 +159,7 @@ async def uuid_handler(request, foo_id: UUID):
     return text("UUID - {}".format(foo_id))
 ```
 
-For some standard types like `str`, `int`, and `UUID`, Sanic can infer the path parameter type from the function signature. This means that it may not always be necessary to include the type in the path parameter definition.
+For some standard types like `str`, `int`, and `UUID`, the router can infer the path parameter type from the function signature. This means that it may not always be necessary to include the type in the path parameter definition.
 
 ```python
 @app.get("/foo/<foo_id>")  # Notice there is no :uuid in the path parameter
@@ -174,7 +178,7 @@ async def uuid_handler(request, foo_id: UUID):
 - `/path/to/Bob`
 - `/path/to/Python%203`
 
-Beginning in v22.3 `str` will *not* match on empty strings. See `strorempty` for this behavior.
+`str` does *not* match an empty string. Use `strorempty` for that.
 
 ```python
 @app.route("/path/to/<foo:str>")
@@ -193,8 +197,6 @@ async def handler(request, foo: str):
 - `/path/to/`
 
 Unlike the `str` path parameter type, `strorempty` can also match on an empty string path segment.
-
-*Added in v22.3*
 
 ```python
 @app.route("/path/to/<foo:strorempty>")
@@ -261,8 +263,6 @@ async def handler(request, foo: str):
 - `/path/to/some-news-story`
 - `/path/to/or-has-digits-123`
 
-*Added in v21.6*
-
 ```python
 @app.route("/path/to/<article:slug>")
 async def handler(request, article: str):
@@ -271,7 +271,7 @@ async def handler(request, article: str):
 
 ### `path`
 
-**Regular expression applied**: `r"[^/].*?"`<br>
+**Regular expression applied**: `r"[^/]?.*?"`<br>
 **Cast type**: `str`<br>
 **Example matches**:
 - `/path/to/hello`
@@ -285,7 +285,7 @@ async def handler(request, foo: str):
 ```
 
 > [!WARNING]
-> Because this will match on `/`, you should be careful and thoroughly test your patterns that use `path` so they do not capture traffic intended for another endpoint. Additionally, depending on how you use this type, you may be creating a path traversal vulnerability in your application. It is your job to protect your endpoint against this, but feel free to ask in our community channels for help if you need it :)
+> Because this will match on `/`, you should be careful and thoroughly test your patterns that use `path` so they do not capture traffic intended for another endpoint. Additionally, depending on how you use this type, you may be creating a path traversal vulnerability in your application. It is your job to protect your endpoint against this.
 
 ### `ymd`
 
@@ -332,15 +332,13 @@ async def handler(request, foo: str, ext: str):
 | \<file:ext>                       | page.txt    | `"page"`    | `"txt"`    |
 | \<file:ext=jpg>                   | cat.jpg     | `"cat"`     | `"jpg"`    |
 | \<file:ext=jpg\|png\|gif\|svg>    | cat.jpg     | `"cat"`     | `"jpg"`    |
-| <file=int:ext>                    | 123.txt     | `123`       | `"txt"`    |
-| <file=int:ext=jpg\|png\|gif\|svg> | 123.svg     | `123`       | `"svg"`    |
-| <file=float:ext=tar.gz>           | 3.14.tar.gz | `3.14`      | `"tar.gz"` |
+| \<file=int:ext>                   | 123.txt     | `123`       | `"txt"`    |
+| \<file=int:ext=jpg\|png\|gif\|svg> | 123.svg     | `123`       | `"svg"`    |
+| \<file=float:ext=tar.gz>          | 3.14.tar.gz | `3.14`      | `"tar.gz"` |
 
 File extensions can be matched using the special `ext` parameter type. It uses a special format that allows you to specify other types of parameter types as the file name, and one or more specific extensions as shown in the example table above.
 
 It does *not* support the `path` parameter type.
-
-*Added in v22.3*
 
 ### regex
 
@@ -355,14 +353,14 @@ This gives you the freedom to define specific matching patterns for your use cas
 In the example shown, we are looking for a date that is in `YYYY-MM-DD` format.
 
 ```python
-@app.route(r"/path/to/<foo:([12]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))>")
+@app.route(r"/path/to/<foo:[12]\d{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])>")
 async def handler(request, foo: str):
     ...
 ```
 
 ### Regex Matching
 
-More often than not, compared with complex routing, the above example is too simple, and we use a completely different routing matching pattern, so here we will explain the advanced usage of regex matching in detail.
+The example above is simple. This section describes regular expression matching in more detail.
 
 Sometimes, you want to match a part of a route:
 
@@ -370,7 +368,7 @@ Sometimes, you want to match a part of a route:
 /image/123456789.jpg
 ```
 
-If you wanted to match the file pattern, but only capture the numeric portion, you need to do some regex fun 😄:
+To match the file name but capture only the number, use a named group:
 
 ```python
 app.route(r"/image/<img_id:(?P<img_id>\d+)\.jpg>")
@@ -396,7 +394,7 @@ For more regular usage methods, please refer to [Regular expression operations](
 
 ## Generating a URL
 
-Sanic provides a method to generate URLs based on the handler method name: `app.url_for()`. This is useful if you want to avoid hardcoding url paths into your app; instead, you can just reference the handler name.
+The method `app.url_for()` generates a URL from the name of a handler. With it you can avoid writing URL paths into your application and refer to the handler by name.
 
 ```python
 @app.route('/')
@@ -435,15 +433,14 @@ assert app.url_for(
 
 ### Special keyword arguments
 
-See [API Docs]() for more details.
-
 ```python
 app.url_for("post_handler", post_id=5, arg_one="one", _anchor="anchor")
 # '/posts/5?arg_one=one#anchor'
 
-# _external requires you to pass an argument _server or set SERVER_NAME in app.config if not url will be same as no _external
+# _external needs the _server argument or SERVER_NAME in app.config; without either, the host is left out ('http:///posts/...')
+# with app.config.SERVER_NAME = "server":
 app.url_for("post_handler", post_id=5, arg_one="one", _external=True)
-# '//server/posts/5?arg_one=one'
+# 'http://server/posts/5?arg_one=one'
 
 # when specifying _scheme, _external must be True
 app.url_for("post_handler", post_id=5, arg_one="one", _scheme="http", _external=True)
@@ -499,7 +496,7 @@ Read the [websockets section](../advanced/websockets.md) to learn more about how
 
 ## Strict slashes
 
-Sanic routes can be configured to strictly match on whether or not there is a trailing slash: `/`. This can be configured at a few levels and follows this order of precedence:
+Routes can be configured to strictly match on whether or not there is a trailing slash: `/`. This can be configured at a few levels and follows this order of precedence:
 
 1. Route
 2. Blueprint
@@ -508,7 +505,7 @@ Sanic routes can be configured to strictly match on whether or not there is a tr
 
 ```python
 # provide default strict_slashes value for all routes
-app = Sanic(__file__, strict_slashes=True)
+app = Sanic(__name__, strict_slashes=True)
 ```
 
 ```python
@@ -520,7 +517,7 @@ def handler(request):
 
 ```python
 # it also works for blueprints
-bp = Blueprint(__file__, strict_slashes=True)
+bp = Blueprint(__name__, strict_slashes=True)
 
 @bp.get("/bp/get", strict_slashes=False)
 def handler(request):
@@ -543,14 +540,12 @@ group = Blueprint.group([bp1, bp2], strict_slashes=True)
 
 ## Static files
 
-In order to serve static files from Sanic, use `app.static()`.
+To serve static files, use `app.static()`.
 
 The order of arguments is important:
 
 1. Route the files will be served from
 2. Path to the files on the server
-
-See [API docs](https://sanic.readthedocs.io/en/stable/sanic/api/app.html#sanic.app.Sanic.static) for more details.
 
 ```python
 app.static("/static/", "/path/to/directory/")
@@ -594,7 +589,7 @@ assert app.url_for(
 ```
 
 > [!TIP]
-> If you are going to have multiple `static()` routes, then it is *highly* suggested that you manually name them. This will almost certainly alleviate potential hard to discover bugs.
+> If you have more than one `static()` route, name them. Two static routes without a name stop the server from starting with a `Duplicate route names detected` error.
 >
 > ```python
 > app.static("/user/uploads/", "/path/to/uploads/", name="uploads")
@@ -609,30 +604,23 @@ If you have a directory of static files that should be served by an index page, 
 app.static("/foo/", "/path/to/foo/", index="index.html")
 ```
 
-*Added in v23.3*
+A request for a directory without an index file is answered with 404.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic answers such a request with 500.
 
 #### File browser
 
-When serving a directory from a static handler, Sanic can be configured to show a basic file browser instead using `directory_view=True`.
+oldman-sanic does not have a file browser for directories, and `app.static()` refuses `directory_view=True` with an error. Serve an index file, or let a proxy such as nginx in front of the application list the directory.
 
 ```python
-app.static("/uploads/", "/path/to/dir", directory_view=True)
+app.static("/uploads/", "/path/to/dir", index="index.html")
 ```
-
-You now have a browsable directory in your web browser:
-
-![image](../../images/directory-view.png)
-
-*Added in v23.3*
 
 #### Symlink control
 
-> [!NOTE]
-> **New in v25.12**
->
-> This feature was added in version 25.12
-
-By default, Sanic will not follow symlinks that point outside the static root directory for security reasons. You can enable external symlinks separately for files and directories using `follow_external_symlink_files` and `follow_external_symlink_dirs`.
+By default, the server will not follow symlinks that point outside the static root directory for security reasons. You can enable external symlinks separately for files and directories using `follow_external_symlink_files` and `follow_external_symlink_dirs`.
 
 ```python
 # Allow file symlinks pointing outside static root
@@ -650,9 +638,7 @@ app.static(
 )
 ```
 
-Symlinks within the static root always work regardless of these settings. Broken symlinks are always hidden from directory listings and return 404.
-
-*Added in v25.12*
+Symlinks within the static root always work regardless of these settings. Broken symlinks return 404.
 
 ## Route context
 
@@ -673,10 +659,10 @@ async def handler99(request):
 
 @app.on_request
 async def do_something(request):
-    if request.route.ctx.label == "something":
+    if request.route and getattr(request.route.ctx, "label", None) == "something":
         ...
 ```
 
-*Added in v21.12*
+A route declared without the keyword argument does not have the attribute, and `request.route` is `None` when no route matches.
 
-<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

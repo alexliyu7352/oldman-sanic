@@ -12,8 +12,9 @@ async def handle_registration(request):
     await do_registration(request)
     await request.app.dispatch(
         "user.registration.created",
-        context={"email": request.json.email}
-    })
+        context={"email": request.json["email"]}
+    )
+    return text("Registered")
 ```
 
 ## Adding a signal
@@ -42,12 +43,12 @@ async def my_signal_handler1():
     print("something happened")
 
 app.add_signal(
-    my_signal_handler,
+    my_signal_handler1,
     "something.happened.ohmy1",
-    conditions={"some_condition": "value"}
+    condition={"some_condition": "value"}
 )
 
-@app.signal("something.happened.ohmy2", conditions={"some_condition": "value"})
+@app.signal("something.happened.ohmy2", condition={"some_condition": "value"})
 async def my_signal_handler2():
     print("something happened")
 ```
@@ -64,16 +65,14 @@ async def my_signal_handler():
 
 ## Built-in signals
 
-In addition to creating a new signal, there are a number of built-in signals that are dispatched from Sanic itself. These signals exist to provide developers with more opportunities to add functionality into the request and server lifecycles.
-
-*Added in v21.9*
+Besides the signals you create yourself, the application dispatches a number of built-in signals. With them you can run code at more points of the life of a request and of the server.
 
 You can attach them just like any other signal to an application or blueprint instance.
 
 ```python
-@app.signal("http.lifecycle.complete")
-async def my_signal_handler(conn_info):
-    print("Connection has been closed")
+@app.signal("http.lifecycle.response")
+async def my_signal_handler(request, response):
+    print("The response is ready")
 ```
 
 These signals are the signals that are available, along with the arguments that the handlers take, and the conditions that attach (if any).
@@ -95,38 +94,41 @@ These signals are the signals that are available, along with the arguments that 
 | `http.lifecycle.complete`  | conn_info                       |                                                           |
 | `http.middleware.before`   | request, response               | `{"attach_to": "request"}` or `{"attach_to": "response"}` |
 | `http.middleware.after`    | request, response               | `{"attach_to": "request"}` or `{"attach_to": "response"}` |
-| `server.exception.report`  | app, exception                  |                                                           |
+| `server.exception.report`  | exception                       |                                                           |
 | `server.init.before`       | app, loop                       |                                                           |
 | `server.init.after`        | app, loop                       |                                                           |
 | `server.shutdown.before`   | app, loop                       |                                                           |
 | `server.shutdown.after`    | app, loop                       |                                                           |
+| `websocket.handler.before`    | request, websocket            |                                                           |
+| `websocket.handler.after`     | request, websocket            |                                                           |
+| `websocket.handler.exception` | request, websocket, exception |                                                           |
 
-Version 22.9 added `http.handler.before` and `http.handler.after`.
+The five signals `http.lifecycle.begin`, `http.lifecycle.read_head`, `http.lifecycle.read_body`, `http.lifecycle.send` and `http.lifecycle.complete` are not dispatched by the server that runs the application by default. A handler for one of them is accepted but never called. The server in Python, which is selected with `SANIC_NATIVE_SERVER=false`, dispatches them.
 
-Version 23.6 added `server.exception.report`.
+> [!NOTE]
+> **Different from Sanic**
+> Sanic always dispatches these five signals.
 
-To make using the built-in signals easier, there is an `Enum` object that contains all of the allowed built-ins. With a modern IDE this will help so that you do not need to remember the full list of event names as strings.
-
-*Added in v21.12*
+There is also an `Enum` with all the built-in signals, so that an editor can complete the names and you do not need to remember them as strings.
 
 ```python
 from sanic.signals import Event
 
-@app.signal(Event.HTTP_LIFECYCLE_COMPLETE)
-async def my_signal_handler(conn_info):
-    print("Connection has been closed")
+@app.signal(Event.HTTP_LIFECYCLE_RESPONSE)
+async def my_signal_handler(request, response):
+    print("The response is ready")
 ```
 
 ## Events
 
-Signals are based off of an _event_. An event, is simply a string in the following pattern:
+Signals are based on an _event_. An event is a string in the following pattern:
 
 ```
 namespace.reference.action
 ```
 
 > [!TIP]
-> **Events must have three parts. If you do not know what to use, try these patterns:**
+> **Events have three parts; a name with two or four parts is refused. If you do not know what to use, try these patterns:**
 >
 > - `my_app.something.happened`
 > - `sanic.notice.hello`
@@ -151,18 +153,18 @@ Checkout [path parameters](../basics/routing.md#path-parameters) for more inform
 > [!NOTE]
 > **Only the third part of an event (the action) may be dynamic:**
 >
-> - `foo.bar.<thing>` 🆗
-> - `foo.<bar>.baz` ❌
+> - `foo.bar.<thing>` is accepted
+> - `foo.<bar>.baz` is refused
 
 ### Waiting
 
-In addition to executing a signal handler, your application can wait for an event to be triggered.
+In addition to executing a signal handler, your application can wait for an event to be triggered. A signal must be registered for the event; otherwise `app.event` raises `NotFound`.
 
 ```python
 await app.event("foo.bar.baz")
 ```
 
-**IMPORTANT**: waiting is a blocking function. Therefore, you likely will want this to run in a [background task](../basics/tasks.md).
+The call does not return until the event is dispatched. You will therefore usually run it in a [background task](../basics/tasks.md).
 
 ```python
 async def wait_for_event(app):
@@ -186,9 +188,13 @@ If your event was defined with a dynamic path, you can use `*` to catch any acti
 await app.event("foo.bar.*")
 ```
 
-## Dispatching
+You can also wait for one value only: `await app.event("foo.bar.baz")` returns when exactly this event is dispatched.
 
-*In the future, Sanic will dispatch some events automatically to assist developers to hook into life cycle events.*
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, waiting for a concrete value of a dynamic event raises `NotFound`.
+
+## Dispatching
 
 Dispatching an event will do two things:
 
@@ -225,11 +231,11 @@ await app.dispatch(
 ```
 
 > [!TIP]
-> Signals are dispatched in a background task.
+> `app.dispatch` is a coroutine and has to be awaited. Awaiting it starts the handlers in a background task and does not wait for them to finish.
 
 ### Blueprints
 
-Dispatching blueprint signals works similar in concept to [middleware](../basics/middleware.md). Anything that is done from the app level, will trickle down to the blueprints. However, dispatching on a blueprint, will only execute the signals that are defined on that blueprint.
+Dispatching blueprint signals is similar in concept to [middleware](../basics/middleware.md). Anything that is done from the app level, will trickle down to the blueprints. However, dispatching on a blueprint, will only execute the signals that are defined on that blueprint.
 
 Perhaps an example is easier to explain:
 
@@ -241,12 +247,12 @@ bp_counter = 0
 
 @app.signal("foo.bar.baz")
 def app_signal():
-    nonlocal app_counter
+    global app_counter
     app_counter += 1
 
 @bp.signal("foo.bar.baz")
 def bp_signal():
-    nonlocal bp_counter
+    global bp_counter
     bp_counter += 1
 ```
 
@@ -266,4 +272,4 @@ assert app_counter == 1
 assert bp_counter == 2
 ```
 
-<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

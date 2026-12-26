@@ -354,6 +354,7 @@ The `"auto"` format, which is the default, guesses which of the three to use.
 ```python
 app.config.FALLBACK_ERROR_FORMAT = "auto"
 ```
+
 ## Contextual Exceptions
 
 Default messages on exception classes make it easy to raise exceptions consistently throughout an application.
