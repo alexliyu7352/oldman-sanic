@@ -1,6 +1,6 @@
 # Getting Started
 
-Before we begin, make sure you are running Python 3.12, 3.13 or 3.14.
+oldman-sanic needs Python 3.12, 3.13 or 3.14.
 
 ## Install
 
@@ -8,14 +8,9 @@ Before we begin, make sure you are running Python 3.12, 3.13 or 3.14.
 pip install oldman-sanic
 ```
 
-The package provides the module `sanic` and the command `sanic`, so everything below is written as for Sanic.
+The package provides the module `sanic` and the command `sanic`. An application is written as for Sanic, and an application that was written for Sanic runs as it is.
 
 ## Hello, world application
-
-If you have ever used one of the many decorator based frameworks, this probably looks somewhat familiar to you.
-
-> [!NOTE]
-> If you are coming from Flask or another framework, there are a few important things to point out. Remember, Sanic aims for performance, flexibility, and ease of use. These guiding principles have tangible impact on the API and how it works.
 
 ```python
 from sanic import Sanic
@@ -30,37 +25,46 @@ async def hello_world(request):
 
 ### Important to note
 
-- Every request handler can either be sync (`def hello_world`) or async (`async def hello_world`). Unless you have a clear reason for it, always go with `async`.
-- The `request` object is always the first argument of your handler. Other frameworks pass this around in a context variable to be imported. In the `async` world, this would not work so well and it is far easier (not to mention cleaner and more performant) to be explicit about it.
-- You **must** use a response type. MANY other frameworks allow you to have a return value like this: `return "Hello, world."` or this: `return {"foo": "bar"}`. But, in order to do this implicit calling, somewhere in the chain needs to spend valuable time trying to determine what you meant. So, at the expense of this ease, Sanic has decided to require an explicit call.
+- A request handler is a function, with `def` or with `async def`. Use `async def`, unless you have a reason not to: a worker can then serve other requests while this one waits. See [Handlers](basics/handlers.md).
+- The `request` object is the first argument of every handler. There is no global variable for the current request.
+- A handler returns a response object, which functions such as `text()`, `json()` and `html()` create. A plain `return "Hello, world."` is an error. See [Response](basics/response.md).
 
 ### Running
 
-Let's save the above file as `server.py`. And launch it.
+Save the file as `server.py` and start it:
 
 ```sh
 sanic server
 ```
 
-> [!NOTE]
-> This **another** important distinction. Other frameworks come with a built in development server and explicitly say that it is _only_ intended for development use. The opposite is true with Sanic.
->
-> **The packaged server is production ready.**
+`http://localhost:8000` answers `Hello, world.`
+
+This server is also the one for production: no other server is needed to run the application. During development, `--dev` restarts it when a file changes. For production, more [workers](running/running.md#workers) use more CPUs.
+
+```sh
+sanic server --dev
+```
+```sh
+sanic server --host=0.0.0.0 --workers=4
+```
+
+## Where to go next
+
+- [Basics](basics/README.md): routes, requests, responses, middleware and background tasks
+- [Running](running/README.md): the settings and the `sanic` command
+- [Deployment](deployment/README.md): with nginx, Caddy or Docker
+- [Testing](sanic-testing/getting-started.md): requests to your application in a test
 
 ## Sanic Extensions
 
-Sanic intentionally aims for a clean and unopinionated feature list. The project does not want to require you to build your application in a certain way, and tries to avoid prescribing specific development patterns. There are a number of third-party plugins that are built and maintained by the community to add additional features that do not otherwise meet the requirements of the core repository.
+[Sanic Extensions](sanic-ext/getting-started.md) is a separate package with functions that many APIs need:
 
-However, in order **to help API developers**, the Sanic organization maintains an official plugin called [Sanic Extensions](sanic-ext/getting-started.md) to provide all sorts of goodies, including:
-
-- **OpenAPI** documentation with Redoc and/or Swagger
-- **CORS** protection
+- **OpenAPI** documentation with Redoc and Swagger
+- **CORS** headers
 - **Dependency injection** into route handlers
-- Request query arguments and body input **validation**
-- Auto create `HEAD`, `OPTIONS`, and `TRACE` endpoints
-- Predefined, endpoint-specific response serializers
-
-Install it along with oldman-sanic.
+- **Validation** of query arguments and request bodies
+- Rendering of templates
+- Serializers for the responses of an endpoint
 
 ```sh
 pip install oldman-sanic sanic-ext pydantic
@@ -68,11 +72,6 @@ pip install oldman-sanic sanic-ext pydantic
 
 sanic-ext 25.12.0 needs `pydantic` and does not install it.
 
-Starting in v21.12, Sanic will automatically setup Sanic Extensions if it is in the same environment. You will also have access to two additional application properties:
+If the package is installed, applications load it when they start. `app.extend()` configures it, and `app.ext` is the object that it adds to the application.
 
-- `app.extend()` - used to configure Sanic Extensions
-- `app.ext` - the `Extend` instance attached to the application
-
-See [the plugin documentation](sanic-ext/getting-started.md) for more information about how to use and work with the plugin
-
-<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; not verified -->
+<!-- from: guide/content/en/guide/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

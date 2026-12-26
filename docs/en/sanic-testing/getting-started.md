@@ -1,29 +1,22 @@
 # Getting Started
 
-Sanic Testing is the *official* testing client for Sanic. Its primary use is to power the tests of the Sanic project itself. However, it is also meant as an easy-to-use client for getting your API tests up and running quickly.
-
-## Minimum requirements
-
-- **Python**: 3.7+
-- **Sanic**: 21.3+
-
-Versions of Sanic older than 21.3 have this module integrated into Sanic itself as `sanic.testing`.
+The test clients send requests to your application from a test and return the response. They come with oldman-sanic; the package `sanic-testing` is not needed. If it is installed, it is not used.
 
 ## Install
 
-Sanic Testing can be installed from PyPI:
+The clients use [httpx](https://www.python-httpx.org/), which has to be installed as well:
 
+```sh
+pip install httpx
 ```
-pip install sanic-testing
-```
+
+The examples on this page are for [pytest](https://docs.pytest.org/): `pip install pytest`.
 
 ## Basic Usage
 
-As long as the `sanic-testing` package is in the environment, there is nothing you need to do to start using it.
-
 ### Writing a sync test
 
-In order to use the test client, you just need to access the property `test_client` on your application instance:
+Every application has a client as `app.test_client`:
 
 ```python
 import pytest
@@ -47,15 +40,18 @@ def test_basic_test_client(app):
     assert response.status == 200
 ```
 
+The client returns two objects: the request as the handler received it, and the response.
+
+> [!NOTE]
+> The names of applications must be unique, but a fixture creates a new application with the same name for each test. The test clients therefore switch the check for the name off. If your tests create applications before a client has been used, switch it off yourself, for example in `conftest.py`: `Sanic.test_mode = True`.
+
 ### Writing an async test
 
-In order to use the async test client in `pytest`, you should install the `pytest-asyncio` plugin.
+`app.test_client` cannot be used in a test function that is itself `async`. The client for those is `app.asgi_client`. For pytest, install the plugin `pytest-asyncio`:
 
-```
+```sh
 pip install pytest-asyncio
 ```
-
-You can then create an async test and use the ASGI client:
 
 ```python
 import pytest
@@ -63,7 +59,7 @@ from sanic import Sanic, response
 
 @pytest.fixture
 def app():
-    sanic_app = Sanic(__name__)
+    sanic_app = Sanic("TestSanic")
 
     @sanic_app.get("/")
     def basic(request):
@@ -80,4 +76,6 @@ async def test_basic_asgi_client(app):
     assert response.status == 200
 ```
 
-<!-- from: guide/content/en/plugins/sanic-testing/getting-started.md, Sanic 25.12.1; not verified -->
+[Test Clients](clients.md) describes both, and a third one for several requests to the same server.
+
+<!-- from: guide/content/en/plugins/sanic-testing/getting-started.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

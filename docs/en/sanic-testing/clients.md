@@ -1,20 +1,22 @@
 # Test Clients
 
-There are three different test clients available to you, each of them presents different capabilities.
+There are three clients. All of them start the application on a local port and send real HTTP requests to it.
+
+| Client | For |
+|---|---|
+| [`SanicTestClient`](#regular-sync-client-sanictestclient) | ordinary tests; the server runs for one request |
+| [`SanicASGITestClient`](#asgi-async-client-sanicasgitestclient) | `async` tests |
+| [`ReusableClient`](#persistent-service-client-reusableclient) | several requests to the same running server |
 
 ## Regular sync client: `SanicTestClient`
 
-The `SanicTestClient` runs an actual version of the Sanic Server on your local network to run its tests. Each time it calls an endpoint it will spin up a version of the application and bind it to a socket on the host OS. Then, it will use `httpx` to make calls directly to that application.
-
-This is the typical way that Sanic applications are tested.
-
-Once installing Sanic Testing, the regular `SanicTestClient` can be used without further setup. This is because Sanic does the leg work for you under the hood.
+Each call starts the application, sends the request with `httpx`, and stops the application again. The listeners for the start and the stop of the server run each time; those of the main process do not, because there is no main process.
 
 ```python
-app.test_client.get("/path/to/endpoint")
+request, response = app.test_client.get("/path/to/endpoint")
 ```
 
-However, you may find it desirable to instantiate the client yourself.
+You can also create the client yourself.
 
 ```python
 from sanic_testing.testing import SanicTestClient
@@ -23,7 +25,7 @@ test_client = SanicTestClient(app)
 test_client.get("/path/to/endpoint")
 ```
 
-A third option for starting the test client is to use the `TestManager`. This is a convenience object that sets up both the `SanicTestClient` and the `SanicASGITestClient`.
+A `TestManager` creates this client and the one for `async` tests.
 
 ```python
 from sanic_testing import TestManager
@@ -34,7 +36,7 @@ app.test_client.get("/path/to/endpoint")
 mgr.test_client.get("/path/to/endpoint")
 ```
 
-You can make a request by using one of the following methods
+These are the methods for requests:
 
 - `SanicTestClient.get`
 - `SanicTestClient.post`
@@ -46,42 +48,53 @@ You can make a request by using one of the following methods
 - `SanicTestClient.websocket`
 - `SanicTestClient.request`
 
-You can use these methods *almost* identically as you would when using `httpx`. Any argument that you would pass to `httpx` will be accepted, **with one caveat**: If you are using `test_client.request` and want to manually specify the HTTP method, you should use: `http_method`:
+They take the arguments of the `httpx` functions with the same names, such as `params`, `headers`, `json`, `data`, `files` and `cookies`.
+
+```python
+request, response = app.test_client.post("/items", json={"name": "foo"}, headers={"X-Key": "1"})
+
+assert response.status == 201
+assert response.json == {"id": 1}
+```
+
+`SanicTestClient.request` takes the HTTP method as `http_method`:
 
 ```python
 test_client.request("/path/to/endpoint", http_method="get")
 ```
 
-## ASGI async client: `SanicASGITestClient`
+### WebSockets
 
-Unlike the `SanicTestClient` that spins up a server on every request, the `SanicASGITestClient` does not. Instead it makes use of the `httpx` library to execute Sanic as an ASGI application to reach inside and execute the route handlers.
-
-This test client provides all of the same methods and generally works as the `SanicTestClient`. The only difference is that you will need to add an `await` to each call:
+A function that is passed as `mimic` acts as the client of the WebSocket.
 
 ```python
-await app.test_client.get("/path/to/endpoint")
+@app.websocket("/echo")
+async def echo(request, ws):
+    await ws.send(await ws.recv())
+
+def test_echo(app):
+    async def client(ws):
+        await ws.send("hello")
+        assert await ws.recv() == "hello"
+
+    app.test_client.websocket("/echo", mimic=client)
 ```
 
-The `SanicASGITestClient` can be used in the exact same three ways as the `SanicTestClient`.
+## ASGI async client: `SanicASGITestClient`
+
+This client has the same methods. They are awaited, inside of a running event loop.
+
+```python
+request, response = await app.asgi_client.get("/path/to/endpoint")
+```
 
 > [!NOTE]
-> The `SanicASGITestClient` does not need to only be used with ASGI applications. The same way that the `SanicTestClient` does not need to only test sync endpoints. Both of these clients are capable of testing *any* Sanic application.
+> **Different from Sanic**
+> The name comes from Sanic, whose client calls the application through ASGI, without a server. The client of oldman-sanic starts the application's server for each call, as `SanicTestClient` does.
 
 ## Persistent service client: `ReusableClient`
 
-This client works under a similar premise as the `SanicTestClient` in that it stands up an instance of your application and makes real HTTP requests to it. However, unlike the `SanicTestClient`, when using the `ReusableClient` you control the lifecycle of the application.
-
-That means that every request **does not** start a new web server. Instead you will start the server and stop it as needed and can make multiple requests to the same running instance.
-
-Unlike the other two clients, you **must** instantiate this client for use:
-
-```python
-from sanic_testing.reusable import ReusableClient
-
-client = ReusableClient(app)
-```
-
-Once created, you will use the client inside of a context manager. Once outside of the scope of the manager, the server will shutdown.
+With this client, the server starts once and answers several requests. The application keeps its state between them, and the tests take less time.
 
 ```python
 from sanic_testing.reusable import ReusableClient
@@ -96,4 +109,6 @@ def test_multiple_endpoints_on_same_server(app):
         assert response.status == 200
 ```
 
-<!-- from: guide/content/en/plugins/sanic-testing/clients.md, Sanic 25.12.1; not verified -->
+The server starts at the beginning of the `with` block and stops at its end.
+
+<!-- from: guide/content/en/plugins/sanic-testing/clients.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
