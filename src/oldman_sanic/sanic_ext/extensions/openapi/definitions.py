@@ -417,7 +417,12 @@ def Component(
     if not spec.has_component(field, name):
         prop_info = hints[field]
         type_ = prop_info.__args__[1]
-        if is_msgspec(obj):
+        if isinstance(obj, Definition) or (
+            isinstance(obj, dict) and not contains_annotations(obj)
+        ):
+            # As it is to be in the document
+            spec.add_component(field, name, obj)
+        elif isclass(obj) and is_msgspec(obj):
             import msgspec
 
             _, definitions = msgspec.json.schema_components(
@@ -426,7 +431,7 @@ def Component(
             if definitions:
                 for key, value in definitions.items():
                     spec.add_component(field, key, value)
-        elif is_pydantic(obj):
+        elif isclass(obj) and is_pydantic(obj):
             if hasattr(obj, "model_json_schema"):
                 component = obj.model_json_schema(
                     ref_template="#/components/schemas/{model}"
