@@ -1,0 +1,54 @@
+# 应用挂载
+
+> 如何把应用挂载到根路径下的某个路径上？
+
+```python
+# server.py
+from sanic import Sanic, text
+
+app = Sanic("app")
+app.config.SERVER_NAME = "example.com/api"
+
+@app.route("/foo")
+def handler(request):
+    url = app.url_for("handler", _external=True)
+    return text(f"URL: {url}")
+```
+
+```yaml
+# docker-compose.yml
+version: "3.7"
+services:
+  app:
+    image: nginx:alpine
+    ports:
+      - 80:80
+    volumes:
+      - type: bind
+        source: ./conf
+        target: /etc/nginx/conf.d/default.conf
+```
+
+```nginx
+# conf
+server {
+    listen 80;
+
+    # 计算数据服务
+    location /api/ {
+        proxy_pass http://<YOUR IP ADDRESS>:9999/;
+        proxy_set_header Host example.com;
+    }
+}
+```
+```bash
+$ docker-compose up -d
+$ sanic server.app --port=9999 --host=0.0.0.0
+```
+```bash
+$ curl localhost/api/foo
+URL: http://example.com/api/foo
+```
+
+<!-- source: en/how-to/mounting.md @ 580c712b -->
+<!-- from: guide/content/en/guide/how-to/mounting.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
