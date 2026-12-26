@@ -4,6 +4,7 @@ overridden here, so the native host serves the application as fast as one
 written for oldman-server."""
 
 import os
+from contextlib import nullcontext
 from functools import cache, partial, wraps
 from importlib import import_module
 from inspect import isawaitable
@@ -333,6 +334,22 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
     def static(self, *args, directory_view=False, **kwargs):
         _check_directory_view(directory_view)
         return super().static(*args, **kwargs)
+
+    def register_middleware(self, *args, **kwargs):
+        with self._until_served():
+            return super().register_middleware(*args, **kwargs)
+
+    def register_named_middleware(self, *args, **kwargs):
+        with self._until_served():
+            return super().register_named_middleware(*args, **kwargs)
+
+    def _until_served(self):
+        """Sanic Extensions completes the routes after the listeners of
+        before_server_start: they have the middleware that one of these adds
+        without app.amend()."""
+        if getattr(self, "_ext", None) and not self.state.is_running:
+            return self.amend()
+        return nullcontext()
 
     def finalize(self):
         if extensions := getattr(self, "_ext", None):

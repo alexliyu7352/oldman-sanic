@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from sanic import Sanic
+from sanic import Sanic, text
 
 from sanic_ext import Config, Extend, Extension
 
@@ -87,3 +87,29 @@ def test_settings_of_the_application_come_first(bare_app: Sanic):
     bare_app.config.OAS_URL_PREFIX = "/first"
     Extend(bare_app, oas_url_prefix="/second")
     assert bare_app.ext.config.OAS_URL_PREFIX == "/first"
+
+
+@pytest.mark.parametrize("named", (False, True))
+def test_middleware_that_a_listener_registers(bare_app: Sanic, named):
+    """Without app.amend(): the routes are complete after these listeners."""
+    bare_app.add_route(lambda _: text("open"), "/", name="route")
+
+    def keep_out(request):
+        return text("closed", status=403)
+
+    def mark(request, response):
+        response.headers["x-marked"] = "yes"
+
+    @bare_app.before_server_start
+    async def register(app):
+        for middleware, attach_to in ((keep_out, "request"), (mark, "response")):
+            if named:
+                app.register_named_middleware(
+                    middleware, [f"{app.name}.route"], attach_to
+                )
+            else:
+                app.register_middleware(middleware, attach_to, priority=1)
+
+    _, response = bare_app.test_client.get("/")
+    assert response.status == 403
+    assert response.headers["x-marked"] == "yes"
