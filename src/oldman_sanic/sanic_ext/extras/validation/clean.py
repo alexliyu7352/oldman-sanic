@@ -10,7 +10,7 @@ from typing import (
     get_type_hints,
 )
 
-from sanic_ext.utils.typing import UnionType, is_msgspec
+from sanic_ext.utils.typing import UnionType
 
 
 def clean_data(
@@ -31,35 +31,18 @@ def keep_lists(
     model: type[object],
     data: dict[str, Any],
 ) -> dict[str, Any]:
-    """With the lists of all fields that take many values: what is left if
-    the model has refused the single values."""
+    """The same for a model of msgspec, with the lists of all fields that take
+    many values: its types never accept a single one, and no validator is
+    called before."""
     hints = get_type_hints(model)
-    for alias, name in _aliases(model):
+    for name, alias in zip(
+        model.__struct_fields__, model.__struct_encode_fields__
+    ):
         hints.setdefault(alias, hints.get(name))
     return {
         key: value if _takes_many(hints.get(key)) else _coerce(None, value)
         for key, value in data.items()
     }
-
-
-def _aliases(model: type[object]):
-    """The names that the data may have for a field, each with the field's."""
-    if is_msgspec(model):
-        for name, alias in zip(
-            model.__struct_fields__, model.__struct_encode_fields__
-        ):
-            yield alias, name
-    # A dataclass of pydantic's, or a model: these have it since version 2.10
-    fields = (
-        getattr(model, "__pydantic_fields__", None)
-        or getattr(model, "model_fields", None)
-        or {}
-    )
-    for name, field in fields.items():
-        for alias in (field.alias, field.validation_alias):
-            for choice in getattr(alias, "choices", [alias]):
-                if isinstance(choice, str):
-                    yield choice, name
 
 
 def _coerce(param_type: Optional[Type], value: Any) -> Any:

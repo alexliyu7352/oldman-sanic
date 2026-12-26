@@ -342,6 +342,52 @@ async def test_a_field_that_takes_many_from_a_text(model, args, expected):
     assert kwargs["query"].tags == expected
 
 
+class TextOnly(pydantic.BaseModel):
+    """Its validators fail with a list, or do not check it."""
+
+    limit: int = 0
+    split: Annotated[
+        Optional[set[str]],
+        pydantic.BeforeValidator(lambda value: value.split(",")),
+    ] = None
+    upper: Annotated[
+        Optional[set[str]],
+        pydantic.BeforeValidator(lambda value: value.upper()),
+    ] = None
+    many: Optional[set[str]] = None
+    json_: Optional[pydantic.Json[list[int]]] = None
+    few: Optional[set[str]] = None
+
+    @pydantic.field_validator("few", mode="before")
+    @classmethod
+    def at_most_two(cls, value):
+        if isinstance(value, str) and len(value := value.split(",")) > 2:
+            raise ValueError("too many")
+        return value
+
+
+@pytest.mark.parametrize(
+    "args,refused",
+    (
+        ({"limit": ["x"], "split": ["a,b"]}, {"limit"}),
+        ({"limit": ["x"], "many": ["a"]}, {"limit"}),
+        ({"limit": ["x"], "json_": ["[1]"]}, {"limit"}),
+        ({"json_": ["5"]}, {"json_"}),
+        ({"upper": ["A"]}, {"upper"}),
+        ({"few": ["a,b,c"]}, {"few"}),
+        ({"few": ["a,b,c"], "many": ["a"]}, {"few"}),
+    ),
+)
+async def test_a_text_that_is_refused(args, refused):
+    """The list of it is not tried where a validator has refused the text."""
+    request = mock.Mock(spec=Request, args=args)
+    with pytest.raises(ValidationError) as error:
+        await validate(query=TextOnly)(dummy_handler)(request)
+
+    cause = error.value.__context__
+    assert {each["loc"][0] for each in cause.errors()} == refused
+
+
 class User(pydantic.BaseModel):
     name: str
     age: int

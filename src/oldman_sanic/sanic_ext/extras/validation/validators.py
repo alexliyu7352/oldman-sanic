@@ -17,6 +17,16 @@ try:
 except ImportError:
     VALIDATION_ERROR = (TypeError,)
 
+# What pydantic says of a text where a type takes many values
+NOT_MANY = {
+    "deque_type",
+    "frozen_set_type",
+    "list_type",
+    "sequence_str",
+    "set_type",
+    "tuple_type",
+}
+
 
 def validate_body(
     validator: Callable[[type[Any], dict[str, Any]], Any],
@@ -37,14 +47,30 @@ def _validate_lists(
     model: type[Any],
     body: dict[str, Any],
 ) -> Any:
+    """`?tags=a` for a field of the type set[str], for example. The validators
+    of the model get the text first, and the list only where the type itself
+    has refused the text: they may split it, or refuse it."""
     cleaned = clean_data(model, body)
     try:
         return validate(cleaned)
-    except Exception:
-        lists = keep_lists(model, body)
-        if lists == cleaned:
-            raise
-    return validate(lists)
+    except PydanticValidationError as error:
+        refused = error
+    kinds: dict[Any, set[str]] = {}
+    for each in refused.errors():
+        name = each["loc"][0] if each["loc"] else None
+        # The text itself, not what a validator has made of it. pydantic 1
+        # does not say what it was.
+        same = name in cleaned and each.get("input") == cleaned[name]
+        kinds.setdefault(name, set()).add(each["type"] if same else "")
+    lists = {name: body[name] for name in kinds if kinds[name] <= NOT_MANY}
+    if not lists:
+        raise refused
+    try:
+        return validate({**cleaned, **lists})
+    except PydanticValidationError:
+        raise
+    except Exception:  # of a validator that takes a text only
+        raise refused from None
 
 
 def _msgspec_validate_instance(model, body, allow_coerce, strict=None):
@@ -54,9 +80,7 @@ def _msgspec_validate_instance(model, body, allow_coerce, strict=None):
     validate = partial(msgspec.convert, type=model, strict=strict)
 
     try:
-        if allow_coerce:
-            return _validate_lists(validate, model, body)
-        return validate(body)
+        return validate(keep_lists(model, body) if allow_coerce else body)
     except msgspec.ValidationError as e:
         # Convert msgspec.ValidationError into TypeError for consistent
         # behaviour with _validate_instance
