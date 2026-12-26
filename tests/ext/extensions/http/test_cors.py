@@ -181,6 +181,23 @@ def test_wildcard_of_a_route_with_credentials(bare_app: Sanic):
     assert response.headers["access-control-allow-origin"] == "*"
 
 
+def test_every_origin_with_credentials(bare_app: Sanic):
+    """"*" stays a name that no request with cookies has: other websites
+    cannot send all kinds of requests for a user."""
+    Extend(bare_app)
+
+    @bare_app.get("/")
+    @cors(origin="*", allow_methods="*", supports_credentials=True)
+    async def handler(_):
+        return text("")
+
+    headers = _preflight(bare_app)
+    assert headers["access-control-allow-origin"] == ORIGIN
+    assert headers["access-control-allow-credentials"] == "true"
+    assert headers["access-control-allow-headers"] == "*"
+    assert headers["access-control-allow-methods"] == "*"
+
+
 @BOTH
 def test_headers_of_the_handler(bare_app: Sanic, origins):
     """One access-control-allow-origin, and its other values for a cache."""

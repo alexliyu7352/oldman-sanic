@@ -415,13 +415,24 @@ def _add_credentials_header(
 
 
 def _with_credentials(request: Request, route) -> bool:
-    """A preflight request has no credentials, whether or not the request that
-    it asks for does. For a request that has them, "*" is a name like any
-    other in these headers, so they need the names."""
     return _get_from_cors_ctx(
         route,
         "_cors_supports_credentials",
         request.app.ctx.cors.supports_credentials,
+    )
+
+
+def _needs_names(request: Request, route) -> bool:
+    """A preflight request has no credentials, whether or not the request that
+    it asks for does. For a request that has them, "*" is a name like any
+    other in these headers, so they need the names.
+
+    Not where every origin is allowed: any website could then send requests of
+    all kinds with the cookies of its visitors."""
+    return _with_credentials(
+        request, route
+    ) and WILDCARD_PATTERN not in _get_from_cors_ctx(
+        route, "_cors_allow_origins", request.app.ctx.cors.allow_origins
     )
 
 
@@ -431,7 +442,7 @@ def _add_allow_header(
     allow_headers = _get_from_cors_ctx(
         route, "_cors_allow_headers", request.app.ctx.cors.allow_headers
     )
-    if "*" not in allow_headers or _with_credentials(request, route):
+    if "*" not in allow_headers or _needs_names(request, route):
         request_headers = {
             h.strip().lower()
             for h in request.headers.get(REQUEST_HEADERS_HEADER, "").split(",")
@@ -464,7 +475,7 @@ def _add_methods_header(
         route, "_cors_allow_methods", request.app.ctx.cors.allow_methods
     )
 
-    if "*" in allow_methods and not _with_credentials(request, route):
+    if "*" in allow_methods and not _needs_names(request, route):
         methods = {"*"}
     elif route:
         group = request.app.router.groups.get(route.segments)

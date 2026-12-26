@@ -100,6 +100,9 @@ async def hello_world(request):
     return text("Hello, world.")
 ```
 
+> [!CAUTION]
+> With `origin="*"` and `supports_credentials=True`, every website can read what the route returns to the visitor who is logged in. Its requests with cookies can have only those additional headers that `allow_headers` names, so `Content-Type: application/json` is refused by default. List the origins if you know them.
+
 ## `cors=`, the interface of oldman-server
 
 A route can have its CORS policy in its declaration. Prefer this in new code: `@cors` is there for applications that were written for Sanic Extensions.
