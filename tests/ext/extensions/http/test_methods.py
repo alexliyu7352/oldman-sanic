@@ -2,9 +2,10 @@ import asyncio
 
 import pytest
 
-from sanic import Sanic
+from sanic import Blueprint, Sanic
 from sanic.response import empty, raw, text
 
+from sanic_ext import openapi
 from sanic_ext.bootstrap import Extend
 
 
@@ -169,9 +170,10 @@ def test_auto_trace_of_several_routes(bare_app: Sanic):
         assert b"secret" not in response.body
         _, response = bare_app.test_client.options(path)
         assert response.status == 204
-    assert {"one", "one_trace", "one_options"} <= {
-        name.split(".", 1)[1] for name in names
-    }
+    names = {name.split(".", 1)[1] for name in names}
+    assert {"one", "one_trace", "two", "two_trace"} <= names
+    # The server answers these without a route
+    assert not [name for name in names if name.endswith(("_head", "_options"))]
 
 
 def test_trace_of_a_header_without_a_space(bare_app: Sanic):
@@ -195,3 +197,64 @@ def test_trace_of_a_header_without_a_space(bare_app: Sanic):
     assert head.startswith(b"HTTP/1.1 200 ")
     assert b"x-one:" in body
     assert b"cookie" not in body
+
+
+@pytest.mark.parametrize("method", ("head", "options"))
+@pytest.mark.parametrize("in_config", (False, True))
+def test_switched_off(bare_app: Sanic, method, in_config):
+    name = f"http_auto_{method}"
+    if in_config:
+        bare_app.config[name.upper()] = False
+        Extend(bare_app)
+    else:
+        Extend(bare_app, config={name: False, "cors_automatic_options": False})
+
+    @bare_app.get("/")
+    async def handler(_):
+        return text("...")
+
+    for each, on in (("head", 200), ("options", 204)):
+        _, response = bare_app.test_client.request("/", http_method=each)
+        assert response.status == (405 if each == method else on)
+
+
+def test_described(bare_app: Sanic):
+    bare_app.config.OAS_IGNORE_HEAD = False
+    bare_app.config.OAS_IGNORE_OPTIONS = False
+    Extend(bare_app)
+    blueprint = Blueprint("things")
+
+    @blueprint.get("/<number:int>")
+    async def get(_, number: int): ...
+
+    @blueprint.post("/<number:int>")
+    async def post(_, number: int): ...
+
+    @blueprint.post("/own")
+    async def create(_): ...
+
+    @blueprint.options("/own")
+    @openapi.summary("Mine")
+    async def own(_): ...
+
+    @blueprint.get("/hidden")
+    @openapi.exclude()
+    async def hidden(_): ...
+
+    @blueprint.websocket("/feed")
+    async def feed(request, ws): ...
+
+    bare_app.blueprint(blueprint)
+    _, response = bare_app.test_client.get("/docs/openapi.json")
+    paths = response.json["paths"]
+    assert {path: {*methods} for path, methods in paths.items()} == {
+        "/{number}": {"get", "head", "options", "post"},
+        "/own": {"options", "post"},
+        "/feed": {"get"},
+    }
+    head = paths["/{number}"]["head"]
+    assert head["description"] == "Retrieve HEAD details"
+    assert head["operationId"] == "head~things.get"
+    assert head["parameters"][0]["name"] == "number"
+    assert head["tags"] == ["things"]
+    assert paths["/own"]["options"]["summary"] == "Mine"

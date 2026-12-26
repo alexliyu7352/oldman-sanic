@@ -1,17 +1,12 @@
 from collections.abc import Sequence
-from functools import partial
-from inspect import isawaitable
-from operator import itemgetter
 from typing import Union
 
 from sanic import Sanic
 from sanic.constants import HTTPMethod
 from sanic.exceptions import SanicException
-from sanic.response import empty, raw
+from sanic.response import raw
 
 from sanic_ext.config import PRIORITY
-from sanic_ext.extensions.openapi import openapi
-from sanic_ext.utils.route import clean_route_name
 
 
 def add_http_methods(
@@ -31,41 +26,14 @@ def add_http_methods(
     )
 
 
-def _hosts(group):
-    if not group.requirements:
-        return [None]
-    return set(map(itemgetter("host"), group.requirements))
-
-
-def _route_name(group):
-    """That of the application's own route, not of one that was added here."""
-    names = [route.name for route in group]
-    for name in names:
-        if not name.endswith(("_head", "_trace")):
-            return name
-    return names[0]
-
-
-def add_auto_handlers(
-    app: Sanic, auto_head: bool, auto_options: bool, auto_trace: bool
-) -> None:
-    if auto_trace and "TRACE" not in app.router.ALLOWED_METHODS:
+def add_auto_trace(app: Sanic) -> None:
+    """A TRACE handler for every route. HEAD and OPTIONS are answered by the
+    server: HTTP_AUTO_HEAD, HTTP_AUTO_OPTIONS."""
+    if "TRACE" not in app.router.ALLOWED_METHODS:
         raise SanicException(
-            "Cannot use apply(..., auto_trace=True) if TRACE is not an "
-            "allowed HTTP method. Make sure apply(..., all_http_methods=True) "
-            "has been set."
+            "HTTP_AUTO_TRACE needs TRACE to be an allowed HTTP method: "
+            "HTTP_ALL_METHODS has to be True."
         )
-
-    async def head_handler(request, get_handler, *args, **kwargs):
-        retval = get_handler(request, *args, **kwargs)
-        if isawaitable(retval):
-            retval = await retval
-        return retval
-
-    async def options_handler(request, methods, *args, **kwargs):
-        resp = empty()
-        resp.headers["allow"] = ",".join([*methods, "OPTIONS"])
-        return resp
 
     async def trace_handler(request, *args, **kwargs):
         cleaned_head = b""
@@ -81,67 +49,17 @@ def add_auto_handlers(
 
     @app.before_server_start(priority=PRIORITY)
     def _add_handlers(app):
-        nonlocal auto_head
-        nonlocal auto_options
-
-        if auto_head:
-            app.router.reset()
-            for group in app.router.groups.values():
-                if "GET" in group.methods and "HEAD" not in group.methods:
-                    for route in group:
-                        if "GET" in route.methods:
-                            host = route.requirements.get("host")
-                            name = f"{route.name}_head"
-                            handler = openapi.definition(
-                                summary=clean_route_name(route.name).title(),
-                                description="Retrieve HEAD details",
-                            )(partial(head_handler, get_handler=route.handler))
-                            handler.__auto_handler__ = True
-                            handler.__route_handler__ = route.handler
-                            app.add_route(
-                                handler=handler,
-                                uri=group.uri,
-                                methods=["HEAD"],
-                                strict_slashes=group.strict,
-                                name=name,
-                                host=host,
-                                unquote=group.unquote,
-                            )
-            app.finalize()
-
-        if auto_trace:
-            app.router.reset()
-            for group in app.router.groups.values():
-                if "TRACE" not in group.methods:
-                    app.add_route(
-                        handler=trace_handler,
-                        uri=group.uri,
-                        methods=["TRACE"],
-                        strict_slashes=group.strict,
-                        name=f"{_route_name(group)}_trace",
-                        host=_hosts(group),
-                        unquote=group.unquote,
-                    )
-            app.finalize()
-
-        if auto_options:
-            app.router.reset()
-            for group in app.router.groups.values():
-                if "OPTIONS" not in group.methods:
-                    route_name = _route_name(group)
-                    name = f"{route_name}_options"
-                    handler = openapi.definition(
-                        summary=clean_route_name(route_name).title(),
-                        description="Retrieve OPTIONS details",
-                    )(partial(options_handler, methods=group.methods))
-                    handler.__auto_handler__ = True
-                    app.add_route(
-                        handler=handler,
-                        uri=group.uri,
-                        methods=["OPTIONS"],
-                        strict_slashes=group.strict,
-                        name=name,
-                        host=_hosts(group),
-                        unquote=group.unquote,
-                    )
-            app.finalize()
+        app.router.reset()
+        for group in app.router.groups.values():
+            if "TRACE" not in group.methods:
+                hosts = {each.get("host") for each in group.requirements}
+                app.add_route(
+                    handler=trace_handler,
+                    uri=group.uri,
+                    methods=["TRACE"],
+                    strict_slashes=group.strict,
+                    name=f"{next(iter(group)).name}_trace",
+                    host=hosts or None,
+                    unquote=group.unquote,
+                )
+        app.finalize()

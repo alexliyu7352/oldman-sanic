@@ -1,5 +1,6 @@
 import inspect
 
+from collections import defaultdict
 from functools import lru_cache, partial
 from os.path import abspath, dirname, realpath
 
@@ -154,6 +155,9 @@ def blueprint_factory(config: Config):
             for *_, method_handlers, _ in routes
             for _, handler in method_handlers
         }
+        methods = defaultdict(set)
+        for uri, _, _, method_handlers, _ in routes:
+            methods[uri].update(method for method, _ in method_handlers)
         for (
             uri,
             route_name,
@@ -165,11 +169,16 @@ def blueprint_factory(config: Config):
             # Methods
             # --------------------------------------------------------------- #
 
-            for method, _handler in method_handlers:
+            excluded = False
+            for method, _handler in [
+                *method_handlers,
+                *_automatic(app, method_handlers, methods[uri]),
+            ]:
                 if (
                     (method == "OPTIONS" and app.config.OAS_IGNORE_OPTIONS)
                     or (method == "HEAD" and app.config.OAS_IGNORE_HEAD)
                     or method == "TRACE"
+                    or (excluded and _handler is _by_the_server)
                 ):
                     continue
 
@@ -196,6 +205,7 @@ def blueprint_factory(config: Config):
                     or "openapi" in operation.tags
                     or blueprint_name == "openapi"
                 ):
+                    excluded = True
                     continue
 
                 # One for each path and method. The same handler there again
@@ -219,6 +229,10 @@ def blueprint_factory(config: Config):
                     f"{method.lower()}~{route_name}"
                 )
                 operation._default["summary"] = clean_route_name(route_name)
+                if _handler is _by_the_server:
+                    operation._default["description"] = (
+                        f"Retrieve {method} details"
+                    )
 
                 if host:
                     if "servers" not in operation._default:
@@ -264,6 +278,23 @@ def blueprint_factory(config: Config):
         add_static_info_to_spec_from_config(app, specification)
 
     return bp
+
+
+def _by_the_server(): ...
+
+
+def _automatic(app, method_handlers, methods):
+    """The methods of a route that the server answers itself (Router._automatic
+    in oldman-server), where the path has no handler for them."""
+    own = {
+        method
+        for method, handler in method_handlers
+        if getattr(handler, "func", None) != app._websocket_handler
+    }
+    if app.config.HTTP_AUTO_HEAD and "GET" in own and "HEAD" not in methods:
+        yield "HEAD", _by_the_server
+    if app.config.HTTP_AUTO_OPTIONS and own and "OPTIONS" not in methods:
+        yield "OPTIONS", _by_the_server
 
 
 def add_static_info_to_spec_from_config(app, specification):

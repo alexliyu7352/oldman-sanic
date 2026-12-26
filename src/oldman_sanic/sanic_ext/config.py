@@ -13,6 +13,9 @@ from sanic.signals import Event
 
 
 PRIORITY = -1_000
+# oldman-server has these as well, and on: that they are in the configuration
+# of an application does not say that the application has set them.
+SERVER_SETTINGS = ("HTTP_AUTO_HEAD", "HTTP_AUTO_OPTIONS")
 
 
 class Config(SanicConfig):
@@ -180,7 +183,12 @@ def add_fallback_config(
         config = Config(**kwargs)
 
     app.config.update(
-        {key: value for key, value in config.items() if key not in app.config}
+        {
+            key: value
+            for key, value in config.items()
+            if key not in app.config
+            or (key in SERVER_SETTINGS and app.config[key])
+        }
     )
     config.update(
         {

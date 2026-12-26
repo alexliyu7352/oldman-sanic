@@ -1,125 +1,83 @@
 # HTTP Methods
 
-## Auto-endpoints
+## Automatic handlers
 
-The default behavior is to automatically generate `HEAD` endpoints for all `GET` routes, and `OPTIONS` endpoints for all
-routes. Additionally, there is the option to automatically generate `TRACE` endpoints. However, these are not enabled by
-default.
+`HEAD` requests are answered for every `GET` route, and `OPTIONS` requests for every route. oldman-server does this itself, so there are no additional routes for them. `TRACE` handlers are added if you switch them on. A handler that you write yourself is not replaced.
 
 ### HEAD
 
-- **Configuration**: `AUTO_HEAD` (default `True`)
-- **MDN**: [Read more](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/HEAD)
+- **Configuration**: `HTTP_AUTO_HEAD` (default `True`)
+- **MDN**: [HEAD](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/HEAD)
 
-A `HEAD` request provides the headers and an otherwise identical response to what a `GET` request would provide.
-However, it does not actually return the body.
+The answer to `HEAD` has the headers that the answer to `GET` has, and no body.
 
 ```python
 @app.get("/")
 async def hello_world(request):
     return text("Hello, world.")
 ```
-
-Given the above route definition, Sanic Extensions will enable `HEAD` responses, as seen here.
 
 ```
 $ curl localhost:8000 --head
 HTTP/1.1 200 OK
-access-control-allow-origin: *
-content-length: 13
-connection: keep-alive
 content-type: text/plain; charset=utf-8
+Content-Length: 13
+Connection: keep-alive
 ```
 
 ### OPTIONS
 
-- **Configuration**: `AUTO_OPTIONS` (default `True`)
-- **MDN**: [Read more](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/OPTIONS)
+- **Configuration**: `HTTP_AUTO_OPTIONS` (default `True`)
+- **MDN**: [OPTIONS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/OPTIONS)
 
-`OPTIONS` requests provide the recipient with details about how the client is allowed to communicate with a given
-endpoint.
-
-```python
-@app.get("/")
-async def hello_world(request):
-    return text("Hello, world.")
-```
-
-Given the above route definition, Sanic Extensions will enable `OPTIONS` responses, as seen here.
-
-It is important to note that we also see `access-control-allow-origins` in this example. This is because
-the [CORS protection](http-cors.md) is enabled by default.
+The answer to `OPTIONS` names the methods of the route.
 
 ```
 $ curl localhost:8000 -X OPTIONS -i
 HTTP/1.1 204 No Content
-allow: GET,HEAD,OPTIONS
-access-control-allow-origin: *
-connection: keep-alive
+Allow: GET, HEAD, OPTIONS
+Connection: keep-alive
 ```
 
-> [!TIP]
-> Even though Sanic Extensions will setup these routes for you automatically, if you decide to manually create an `@app.options` route, it will *not* be overridden.
+Browsers send such a request before some cross-origin requests. See [CORS](http-cors.md).
+
+With `HTTP_AUTO_OPTIONS = False`, such requests get the status 405. Preflight requests from an origin that `CORS_ORIGINS` allows are still answered.
 
 ### TRACE
 
-- **Configuration**: `AUTO_TRACE` (default `False`)
-- **MDN**: [Read more](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/TRACE)
+- **Configuration**: `HTTP_AUTO_TRACE` (default `False`). It needs `HTTP_ALL_METHODS`, which is on by default.
+- **MDN**: [TRACE](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/TRACE)
 
-By default, `TRACE` endpoints will **not** be automatically created. However, Sanic Extensions **will allow** you to
-create them if you wanted. This is something that is not allowed in vanilla Sanic.
-
-```python
-@app.route("/", methods=["trace"])
-async def handler(request):
-    ...
-```
-
-To enable auto-creation of these endpoints, you must first enable them when extending Sanic.
+The answer to `TRACE` is the request as the server received it. Behind a proxy it shows what the proxy changes.
 
 ```python
-from sanic_ext import Extend, Config
+from sanic_ext import Config
 
 app.extend(config=Config(http_auto_trace=True))
 ```
 
-Now, assuming you have some endpoints setup, you can trace them as shown here:
-
 ```
 $ curl localhost:8000 -X TRACE
 TRACE / HTTP/1.1
-Host: localhost:9999
-User-Agent: curl/7.76.1
+Host: localhost:8000
+User-Agent: curl/7.68.0
 Accept: */*
 ```
 
-> [!TIP]
-> Setting up `AUTO_TRACE` can be super helpful, especially when your application is deployed behind a proxy since it will help you determine how the proxy is behaving.
+The headers in `TRACE_EXCLUDED_HEADERS` are left out, by default `authorization` and `cookie`.
 
-## Additional method support
+## TRACE and CONNECT
 
-Vanilla Sanic allows you to build endpoints with the following HTTP methods:
-
-- [GET](../basics/routing.md#get)
-- [POST](../basics/routing.md#post)
-- [PUT](../basics/routing.md#put)
-- [HEAD](../basics/routing.md#head)
-- [OPTIONS](../basics/routing.md#options)
-- [PATCH](../basics/routing.md#patch)
-- [DELETE](../basics/routing.md#delete)
-
-See [MDN Web Docs](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods) for more.
-
-There are, however, two more "standard" HTTP methods: `TRACE` and `CONNECT`. Sanic Extensions will allow you to build
-endpoints using these methods, which would otherwise not be allowed.
-
-It is worth pointing out that this will *NOT* enable convenience methods: `@app.trace` or `@app.connect`. You need to
-use `@app.route` as shown in the example here.
+Without the extensions, routes can have the methods [GET](../basics/routing.md#get), [POST](../basics/routing.md#post), [PUT](../basics/routing.md#put), [HEAD](../basics/routing.md#head), [OPTIONS](../basics/routing.md#options), [PATCH](../basics/routing.md#patch) and [DELETE](../basics/routing.md#delete). With them, `TRACE` and `CONNECT` are allowed too. There is no `@app.trace` or `@app.connect`: use `@app.route`.
 
 ```python
+from sanic.response import empty
+
 @app.route("/", methods=["trace", "connect"])
 async def handler(_):
     return empty()
 ```
+
+`HTTP_ALL_METHODS = False` switches this off.
 
 <!-- from: guide/content/en/plugins/sanic-ext/http/methods.md, Sanic 25.12.1; not verified -->
