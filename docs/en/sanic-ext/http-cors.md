@@ -119,7 +119,7 @@ async def internal(request):
     return text("Internal")
 ```
 
-`https://*.example.com` allows every subdomain of `example.com`. The arguments of `CORS` are `origins`, `credentials`, `methods`, `headers`, `expose` and `max_age`. One that you leave out has the value of the application's setting. `cors=False` switches CORS off for the route.
+`https://*.example.com` allows every subdomain of `example.com`. The arguments of `CORS` are `origins`, `credentials`, `methods`, `headers`, `expose` and `max_age`. One that you leave out has the value of the application's setting. If `CORS` cannot have that value, such as a regular expression for the origins, the application does not start, and the message names the argument to add. `cors=False` switches CORS off for the route.
 
 The server always adds the headers of these routes, whatever middleware the application has. Middleware cannot change them.
 

@@ -1,3 +1,4 @@
+from asyncio import run
 from re import compile
 from socket import socket
 
@@ -584,6 +585,97 @@ def test_policy_of_the_server(bare_app: Sanic, origins):
         assert response.headers.get("access-control-allow-origin") == expected
 
 
+@pytest.mark.parametrize("in_python", (False, True))
+def test_what_the_policy_of_a_route_leaves_out(bare_app: Sanic, in_python):
+    """It is that of the settings, whoever adds the headers of other routes."""
+    Extend(
+        bare_app,
+        cors_origins=ORIGIN,
+        cors_supports_credentials=True,
+        cors_methods="*",
+        cors_expose_headers="X-Total",
+        cors_max_age=7,
+    )
+    if in_python:
+        bare_app.on_response(lambda request, response: None)
+
+    async def handler(_):
+        return text("")
+
+    policies = {"age": CORS(max_age=9), "origins": CORS(origins=ORIGIN)}
+    for name, policy in policies.items():
+        bare_app.add_route(handler, f"/{name}", name=name, cors=policy)
+
+    for name, age in (("age", "9"), ("origins", "7")):
+        headers = _preflight(bare_app, f"/{name}")
+        assert headers["access-control-allow-origin"] == ORIGIN
+        assert headers["access-control-allow-credentials"] == "true"
+        # The names: "*" would be one where there are credentials
+        assert "get" in _names(headers, "access-control-allow-methods")
+        assert headers["access-control-max-age"] == age
+        _, response = bare_app.test_client.get(
+            f"/{name}", headers={"origin": ORIGIN}
+        )
+        exposed = response.headers.get_list("access-control-expose-headers")
+        assert [each.lower() for each in exposed] == ["x-total"]
+
+
+@pytest.mark.parametrize("of_the_route", (False, True))
+def test_names_for_a_policy_with_credentials(bare_app: Sanic, of_the_route):
+    """"*" would be one, for a request that has them."""
+    Extend(
+        bare_app,
+        cors_origins=ORIGIN,
+        cors_supports_credentials=not of_the_route,
+        cors_methods="*",
+    )
+    policy = CORS(credentials=of_the_route)
+    bare_app.add_route(lambda _: text(""), "/", cors=policy)
+    methods = _names(_preflight(bare_app), "access-control-allow-methods")
+    assert ("get" in methods) is of_the_route
+    assert ("*" in methods) is not of_the_route
+
+
+@BOTH
+def test_origin_of_a_handler_on_a_route_of_the_server(bare_app: Sanic, origins):
+    """The settings add nothing to it."""
+    Extend(bare_app, cors_origins=origins, cors_supports_credentials=True)
+    other = "https://c.example"
+
+    @bare_app.get("/", cors=CORS(origins=ORIGIN, credentials=False))
+    async def handler(_):
+        return text("", headers={"access-control-allow-origin": other})
+
+    _, response = bare_app.test_client.get("/", headers={"origin": other})
+    assert response.headers["access-control-allow-origin"] == other
+    assert "access-control-allow-credentials" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "setting,value,left_out",
+    (
+        ("CORS_ORIGINS", compile("https://a[.]example$"), True),
+        ("CORS_ORIGINS", compile("https://a[.]example$"), False),
+        ("CORS_MAX_AGE", "1h", True),
+    ),
+)
+def test_a_setting_that_the_policy_of_a_route_cannot_have(
+    bare_app: Sanic, setting, value, left_out
+):
+    """Not another value without a word."""
+    bare_app.config.CORS_ORIGINS = ORIGIN
+    bare_app.config[setting] = value
+    policy = CORS(credentials=True) if left_out else CORS(origins=ORIGIN)
+    bare_app.add_route(lambda _: text(""), "/", cors=policy)
+
+    if left_out:
+        with pytest.raises(ValueError, match=f"cannot have .* {setting}"):
+            bare_app.test_client.get("/")
+    else:
+        _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+        assert response.headers["access-control-allow-origin"] == ORIGIN
+
+
 @BOTH
 @pytest.mark.parametrize("as_later", (str, compile))
 @pytest.mark.parametrize("listener", LISTENERS)
@@ -687,4 +779,69 @@ def test_settings_are_read_when_the_extensions_are_set_up(bare_app: Sanic):
     bare_app.config.CORS_ORIGINS = "*"
     bare_app.add_route(lambda _: text(""), "/")
     _, response = bare_app.test_client.get("/", headers={"origin": ORIGIN})
+    assert response.headers["access-control-allow-origin"] == ORIGIN
+
+
+@pytest.mark.parametrize("in_python", (False, True))
+def test_origins_of_the_environment(monkeypatch, in_python):
+    """They are for the routes that have no policy with @cors()."""
+    other = "https://c.example"
+    monkeypatch.setenv("OLDMAN_SERVER_CORS_ORIGINS", other)
+    app = Sanic("app")
+    if in_python:
+        app.on_response(lambda request, response: None)
+
+    @app.get("/")
+    async def of_the_server(_):
+        return text("")
+
+    @app.get("/own")
+    @cors(origin=ORIGIN)
+    async def own(_):
+        return text("")
+
+    @app.get("/nothing")
+    @cors(origin="")
+    async def nothing(_):
+        return text("")
+
+    @app.get("/age", cors=CORS(max_age=9))
+    async def age(_):
+        return text("")
+
+    for path, allowed in (
+        ("/", other),
+        ("/own", ORIGIN),
+        ("/nothing", None),
+        ("/age", other),
+    ):
+        for origin in (ORIGIN, other):
+            _, response = app.test_client.get(path, headers={"origin": origin})
+            headers = response.headers
+            assert headers.get("access-control-allow-origin") == (
+                origin if origin == allowed else None
+            )
+
+
+def test_policy_of_a_route_with_create_server(bare_app: Sanic, free_port):
+    """The native host reads the policies before the extensions are set up."""
+    bare_app.config.CORS_ORIGINS = ORIGIN
+    bare_app.add_route(lambda _: text(""), "/", cors=CORS(max_age=9))
+
+    async def main():
+        server = await bare_app.create_server(
+            host="127.0.0.1", port=free_port, return_asyncio_server=True
+        )
+        await server.startup()
+        await server.before_start()
+        await server.after_start()
+        async with AsyncClient() as client:
+            response = await client.get(
+                f"http://127.0.0.1:{free_port}/", headers={"origin": ORIGIN}
+            )
+        server.close()
+        await server.wait_closed()
+        return response
+
+    response = run(main())
     assert response.headers["access-control-allow-origin"] == ORIGIN

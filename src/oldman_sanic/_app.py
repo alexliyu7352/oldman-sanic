@@ -172,7 +172,7 @@ class _Meta(type(OldmanServer)):
 
 class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
     __doc__ = OldmanServer.__doc__
-    __slots__ = ("_ext", "_future_commands")
+    __slots__ = ("_cors", "_ext", "_future_commands")
 
     def __init__(
         self,

@@ -7,7 +7,7 @@ from itertools import chain
 from types import SimpleNamespace
 from typing import Any, Optional, Union
 
-from oldman_server.cors import CORS, DEFAULT_METHODS
+from oldman_server.cors import _UNSET, CORS, DEFAULT_METHODS
 from oldman_server.cors import _policy as check
 from sanic import HTTPResponse, Request, Sanic
 from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
@@ -16,7 +16,7 @@ from sanic.log import logger
 from sanic_routing import Route
 from sanic_routing.group import RouteGroup
 
-from oldman_sanic._cors import hand_over
+from oldman_sanic._cors import NOTHING, Handed, Policies
 from sanic_ext.config import replaced
 from sanic_ext.exceptions import InitError
 
@@ -33,6 +33,16 @@ REQUEST_HEADERS_HEADER = "access-control-request-headers"
 MAX_AGE_HEADER = "access-control-max-age"
 VARY_HEADER = "vary"
 WITHOUT_EFFECT = ("CORS_ALWAYS_SEND", "CORS_VARY_HEADER")
+# The settings for the arguments of cors=CORS(...)
+SETTINGS = {
+    "origins": "CORS_ORIGINS",
+    "credentials": "CORS_SUPPORTS_CREDENTIALS",
+    "methods": "CORS_METHODS",
+    "headers": "CORS_ALLOW_HEADERS",
+    "expose": "CORS_EXPOSE_HEADERS",
+    "max_age": "CORS_MAX_AGE",
+}
+REFUSED = CORS()  # stands for a policy that the server cannot express
 
 
 @dataclass(frozen=True)
@@ -64,25 +74,15 @@ def add_cors(app: Sanic) -> Callable[[], None]:
     _setup_cors_settings(app)
     app.on_response(_add_cors_headers)
     middleware = app.response_middleware[0]
-    handed_over: list[Route] = []
-
-    def complete(request: Request, response: HTTPResponse) -> None:
-        """The server does not allow the origin, but the handler does."""
-        route = _route(request)
-        if not route or route.extra.cors is None or route in handed_over:
-            _add_other_headers(request, response, route)
 
     def finalize() -> None:
         if app._ext.early:
             app._ext.early = False
             _setup_cors_settings(app)  # a listener may have changed them
 
-        for route in handed_over:
-            route.extra.cors = None
-        handed_over.clear()
-
-        default, groups, refused = _policies(app)
-        if refused or default or groups:
+        default, groups = _policies(app)
+        policies = [default, *(policy for _, policy in groups)]
+        if default or groups:
             _check_automatic_options(app)
         others = [
             each.order
@@ -92,8 +92,8 @@ def add_cors(app: Sanic) -> Callable[[], None]:
             )
             if each is not middleware
         ]
-        if refused or default or any(policy for _, policy in groups):
-            in_python = refused or any(
+        if any(policies):
+            in_python = REFUSED in policies or any(
                 order > middleware.order for order in others
             )
         else:
@@ -101,25 +101,23 @@ def add_cors(app: Sanic) -> Callable[[], None]:
                 order < middleware.order for order in others
             )
 
-        if in_python:
-            hand_over(app.config, None)
-            if middleware not in app.response_middleware:
-                app.response_middleware.appendleft(middleware)
-            return
-
-        if middleware in app.response_middleware:
+        if in_python and middleware not in app.response_middleware:
+            app.response_middleware.appendleft(middleware)
+        elif not in_python and middleware in app.response_middleware:
             app.response_middleware.remove(middleware)
-        hand_over(
-            app.config,
-            default
-            and dict(zip(CORS.__slots__, default._fields(), strict=True)),
-            complete,
+
+        def left_out(own: CORS, where: str) -> dict[str, Any]:
+            return _left_out(app, own, where)
+
+        app._cors = Policies(
+            default and (NOTHING if in_python else _values(default)),
+            left_out,
+            None if in_python else _complete,
         )
         for group, policy in groups:
             for route in group:
-                if route.extra.cors is None and (policy or default):
-                    route.extra.cors = policy or False
-                    handed_over.append(route)
+                if not _only_the_server_knows(route):
+                    route.extra.cors = Handed(None if in_python else policy)
 
     return finalize
 
@@ -137,19 +135,16 @@ def _may_allow_itself(app: Sanic) -> bool:
 
 def _policies(
     app: Sanic,
-) -> tuple[Optional[CORS], list[tuple[RouteGroup, Optional[CORS]]], bool]:
-    """The policy of the application, those of its routes with @cors(), and
-    whether the server cannot express one of them."""
+) -> tuple[Optional[CORS], list[tuple[RouteGroup, Optional[CORS]]]]:
+    """The policy of the application, and those of its routes with @cors().
+    REFUSED if the server cannot express it."""
     groups = []
-    refused = False
 
     def policy(own: SimpleNamespace) -> Optional[CORS]:
-        nonlocal refused
         try:
             return _policy(app, own)
         except ValueError:
-            refused = True
-            return None
+            return REFUSED
 
     default = policy(SimpleNamespace())
     for group in app.router.groups.values():
@@ -164,7 +159,7 @@ def _policies(
         if vars(own):
             groups.append((group, policy(own)))
 
-    return default, groups, refused
+    return default, groups
 
 
 def _check_automatic_options(app: Sanic) -> None:
@@ -188,40 +183,92 @@ def _policy(app: Sanic, own: SimpleNamespace) -> Optional[CORS]:
         value = getattr(own, key, _default)
         return default if value is _default else value
 
-    origins = value("_cors_origin", settings.origins)
+    origins = _origins(value("_cors_origin", settings.origins))
     if not origins:
         return None
-    if isinstance(origins, str) and origins != "*":
-        origins = origins.split(",")
-    # Text stands for itself, where the server has https://*.example.com for
-    # every subdomain.
-    if origins != "*" and (
-        not isinstance(origins, LISTS)
-        or any(not isinstance(each, str) or "*" in each for each in origins)
-    ):
-        raise ValueError
-    if origins != "*" and not any(each.strip() for each in origins):
-        return None  # such as os.getenv("ORIGINS", "").split(",")
     if not settings.automatic_options:
         raise ValueError  # the application answers preflight requests
-
-    def names(key, default):
-        names = value(key, default)
-        return ["*"] if "*" in names else sorted(names)
 
     policy = CORS(
         origins,
         credentials=value(
             "_cors_supports_credentials", settings.supports_credentials
         ),
-        methods=names("_cors_allow_methods", settings.allow_methods)
+        methods=_names(value("_cors_allow_methods", settings.allow_methods))
         or DEFAULT_METHODS,
-        headers=names("_cors_allow_headers", settings.allow_headers),
-        expose=names("_cors_expose_headers", settings.expose_headers),
+        headers=_names(value("_cors_allow_headers", settings.allow_headers)),
+        expose=_names(value("_cors_expose_headers", settings.expose_headers)),
         max_age=value("_cors_max_age", settings.max_age) or 0,
     )
-    check(dict(zip(CORS.__slots__, policy._fields(), strict=True)), "")
+    check(_values(policy), "")
     return policy
+
+
+def _origins(origins) -> Any:
+    """As the server has them: "*", a list, or None."""
+    if not origins or origins == "*":
+        return origins or None
+    if isinstance(origins, str):
+        origins = origins.split(",")
+    # Text stands for itself, where the server has https://*.example.com for
+    # every subdomain.
+    if not isinstance(origins, LISTS) or any(
+        not isinstance(each, str) or "*" in each for each in origins
+    ):
+        raise ValueError
+    # None also for os.getenv("ORIGINS", "").split(",")
+    return origins if any(each.strip() for each in origins) else None
+
+
+def _names(names: frozenset[str]) -> list[str]:
+    return ["*"] if "*" in names else sorted(names)
+
+
+def _values(policy: CORS) -> dict[str, Any]:
+    return dict(zip(CORS.__slots__, policy._fields(), strict=True))
+
+
+def _left_out(app: Sanic, own: CORS, where: str) -> dict[str, Any]:
+    """The values of the settings for what cors=CORS(...) leaves out."""
+    settings = app.ctx.cors
+    missing = [
+        name for name, value in _values(own).items() if value is _UNSET
+    ]
+    credentials = (
+        settings.supports_credentials
+        if "credentials" in missing
+        else own.credentials
+    )
+
+    def names(names, instead):
+        # The server refuses "*" together with credentials
+        names = _names(names)
+        return instead if credentials and "*" in names else names or instead
+
+    values = {
+        "origins": lambda: _origins(settings.origins),
+        "credentials": lambda: credentials,
+        "methods": lambda: names(settings.allow_methods, DEFAULT_METHODS),
+        "headers": lambda: _names(settings.allow_headers),
+        "expose": lambda: names(settings.expose_headers, ()),
+        "max_age": lambda: settings.max_age or 0,
+    }
+    given = {}
+    for name in missing:
+        try:
+            given[name] = _values(CORS(**{name: values[name]()}))[name]
+        except ValueError as error:
+            raise ValueError(
+                f"CORS for {where}: cors= cannot have the value of "
+                f"{SETTINGS[name]}. Give {name}=, or use @cors()."
+            ) from error
+    return given
+
+
+def _only_the_server_knows(route: Route) -> bool:
+    """Whether it has a policy from cors=."""
+    policy = route.extra.cors
+    return not (policy is None or isinstance(policy, Handed))
 
 
 def _route(request: Request):
@@ -240,7 +287,7 @@ def _route(request: Request):
 
 async def _add_cors_headers(request, response):
     route = _route(request)
-    if route and route.extra.cors is not None:
+    if route and _only_the_server_knows(route):
         return
 
     if _is_preflight(request) and not request.headers.get(
@@ -254,6 +301,13 @@ async def _add_cors_headers(request, response):
         _add_origin_header(request, response, route)
         or ORIGIN_HEADER in response.headers  # the application allows it
     ):
+        _add_other_headers(request, response, route)
+
+
+def _complete(request, response) -> None:
+    """The server does not allow the origin, but the handler does."""
+    route = _route(request)
+    if not route or not _only_the_server_knows(route):
         _add_other_headers(request, response, route)
 
 
