@@ -101,6 +101,8 @@ def exclude(flag: bool = True) -> Callable: ...
 
 def exclude(flag: bool = True, *, bp: Optional[Blueprint] = None):
     if bp:
+        # Its routes are there once it is registered
+        SpecificationBuilder()._excluded[bp.name] = flag
         for route in bp.routes:
             exclude(flag)(route.handler)
         return

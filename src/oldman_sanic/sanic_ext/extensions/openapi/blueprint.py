@@ -186,6 +186,7 @@ def blueprint_factory(config: Config):
 
                 if (
                     operation._exclude
+                    or specification._excluded.get(blueprint_name)
                     or "openapi" in operation.tags
                     or blueprint_name == "openapi"
                 ):

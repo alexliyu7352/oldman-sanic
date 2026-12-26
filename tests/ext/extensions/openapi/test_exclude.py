@@ -1,4 +1,5 @@
 from sanic import Blueprint, Request, Sanic, text
+from sanic.views import HTTPMethodView
 
 from sanic_ext.extensions.openapi import openapi
 
@@ -70,3 +71,19 @@ def test_websocket_routes(app: Sanic):
     assert paths["/two"]["get"]["summary"] == "The second feed"
     assert paths["/two"]["get"]["parameters"][0]["name"] == "room"
     assert paths["/three"]["get"]["summary"] == "Three"
+
+
+def test_exclude_a_blueprint_before_it_has_routes(app: Sanic):
+    bp1 = Blueprint("blueprint1", url_prefix="/1")
+    bp2 = Blueprint("blueprint2", url_prefix="/2")
+    openapi.exclude(bp=bp1)
+
+    class View(HTTPMethodView):
+        async def get(self, request): ...
+
+    for bp in (bp1, bp2):
+        bp.add_route(lambda _: ..., "/handler", name="handler")
+        bp.add_route(View.as_view(), "/view")
+        app.blueprint(bp)
+
+    assert set(get_spec(app)["paths"]) == {"/2/handler", "/2/view"}

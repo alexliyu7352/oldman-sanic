@@ -188,6 +188,7 @@ class SpecificationBuilder:
     _security: list[SecurityRequirement]
     _components: dict[str, Any]
     _servers: list[Server]
+    _excluded: dict[str, bool]  # by the name of a blueprint
     # _components: ComponentsBuilder
     # deliberately not included
     _singleton: Optional[SpecificationBuilder] = None
@@ -203,6 +204,7 @@ class SpecificationBuilder:
         instance._components = defaultdict(dict)
         instance._contact = None
         instance._description = None
+        instance._excluded = {}
         instance._external = None
         instance._license = None
         instance._paths = defaultdict(dict)
