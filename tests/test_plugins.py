@@ -127,7 +127,7 @@ from sanic import Sanic
 from sanic.response import json
 
 app = Sanic("Main")
-app.config.HEALTH = app.config.HEALTH_ENDPOINT = app.config.LOGGING = True
+app.config.LOGGING = True
 
 @app.get("/")
 async def index(request):
@@ -147,9 +147,42 @@ def test_extensions_with_a_process_of_their_own(serve, env, command, workers):
     env = {**env, "WORKERS": workers}
     with serve(MAIN_PROCESS, *command.split(), env=env) as server:
         names = json.loads(server.get())
-        assert names[:2] == ["Sanic-HealthMonitor-0", "Sanic-Logger-0"], names
-        assert names[2] == "Sanic-Main" and len(names) == 3 + int(workers)
-        assert "Sanic-Server-0-0" in server.get("/__health__")
+        assert names[:2] == ["Sanic-Logger-0", "Sanic-Main"], names
+        assert len(names) == 2 + int(workers)
+
+
+BLOCKED = """
+import os, time
+from sanic import Sanic
+from sanic.response import json
+
+app = Sanic("Blocked")
+app.config.HEALTH = True
+app.config.HEALTH_MAX_MISSES = 2
+app.config.HEALTH_MISSED_THRESHHOLD = 1
+
+@app.get("/")
+async def index(request):
+    return json(os.getpid())
+
+@app.get("/block")
+async def block(request):
+    time.sleep(60)
+
+if __name__ == "__main__":
+    app.run(port=int(os.environ["PORT"]), workers=1)
+"""
+
+
+@needs("sanic_ext")
+def test_the_health_monitor_replaces_a_blocked_worker(serve, env):
+    with serve(BLOCKED, env=env) as server:
+        blocked = server.get()
+        with pytest.raises(OSError):  # its connection is closed at the end
+            server.request("/block")
+        assert server.get() != blocked
+        advice = "Set WORKER_HEALTH_TIMEOUT = 2,"
+        assert server.output().count(advice) == 1, server.output()
 
 
 OWN_CORS = """

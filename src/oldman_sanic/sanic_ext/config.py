@@ -8,6 +8,7 @@ from typing import Any, Optional, Union
 from sanic import Sanic
 from sanic.config import Config as SanicConfig
 from sanic.exceptions import SanicException
+from sanic.log import deprecation
 from sanic.signals import Event
 
 
@@ -163,6 +164,13 @@ class Config(SanicConfig):
     @classmethod
     def from_dict(cls, mapping) -> Config:
         return cls(**mapping)
+
+
+def replaced(message: str) -> None:
+    """An application has a setting that is only here for programs written
+    for Sanic Extensions."""
+    if "SANIC_WORKER_NAME" not in os.environ:  # the main process says it
+        deprecation(message, 0)
 
 
 def add_fallback_config(
