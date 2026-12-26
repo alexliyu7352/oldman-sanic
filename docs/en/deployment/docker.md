@@ -1,134 +1,155 @@
-# Docker Deployment
+# Docker deployment
 
-## Introduction
+This page builds an image of an application and runs it, alone and behind nginx.
 
-For a long time, the environment has always been a difficult problem for deployment. If there are conflicting configurations in your project, you have to spend a lot of time resolving them. Fortunately, virtualization provides us with a good solution. Docker is one of them. If you don't know Docker, you can visit [Docker official website](https://www.docker.com/) to learn more.
+## Build image
 
-## Build Image
-
-Let's start with a simple project. We will use a Sanic project as an example. Assume the project path is `/path/to/SanicDocker`.
-
-The directory structure looks like this:
+The project has three files:
 
 ```text
-# /path/to/SanicDocker
-SanicDocker
+myapp
+├── Dockerfile
 ├── requirements.txt
-├── dockerfile
 └── server.py
 ```
 
-And the `server.py` code looks like this:
-
 ```python
-app = Sanic("MySanicApp")
+# server.py
+from sanic import Sanic, text
 
-@app.get('/')
+app = Sanic("MyApp")
+
+@app.get("/")
 async def hello(request):
     return text("OK!")
-
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=8000)
 ```
 
-> [!NOTE]
-> Please note that the host cannot be 127.0.0.1 . In docker container, 127.0.0.1 is the default network interface of the container, only the container can communicate with other containers. more information please visit [Docker network](https://docs.docker.com/engine/reference/commandline/network/)
-
-Code is ready, let's write the `Dockerfile`:
+```text
+# requirements.txt
+oldman-sanic
+```
 
 ```dockerfile
+# Dockerfile
+FROM python:3.14-slim
 
-FROM sanicframework/sanic:3.8-latest
+WORKDIR /srv/myapp
 
-WORKDIR /sanic
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN pip install -r requirements.txt
-
 EXPOSE 8000
 
-CMD ["python", "server.py"]
+CMD ["sanic", "server:app", "--host=0.0.0.0", "--port=8000"]
 ```
 
-Run the following command to build the image:
+- **The address must be `0.0.0.0`.** The default, 127.0.0.1, is reachable only from inside of the container.
+- **Use an image based on Debian, such as `slim`.** The server is a compiled extension, which is not available for Alpine Linux. There, the package falls back to a slower server that is written in Python.
+- **Write `CMD` as a list**, as here. The server is then the first process of the container and receives the signal of `docker stop`.
+
+Build the image:
 
 ```shell
-docker build -t my-sanic-image .
+docker build -t myapp .
 ```
 
-## Start Container
-
-After the image built, we can start the container use `my-sanic-image`:
+## Start container
 
 ```shell
-docker run --name mysanic -p 8000:8000 -d my-sanic-image
+docker run --name myapp -p 8000:8000 -d myapp
 ```
 
-Now we can visit `http://localhost:8000` to see the result:
+`http://localhost:8000` answers:
 
 ```text
 OK!
 ```
 
-## Use docker-compose
+### Number of workers
 
-If your project consist of multiple services, you can use [docker-compose](https://docs.docker.com/compose/) to manage them.
+If you limit the CPUs of the container, give the number of workers yourself:
 
-for example, we will deploy `my-sanic-image` and `nginx`, achieve through nginx access sanic server.
+```shell
+docker run --name myapp -p 8000:8000 --cpus=2 -d myapp sanic server:app --host=0.0.0.0 --workers=2
+```
 
-First of all, we need prepare nginx configuration file. create a file named `mysanic.conf`:
+`--fast` starts a worker for each CPU of the machine. It takes notice of `--cpuset-cpus`, but not of `--cpus`.
+
+### Stopping
+
+`docker stop` waits 10 seconds and then kills the container. The server lets requests in progress finish for up to 15 seconds. If your requests take long, let Docker wait longer, or set the server's limit lower:
+
+```shell
+docker stop --time=20 myapp
+```
+```shell
+docker run -e SANIC_GRACEFUL_SHUTDOWN_TIMEOUT=8 --name myapp -p 8000:8000 -d myapp
+```
+
+## Use Docker Compose
+
+[Compose](https://docs.docker.com/compose/) starts several containers together. Here nginx stands in front of the application. Create `nginx.conf`:
 
 ```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      '';
+}
+
+upstream myapp {
+    keepalive 100;
+    server myapp:8000;
+}
+
 server {
     listen 80;
     listen [::]:80;
+
+    client_max_body_size 100m;
+
     location / {
-      proxy_pass http://mysanic:8000/;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection upgrade;
-      proxy_set_header Accept-Encoding gzip;
+        proxy_pass http://myapp;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
     }
 }
 ```
 
-Then, we need to prepare `docker-compose.yml` file. The content follows:
+And `compose.yaml`:
 
 ```yaml
-version: "3"
-
 services:
-  mysanic:
-    image: my-sanic-image
-    ports:
-      - "8000:8000"
+  myapp:
+    build: .
+    environment:
+      SANIC_PROXIES_COUNT: 1
+    stop_grace_period: 20s
     restart: always
 
-  mynginx:
-    image: nginx:1.13.6-alpine
+  nginx:
+    image: nginx:stable
     ports:
       - "80:80"
     depends_on:
-      - mysanic
+      - myapp
     volumes:
-      - ./mysanic.conf:/etc/nginx/conf.d/mysanic.conf
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     restart: always
-
-networks:
-  default:
-    driver: bridge
 ```
 
-After that, we can start them:
+Start both:
 
 ```shell
-docker-compose up -d
+docker compose up -d
 ```
 
-Now, we can visit `http://localhost:80` to see the result:
-
-```text
-OK!
-```
+`http://localhost` now answers through nginx. The application has no `ports` of its own and can only be reached through it. For TLS, see [nginx](nginx.md) and [Caddy](caddy.md).
 
 <!-- from: guide/content/en/guide/deployment/docker.md, Sanic 25.12.1; not verified -->

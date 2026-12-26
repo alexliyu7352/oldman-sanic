@@ -1,0 +1,28 @@
+name: Docker page
+
+# The files on the page about Docker, built and run as it says, when the page changes.
+
+on:
+  push:
+    paths:
+      - docs/en/deployment/docker.md
+      - tests/docker_page.py
+      - .github/workflows/docker.yml
+  pull_request:
+    paths:
+      - docs/en/deployment/docker.md
+      - tests/docker_page.py
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    name: build and run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - run: python3 tests/docker_page.py
