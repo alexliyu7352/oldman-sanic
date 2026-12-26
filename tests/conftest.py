@@ -11,6 +11,9 @@ from importlib.util import find_spec
 
 import pytest
 
+# The tests of Sanic Extensions, where these are installed.
+collect_ignore = ["ext"] if find_spec("sanic_ext") is None else []
+
 # macOS and Windows have the server in Python only.
 NATIVE = find_spec("oldman_server.native._native") is not None
 needs_native = pytest.mark.skipif(not NATIVE, reason="there is no native host")

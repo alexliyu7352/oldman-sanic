@@ -28,6 +28,8 @@ OWN = {
     "sanic.application.ext": "oldman_sanic._removed",
     "sanic.worker.inspector": "oldman_sanic._removed",
 }
+# Sanic Extensions, in the version of this package.
+EXT = os.path.join(os.path.dirname(__file__), "sanic_ext")
 
 
 def real_name(name: str) -> str:
@@ -49,6 +51,14 @@ def _find(name: str):
     return PathFinder.find_spec(name, path) if path else None
 
 
+def _package(name: str, directory: str) -> ModuleSpec:
+    file = os.path.join(directory, "__init__.py")
+    spec = ModuleSpec(name, SourceFileLoader(name, file), origin=file)
+    spec.submodule_search_locations = [directory]
+    spec.has_location = True
+    return spec
+
+
 class Finder:
     """In front of the other finders, for Sanic's own package may be installed
     too (its plugins require it)."""
@@ -61,6 +71,12 @@ class Finder:
         For a module that is not there this raises, instead of the None that
         such a question expects: an import is by far the more common, and
         its message says what is missing."""
+        if name == "sanic_ext":
+            # Where it is installed, and only there, as with Sanic: plugins try
+            # to import it, and sanic-cors, say, then leaves its work to it.
+            if PathFinder.find_spec(name) is None:
+                return None
+            return _package(name, EXT)
         if name.partition(".")[0] not in ROOTS:
             return None
         for module, what in REMOVED.items():

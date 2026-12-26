@@ -1,5 +1,3 @@
-from importlib.metadata import version
-
 from sanic_ext.bootstrap import Extend
 from sanic_ext.config import Config
 from sanic_ext.extensions.base import Extension
@@ -11,7 +9,7 @@ from sanic_ext.extras.serializer.decorator import serializer
 from sanic_ext.extras.validation.decorator import validate
 
 
-__version__ = version("sanic-ext")
+__version__ = "25.12.0"
 
 __all__ = [
     "Config",

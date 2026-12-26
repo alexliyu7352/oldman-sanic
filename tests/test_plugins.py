@@ -2,10 +2,14 @@
 so that one is installed as well and must not be the one that runs."""
 
 import json
+import pickle
 import subprocess
 import sys
+from importlib import metadata, resources
 from importlib.util import find_spec
+from pathlib import Path
 
+import oldman_sanic
 import pytest
 from conftest import SERVERS
 
@@ -68,6 +72,34 @@ async def greet(greeting: Greeting):
 """
     + END
 )
+
+
+@needs("sanic_ext")
+def test_the_extensions_are_this_packages():
+    import sanic_ext
+    from sanic_ext.extensions.openapi import blueprint
+
+    ours = Path(oldman_sanic.__file__).parent / "sanic_ext"
+    assert Path(sanic_ext.__file__) == ours / "__init__.py"
+    assert Path(blueprint.__file__).is_relative_to(ours)
+    # Under the names of the original, for whoever pickles them.
+    assert sanic_ext.Extend.__module__ == "sanic_ext.bootstrap"
+    assert pickle.loads(pickle.dumps(sanic_ext.Extend)) is sanic_ext.Extend
+    page = resources.files("sanic_ext") / "extensions/openapi/ui/swagger.html"
+    assert "swagger-ui" in page.read_text()
+
+
+def test_the_extensions_are_there_where_they_are_installed(run):
+    """A plugin that finds them leaves its work to them: CORS() of sanic-cors,
+    in an application that does not have them, would do nothing."""
+    try:
+        metadata.version("sanic-ext")
+    except metadata.PackageNotFoundError:
+        assert find_spec("sanic_ext") is None
+        result = run("from sanic import Sanic; Sanic('Without').ext")
+        assert "pip install 'oldman-sanic[ext]'" in result.stderr
+    else:
+        assert find_spec("sanic_ext") is not None
 
 
 @needs("sanic_ext")

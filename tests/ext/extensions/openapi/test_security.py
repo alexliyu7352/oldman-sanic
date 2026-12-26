@@ -1,7 +1,7 @@
 from sanic import Sanic
 
 from sanic_ext import openapi
-from tests.extensions.openapi.utils import get_path, get_spec
+from .utils import get_path, get_spec
 
 
 def test_secured(app: Sanic):

@@ -127,7 +127,7 @@ def setup_ext(app, *, fail=False, **kwargs):
         if missing == "sanic_ext":
             if fail:
                 raise RuntimeError(
-                    "Sanic Extensions is not installed: pip install sanic-ext"
+                    "Sanic Extensions is not installed: pip install 'oldman-sanic[ext]'"
                 ) from None
             return None
         message = f"Sanic Extensions is installed but cannot be used: {error}"

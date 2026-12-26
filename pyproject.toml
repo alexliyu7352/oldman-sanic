@@ -4,7 +4,7 @@ dynamic = ["version"]
 description = "Compatible with Sanic 25.12, at nearly 4 times the throughput: the same imports, the same API, no code changes"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "src/oldman_sanic/sanic_ext/LICENSE"]
 requires-python = ">=3.12,<3.15"
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -17,6 +17,11 @@ classifiers = [
 # oldman-server: the versions this one is tested with; it relies on more than
 # the public interface (oldman_sanic/_logs.py, _app.py).
 dependencies = ["oldman-server>=0.1.4,<0.2", "ujson>=5.10"]
+
+# Sanic Extensions are in this package. A program has them if sanic-ext is
+# installed, of any version: the finder in _startup.py asks for that.
+[project.optional-dependencies]
+ext = ["sanic-ext"]
 
 [project.scripts]
 oldman-sanic = "oldman_sanic._tool:main"
@@ -31,13 +36,15 @@ Repository = "https://github.com/alexliyu7352/oldman-sanic"
 Issues = "https://github.com/alexliyu7352/oldman-sanic/issues"
 
 [dependency-groups]
-test = ["pytest==9.2.0", "pytest-xdist==3.9.0", "httpx==0.29.0"]
+test = ["pytest==9.2.0", "pytest-asyncio==1.5.0", "pytest-xdist==3.9.0", "httpx==0.29.0"]
 # Extensions of Sanic's, which require Sanic itself; what sanic-cors (packaging)
-# and sanic-ext (pydantic) import without requiring it; and jinja2, for the
-# templates of sanic-ext.
+# and sanic-ext (pydantic) import without requiring it; and what else the tests
+# of sanic-ext (tests/ext) use.
 extensions = [
     {include-group = "test"},
+    "attrs==26.1.0",
     "jinja2==3.1.6",
+    "msgspec==0.23.0",
     "packaging==26.3",
     "pydantic==2.14.4",
     "sanic==25.12.1",
@@ -70,6 +77,9 @@ path = "src/oldman_sanic/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/oldman_sanic"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
 
 # Into site-packages itself, where Python runs them at every start. From
 # Python 3.15 on, the .start file replaces the import line of the .pth file
