@@ -60,6 +60,12 @@ pip install oldman-sanic
 
 支持 Python 3.12、3.13 和 3.14。C++ 服务器支持 Linux（x86_64 与 aarch64，glibc 2.28 或更高版本）；macOS、Windows 和其他 Linux 系统使用 Python 实现的服务器。
 
+同时使用 [Sanic Extensions](https://github.com/sanic-org/sanic-ext)（OpenAPI、数据校验、依赖注入、模板）时：
+
+```sh
+pip install "oldman-sanic[ext]"
+```
+
 环境里可以保留原版 Sanic，装有 oldman-sanic 时不会用到它。sanic-ext 等扩展依赖原版的安装包，类型检查工具和 `importlib.metadata.version("sanic")` 查看的也是它。
 
 ## Hello World 示例
@@ -112,7 +118,8 @@ Connection: keep-alive
 - `sanic`、`sanic_routing`、`sanic_testing` 三个模块，名称同 Sanic，例如 `SanicException` 与 `SanicTestClient`。
 - `sanic` 命令中用于运行应用的选项，以及执行 `@app.command` 函数的 `exec`。
 - 从 `SANIC_*` 环境变量读取设置；使用 Sanic 日志名称（`sanic.root`、`sanic.access` 等）的日志配置继续有效。
-- Sanic Extensions（同 Sanic 一样自动加载），以及 sanic-cors、sanic-jwt 和 Sentry 的集成。（sanic-ext 25.12.0 需要 `pydantic`，但不会自动安装它。没有它时，应用同在 Sanic 上一样不加载扩展，照常运行，并记录一条警告。）
+- Sanic Extensions：装有 `sanic-ext` 时同 Sanic 一样自动加载。本项目自带一份 25.12.0 版，并[修复了其中的问题](#已修复的-sanic-问题)；不论装的是哪个版本，使用的都是这一份。
+- sanic-cors、sanic-jwt 和 Sentry 的集成。
 - 与 Sanic 相同的进程结构：主进程、每个 worker 一个进程，以及用 `app.manager.manage()` 启动的进程。
 - `json()` 与 `request.json`：使用 orjson，不使用 Sanic 的 ujson。只有 orjson 不支持的内容才交给 ujson：超过 64 位的整数、具名元组、`__json__()`、`indent=`。
 - `app.test_client`、用于异步测试的 `app.asgi_client`，以及应用自己的测试里的 `mock.patch("sanic....")`。
@@ -147,6 +154,15 @@ Sanic 25.12.1 的下列问题在本项目中已经修复（部分列举）：
 - `file_stream()` 处理 `Range` 时，发送的字节数可能超过 `Content-Range` 声明的范围。
 - 一个路由设置的 `unquote=True` 会让其他路由的参数也被解码。
 - 除 `before_server_start` 以外，监听器装饰器使用 `priority=` 时抛出 `TypeError`。
+
+以及 Sanic Extensions 25.12.0 的下列问题：
+
+- API 文档的 Redoc 页面是空白的：它加载 Redoc 的地址现在提供的是第 3 版。
+- 没有 `pydantic` 就无法使用，而安装时并不会装上它。
+- `validate()` 用于 dataclass 或 attrs 类时，把 `?flag=false` 读成真；部分接受列表的字段收到 `?tag=a` 时回答 400。
+- `openapi.body(..., validate=True)` 的请求体按媒体类型描述时，每个请求都回答 400。
+- OpenAPI 文档中，同一路由的各个方法使用相同的 `operationId`；有共同基类的视图互相显示对方的描述；WebSocket handler 的装饰器不起作用。
+- `list[Client]` 这样的类型无法注入到另一个依赖中。
 
 如果 Sanic 的某个问题影响到你，请提交 [issue](https://github.com/alexliyu7352/oldman-sanic/issues)，并附上 Sanic 仓库中对应 issue 的链接。
 

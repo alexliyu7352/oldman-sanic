@@ -60,6 +60,12 @@ pip install oldman-sanic
 
 Python 3.12, 3.13 and 3.14 are supported. The server in C++ runs on Linux (x86_64 and aarch64, glibc 2.28 or later). On macOS, Windows and other Linux systems a server in Python is used.
 
+With [Sanic Extensions](https://github.com/sanic-org/sanic-ext) (OpenAPI, validation, dependency injection, templates):
+
+```sh
+pip install "oldman-sanic[ext]"
+```
+
 Sanic's own package may stay installed; it is not used while oldman-sanic is there. Extensions such as sanic-ext require it, and type checkers and `importlib.metadata.version("sanic")` look at it.
 
 ## Hello World Example
@@ -112,7 +118,8 @@ Connection: keep-alive
 - The modules `sanic`, `sanic_routing` and `sanic_testing` with Sanic's names, such as `SanicException` and `SanicTestClient`.
 - The `sanic` command with its options for running an application, and `exec` for the functions of `@app.command`.
 - Settings from `SANIC_*` variables, and logging configurations that name Sanic's loggers (`sanic.root`, `sanic.access`, ...).
-- Sanic Extensions, loaded on their own as in Sanic, and sanic-cors, sanic-jwt and Sentry's integration. (sanic-ext 25.12.0 needs `pydantic` and does not install it. Without it the application runs without the extensions, as on Sanic, and a warning is logged.)
+- Sanic Extensions, loaded on their own as in Sanic, if `sanic-ext` is installed. This package has a copy of version 25.12.0 with [corrections](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#fixed-problems-of-sanic), which is used in place of the installed one, whatever version that is.
+- sanic-cors, sanic-jwt and Sentry's integration.
 - The processes of Sanic: the main process, one for each worker, and those started with `app.manager.manage()`.
 - `json()` and `request.json`, with orjson in place of Sanic's ujson. ujson is used only for what orjson does not take: integers beyond 64 bits, named tuples, `__json__()`, `indent=`.
 - `app.test_client`, `app.asgi_client` for async tests, and `mock.patch("sanic....")` in the tests of an application.
@@ -147,6 +154,15 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - `file_stream()` with a `Range` could send more bytes than the `Content-Range` declared.
 - `unquote=True` of one route also decoded the parameters of other routes.
 - `priority=` raised a `TypeError` with every listener decorator but `before_server_start`.
+
+And of Sanic Extensions 25.12.0:
+
+- The Redoc page of the API documentation is empty since the address it loads Redoc from serves version 3.
+- They could not be used without `pydantic`, which they do not install.
+- `validate()` read `?flag=false` as true for a dataclass or an attrs class, and answered `?tag=a` with 400 for some fields that take a list.
+- `openapi.body(..., validate=True)` answered each request with 400 if the body was described with its media type.
+- In the OpenAPI document, all methods of a route had the same `operationId`, views with a common base class showed each other's descriptions, and the decorators of WebSocket handlers had no effect.
+- A type such as `list[Client]` could not be injected into another dependency.
 
 If a problem in Sanic affects you, open an [issue](https://github.com/alexliyu7352/oldman-sanic/issues) with a link to the one in Sanic's repository.
 
