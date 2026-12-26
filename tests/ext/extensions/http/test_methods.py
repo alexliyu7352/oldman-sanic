@@ -248,43 +248,45 @@ def test_switched_off(bare_app: Sanic, method, in_config):
 
 
 def test_options_has_a_route(bare_app: Sanic):
-    """Middleware reads request.route: whether it is public, for example."""
+    """Of its own: what middleware reads in the ctx or at the handler of the
+    others, such as who may call them, is not true of it."""
     bare_app.config.CORS_ORIGINS = compile("https://a[.]example$")
     Extend(bare_app)
     seen = []
     blueprint = Blueprint("things", url_prefix="/things")
 
+    def protected(handler):
+        handler.protected = True
+        return handler
+
     @bare_app.on_request
     async def request_middleware(request):
+        route = request.route
         assert request.match_info == {"number": 1}
-        seen.append((request.route.name, request.route.ctx.open))
-        if not request.route.ctx.open:
+        assert route.methods == {request.method}
+        seen.append(route.name)
+        if getattr(route.ctx, "closed", False) or getattr(
+            route.handler, "protected", False
+        ):
             return empty(401)
 
     @bare_app.on_response
     async def response_middleware(request, response):
         seen.append((request.endpoint, request.route.path))
 
-    @blueprint.on_request
-    async def of_the_blueprint(request):
-        request.ctx.started = True
-
     @blueprint.on_response
-    async def of_the_blueprint_too(request, response):
-        assert request.ctx.started
-        response.headers["x-things"] = "1"
+    async def of_the_blueprint(request, response):
+        response.headers["x-things"] = request.method
 
-    @blueprint.get("/<number:int>", host="a.example", ctx_open=False)
-    async def get(_, number: int):
-        return text("")
+    @blueprint.get("/<number:int>", host="a.example", ctx_closed=True)
+    async def get(_, number: int): ...
 
-    @blueprint.post("/<number:int>", host="a.example", ctx_open=True)
-    async def post(_, number: int):
-        return text("")
+    @blueprint.post("/<number:int>", host="a.example")
+    @protected
+    async def post(_, number: int): ...
 
-    @blueprint.get("/<number:int>", host="b.example", ctx_open=True)
-    async def elsewhere(_, number: int):
-        return text("")
+    @blueprint.get("/<number:int>", host="b.example")
+    async def elsewhere(_, number: int): ...
 
     bare_app.blueprint(blueprint)
 
@@ -295,25 +297,23 @@ def test_options_has_a_route(bare_app: Sanic):
             headers["origin"] = "https://a.example"
             headers["access-control-request-method"] = method
         _, response = bare_app.test_client.options("/things/1", headers=headers)
-        name = f"{bare_app.name}.things."
-        endpoint, path = seen[-1]
-        assert path == "things/<number:int>"
-        return (
-            response.status,
-            [each.removeprefix(name) for each, _ in seen],
-            response.headers.get("access-control-allow-origin"),
-        )
+        assert response.status == 204
+        assert "x-things" not in response.headers
+        name = f"{bare_app.name}.things.elsewhere_options"  # one for all hosts
+        assert seen == [name, (name, "things/<number:int>")]
+        return response.headers.get("access-control-allow-origin")
 
     origin = "https://a.example"
-    assert options() == (401, ["get", "get"], None)
-    assert options("GET") == (401, ["get", "get"], origin)
-    assert options("POST") == (204, ["post", "post"], origin)
-    assert options("PATCH") == (401, ["get", "get"], origin)
-    assert options("GET", host="b.example") == (
-        204,
-        ["elsewhere", "elsewhere"],
-        origin,
+    assert options() is None
+    for method in ("GET", "POST", "PATCH"):
+        assert options(method) == origin
+    assert options("GET", host="b.example") == origin
+
+    _, response = bare_app.test_client.get(
+        "/things/1", headers={"host": "a.example"}
     )
+    assert response.status == 401
+    assert response.headers["x-things"] == "GET"
 
 
 def test_options_changes_nothing_for_the_route(bare_app: Sanic):

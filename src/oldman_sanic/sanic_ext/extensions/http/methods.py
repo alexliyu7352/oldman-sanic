@@ -1,11 +1,12 @@
 from collections.abc import Sequence
 from copy import copy
+from types import SimpleNamespace
 from typing import Union
 
 from sanic import Request, Sanic
 from sanic.constants import HTTPMethod
 from sanic.exceptions import MethodNotAllowed, NotFound, SanicException
-from sanic.response import raw
+from sanic.response import empty, raw
 
 from sanic_ext.config import PRIORITY
 
@@ -27,24 +28,45 @@ def add_http_methods(
     )
 
 
+async def _options_handler(request, *args, **kwargs):
+    """What middleware finds in request.route.handler: the server answers."""
+    return empty()
+
+
+_options_handler.__auto_handler__ = True
+
+
 def route_options(request: Request, methods: Sequence[str]) -> None:
     """Gives a route to an OPTIONS request that the server answers itself, for
-    middleware: the one that a preflight request asks for, or any that the
-    path has for this host.
+    middleware: one of its own, that has the path, the parameters and the CORS
+    settings of the route that a preflight request asks for, or of any that the
+    path has for this host. What else is in the ctx of that one, or is noted at
+    its handler, such as who may call it, is not true of OPTIONS.
 
     Without the middleware of its blueprint: that for requests does not run,
     so that for responses must not either."""
     wanted = request.headers.get("access-control-request-method", "")
+    router = request.app.router
     for method in (wanted.strip().upper(), *methods):
         if method in methods and method != "OPTIONS":
             try:
-                route, _, match_info = request.app.router.get(
+                found, _, match_info = router.get(
                     request.path, method, request._get_routing_host()
                 )
             except (NotFound, MethodNotAllowed):
                 continue
-            request.route = route = copy(route)
-            route.extra = copy(route.extra)
+            names = [each.name for each in router.groups[found.segments]]
+            name = next(
+                (each for each in names if not each.endswith("_head")), names[0]
+            )
+            request.route = route = copy(found)
+            route.name = f"{name}_options"
+            route.handler = _options_handler
+            route.methods = frozenset(("OPTIONS",))
+            route.ctx = SimpleNamespace()
+            if cors := getattr(found.ctx, "_cors", None):
+                route.ctx._cors = cors
+            route.extra = copy(found.extra)
             route.extra.response_middleware = ()
             request.match_info = {**match_info}
             return
