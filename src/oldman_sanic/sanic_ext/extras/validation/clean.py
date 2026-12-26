@@ -49,8 +49,12 @@ def _aliases(model: type[object]):
             model.__struct_fields__, model.__struct_encode_fields__
         ):
             yield alias, name
-    # A model of pydantic's, or a dataclass of its kind
-    fields = getattr(model, "__pydantic_fields__", None) or {}
+    # A dataclass of pydantic's, or a model: these have it since version 2.10
+    fields = (
+        getattr(model, "__pydantic_fields__", None)
+        or getattr(model, "model_fields", None)
+        or {}
+    )
     for name, field in fields.items():
         for alias in (field.alias, field.validation_alias):
             for choice in getattr(alias, "choices", [alias]):
