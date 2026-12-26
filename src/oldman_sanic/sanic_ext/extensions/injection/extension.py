@@ -21,7 +21,9 @@ class InjectionExtension(Extension):
     def startup(self, bootstrap) -> None:
         self.constant_registry = ConstantRegistry(self.app.config)
         self.registry = InjectionRegistry()
-        add_injection(self.app, self.registry, self.constant_registry)
+        self.finalize_injection = add_injection(
+            self.app, self.registry, self.constant_registry
+        )
         self.app._future_commands = _InjectionCommandSet(
             self.app, self.registry, self.app._future_commands
         )

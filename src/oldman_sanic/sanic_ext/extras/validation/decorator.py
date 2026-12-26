@@ -79,6 +79,12 @@ def validate(
                 retval = await retval
             return retval
 
+        # What the extension for injection has nothing to do with
+        decorated_function.__validated__ = {
+            *getattr(f, "__validated__", ()),
+            *([body_argument] if json or form else []),
+            *([query_argument] if query else []),
+        }
         return decorated_function
 
     return decorator

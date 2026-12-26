@@ -343,6 +343,8 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         _environment.in_worker()
         if getattr(self, "_ext", None) is None:
             setup_ext(self)
+        if extensions := getattr(self, "_ext", None):
+            extensions._before_startup()
         _apart.check()
         await super()._startup()
 

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from datetime import date
 from functools import partial
 from inspect import getmembers, isclass, isfunction
-from typing import Any, Callable, Optional, get_type_hints
+from typing import Any, Callable, Optional, get_origin, get_type_hints
+from uuid import UUID
 
-from sanic import Sanic
+from sanic import Request, Sanic, Websocket
 from sanic.constants import HTTP_METHODS
+from sanic_routing import Route
 
 from sanic_ext.config import PRIORITY
 from sanic_ext.extensions.injection.constructor import gather_args
@@ -13,11 +17,15 @@ from sanic_ext.extensions.injection.constructor import gather_args
 from .registry import ConstantRegistry, InjectionRegistry, SignatureRegistry
 
 
+PATH_TYPES = (str, int, float, date, UUID)
+
+
 def add_injection(
     app: Sanic,
     injection_registry: InjectionRegistry,
     constant_registry: ConstantRegistry,
-) -> None:
+) -> Callable[[], None]:
+    """Returns the function to call when the routes are complete."""
     signature_registry = _setup_signature_registry(
         app, injection_registry, constant_registry
     )
@@ -40,7 +48,6 @@ def add_injection(
     injection_signal = app.ext.config.INJECTION_SIGNAL
     injection_priority = app.ext.config.INJECTION_PRIORITY
 
-    @app.signal(injection_signal, priority=injection_priority)
     async def inject_kwargs(request, **_):
         nonlocal signature_registry
 
@@ -62,6 +69,72 @@ def add_injection(
         if constants:
             request.match_info.update(constants)
 
+    added = False
+
+    def finalize() -> None:
+        """Each request pays for the signal, so it is there only if it may
+        have something to do. A listener can still add dependencies, but not
+        both the first of them and, with app.amend(), the only handler that
+        has a parameter for it."""
+        nonlocal added
+        if not added and (
+            injection_registry.length
+            or constant_registry.length
+            or any(
+                _may_be_injected(app, route)
+                for route in app.router.routes
+                if not route.extra.static
+            )
+        ):
+            added = True
+            app.signal(injection_signal, priority=injection_priority)(
+                inject_kwargs
+            )
+
+    return finalize
+
+
+def _may_be_injected(app: Sanic, route: Route) -> bool:
+    """Whether a handler has a parameter that nothing else gives it."""
+    in_path = {param.name for param in route.defined_params.values()}
+    given = {"return", *getattr(route.handler, "keywords", ())}
+    for _, handler in _handlers(app, route):
+        try:
+            hints = get_type_hints(handler)
+        except Exception:
+            return True
+        validated = getattr(handler, "__validated__", ())
+        for param, annotation in hints.items():
+            annotation = get_origin(annotation) or annotation
+            if not (
+                param in given
+                or param in validated
+                or (param in in_path and annotation in PATH_TYPES)
+                or (
+                    isclass(annotation)
+                    and issubclass(annotation, (Request, Websocket))
+                )
+            ):
+                return True
+    return False
+
+
+def _handlers(app: Sanic, route: Route) -> Iterator[tuple[str, Callable]]:
+    """The functions of a route, each with the name of its signature."""
+    handlers = [(route.name, route.handler)]
+    if viewclass := getattr(route.handler, "view_class", None):
+        handlers = [
+            (f"{route.name}_{name}", member)
+            for name, member in getmembers(viewclass, _http_method_predicate)
+        ]
+    for name, handler in handlers:
+        if isinstance(handler, partial):
+            if handler.func == app._websocket_handler:
+                handler = handler.args[0]
+            else:
+                handler = handler.func
+        yield name, handler
+
 
 def _http_method_predicate(member):
     return isfunction(member) and member.__name__ in HTTP_METHODS
@@ -81,21 +154,7 @@ def _setup_signature_registry(
         for route in app.router.routes:
             if ".openapi." in route.name:
                 continue
-            handlers = [(route.name, route.handler)]
-            viewclass = getattr(route.handler, "view_class", None)
-            if viewclass:
-                handlers = [
-                    (f"{route.name}_{name}", member)
-                    for name, member in getmembers(
-                        viewclass, _http_method_predicate
-                    )
-                ]
-            for name, handler in handlers:
-                if isinstance(handler, partial):
-                    if handler.func == app._websocket_handler:
-                        handler = handler.args[0]
-                    else:
-                        handler = handler.func
+            for name, handler in _handlers(app, route):
                 try:
                     hints = get_type_hints(handler)
                 except TypeError:

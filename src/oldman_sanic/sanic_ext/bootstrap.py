@@ -128,8 +128,14 @@ class Extend:
             self.extensions.append(extension)
             started.add(ext)
 
+    def _before_startup(self):
+        """The routes of the application are complete, but not its signals."""
+        for extension in self.extensions:
+            if isinstance(extension, InjectionExtension):
+                extension.finalize_injection()
+
     def _finalize(self):
-        """The routes of the application are complete."""
+        """The routes of the application are complete, now or once more."""
         for extension in self.extensions:
             if isinstance(extension, HTTPExtension) and extension.cors:
                 extension.finalize_cors()

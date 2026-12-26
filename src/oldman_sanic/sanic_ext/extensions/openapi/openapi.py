@@ -259,6 +259,11 @@ def body(
                 retval = await retval
             return retval
 
+        if validate:
+            handler.__validated__ = {
+                *getattr(func, "__validated__", ()),
+                body_argument,
+            }
         OperationStore().wrap(func, handler).body(body_content, **params)
         return handler
 
