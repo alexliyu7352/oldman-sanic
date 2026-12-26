@@ -26,6 +26,7 @@ oldman-sanic = "oldman_sanic._tool:main"
 sanic = "sanic.__main__:main"
 
 [project.urls]
+Documentation = "https://oldman-sanic.go5.si"
 Repository = "https://github.com/alexliyu7352/oldman-sanic"
 Issues = "https://github.com/alexliyu7352/oldman-sanic/issues"
 

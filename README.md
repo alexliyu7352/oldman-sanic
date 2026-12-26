@@ -164,7 +164,7 @@ oldman_sanic.install()
 
 ## Documentation
 
-[Sanic's user guide](https://sanic.dev/) applies, apart from the points above. The settings that only the server under it has, such as the number of its threads, are described in [Configuration](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md) and are read from `OLDMAN_SERVER_*` variables.
+The documentation is at [oldman-sanic.go5.si](https://oldman-sanic.go5.si). It began as Sanic's user guide and describes what oldman-sanic does. The settings that only the server under it has, such as the number of its threads, are described in [Configuration](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md) and are read from `OLDMAN_SERVER_*` variables.
 
 ## Questions and contribution
 
