@@ -934,37 +934,50 @@ def test_deprecated(bare_app: Sanic, name):
         Extend(bare_app, config={f"cors_{name}".upper(): False})
 
 
+@pytest.mark.parametrize("default", (None, "*"))
 @pytest.mark.parametrize("when", ("after_server_start", "serving"))
-def test_without_automatic_options_later(bare_app: Sanic, when):
-    """app.amend() raises, and the application goes on serving."""
-    bare_app.config.HTTP_AUTO_OPTIONS = False
-    Extend(bare_app)
+def test_without_automatic_options_later(monkeypatch, when, default):
+    """app.amend() raises, and the application goes on serving. The route has
+    the origin that it names, not the default of the server."""
+    if default:
+        monkeypatch.setenv("OLDMAN_SERVER_CORS_ORIGINS", default)
+    app = Sanic("app")
+    app.config.HTTP_AUTO_OPTIONS = False
+    Extend(app)
     errors = []
 
-    @bare_app.get("/")
+    @app.get("/")
     async def handler(_):
+        return text("")
+
+    @cors(origin=ORIGIN)
+    async def later(_):
         return text("")
 
     async def add(*_):
         try:
-            with bare_app.amend():
-                own = cors(origin=ORIGIN)(handler)
-                bare_app.add_route(own, "/later", name="later")
+            with app.amend():
+                app.add_route(later, "/later")
         except InitError as error:
             errors.append(error)
         return text("")
 
     if when == "serving":
-        bare_app.add_route(add, "/add")
+        app.add_route(add, "/add")
     else:
-        bare_app.after_server_start(add)
+        app.after_server_start(add)
 
-    with ReusableClient(bare_app) as client:
+    with ReusableClient(app) as client:
         client.get("/add")
-        for path in ("/", "/later"):
-            _, response = client.get(path, headers={"origin": ORIGIN})
-            assert response.status == 200
-            assert "access-control-allow-origin" not in response.headers
+        for origin in (ORIGIN, "https://b.example"):
+            for path in ("/", "/later"):
+                _, response = client.get(path, headers={"origin": origin})
+                assert response.status == 200
+                allowed = response.headers.get("access-control-allow-origin")
+                if path == "/":
+                    assert allowed == default
+                else:
+                    assert allowed == (origin if origin == ORIGIN else None)
     assert len(errors) == 1
 
 

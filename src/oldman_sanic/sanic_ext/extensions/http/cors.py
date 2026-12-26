@@ -90,8 +90,6 @@ def add_cors(app: Sanic) -> Callable[[], None]:
 
         default, groups = _policies(app)
         policies = [default, *(policy for _, policy in groups)]
-        if default or groups:
-            _check_automatic_options(app)
         others = [
             each.order
             for each in chain(
@@ -133,6 +131,10 @@ def add_cors(app: Sanic) -> Callable[[], None]:
             for route in group:
                 if not _only_the_server_knows(route):
                     route.extra.cors = Handed(None if in_python else policy)
+
+        # Last: after app.amend(), the routes serve all the same.
+        if default or groups:
+            _check_automatic_options(app)
 
     return finalize
 
