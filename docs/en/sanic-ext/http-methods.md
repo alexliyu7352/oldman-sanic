@@ -43,7 +43,7 @@ Browsers send such a request before some cross-origin requests. See [CORS](http-
 
 In middleware, `request.route` is a route of its own, whose name ends with `_options`. Its `ctx` is empty, so that a check for a mark in the `ctx` of your route, such as one for the login, does not stop the browser's request. For `HEAD`, `request.route` is the `GET` route: its name has no `_head` at the end, as it has with Sanic Extensions.
 
-With `HTTP_AUTO_OPTIONS = False`, such requests get the status 405. Preflight requests from an origin that `CORS_ORIGINS` allows are still answered.
+With `HTTP_AUTO_OPTIONS = False`, such requests get the status 405. An application that allows origins needs `CORS_AUTOMATIC_OPTIONS = False` as well, and answers preflight requests itself. Without it, the application does not start.
 
 ### TRACE
 

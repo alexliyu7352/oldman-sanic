@@ -78,6 +78,8 @@ def add_cors(app: Sanic) -> Callable[[], None]:
         handed_over.clear()
 
         default, groups, refused = _policies(app)
+        if refused or default or groups:
+            _check_automatic_options(app)
         others = [
             each.order
             for each in chain(
@@ -90,8 +92,6 @@ def add_cors(app: Sanic) -> Callable[[], None]:
             in_python = refused or any(
                 order > middleware.order for order in others
             )
-            if in_python:
-                _check_automatic_options(app)
         else:
             in_python = _may_allow_itself(app) or any(
                 order < middleware.order for order in others

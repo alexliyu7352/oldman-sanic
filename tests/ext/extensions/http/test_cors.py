@@ -6,6 +6,7 @@ from oldman_server import CORS
 from sanic import Blueprint, Sanic, text
 
 from sanic_ext import Extend, cors
+from sanic_ext.exceptions import InitError
 
 
 ORIGIN = "https://a.example"
@@ -609,3 +610,28 @@ def test_routes_that_come_later(bare_app: Sanic, origins, as_later, listener):
 def test_deprecated(bare_app: Sanic, name):
     with pytest.warns(DeprecationWarning, match=f"CORS_{name} is deprecated"):
         Extend(bare_app, config={f"cors_{name}".upper(): False})
+
+
+@pytest.mark.parametrize("of", ("settings", "route", "nothing"))
+@pytest.mark.parametrize("automatic", (False, True))
+def test_without_automatic_options(bare_app: Sanic, of, automatic):
+    """HTTP_AUTO_OPTIONS says that nothing but the application answers."""
+    bare_app.config.HTTP_AUTO_OPTIONS = False
+    bare_app.config.CORS_AUTOMATIC_OPTIONS = automatic
+    bare_app.config.CORS_ORIGINS = ORIGIN * (of == "settings")
+
+    async def handler(_):
+        return text("")
+
+    if of == "route":
+        handler = cors(origin=ORIGIN)(handler)
+    bare_app.add_route(handler, "/")
+
+    if automatic and of != "nothing":
+        with pytest.raises(InitError, match="Configuration mismatch"):
+            bare_app.test_client.get("/")
+        return
+    _, response = bare_app.test_client.options(
+        "/", headers={"origin": ORIGIN, "access-control-request-method": "GET"}
+    )
+    assert response.status == 405
