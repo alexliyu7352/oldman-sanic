@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 
+from sanic import Sanic
 from sanic.exceptions import SanicException
 from sanic.views import HTTPMethodView
 

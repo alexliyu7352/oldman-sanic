@@ -204,3 +204,16 @@ def test_component_in_a_field_with_a_schema(app: Sanic):
     assert properties["start"]["allOf"] == [place]
     assert properties["start"]["description"] == "From"
     assert properties["end"]["allOf"] == [place, {"minProperties": 1}]
+
+
+def test_a_class_that_is_a_component_of_another_kind(app: Sanic):
+    """It is not what a schema can refer to."""
+    openapi.component(Place, name="it", field="responses")
+
+    @app.get("/")
+    @openapi.parameter("home", Place)
+    async def handler(_): ...
+
+    parameter = get_spec(app)["paths"]["/"]["get"]["parameters"][0]
+    assert "$ref" not in parameter["schema"]
+    assert list(parameter["schema"]["properties"]) == ["x"]

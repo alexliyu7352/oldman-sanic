@@ -97,7 +97,11 @@ def test_custom_redoc_cdn_url():
 
     _, response = app.test_client.get("/docs/redoc")
     assert response.status == 200
-    assert 'import("https://my-cdn.example.com/redoc.js")' in response.text
+    # The classic script is for the case that it is no module
+    assert (
+        'import("https://my-cdn.example.com/redoc.js").catch(() => {'
+        in response.text
+    )
     assert 'src = "https://my-cdn.example.com/redoc.js"' in response.text
     # Verify default CDN is not present
     assert "cdn.redoc.ly" not in response.text
