@@ -147,3 +147,8 @@ tests = [
 reason = "The client sends its second request at the moment the keep-alive timeout ends (with Sanic itself it fails on a busy machine only)"
 sometimes = true
 tests = ["tests/test_keep_alive_timeout.py::test_keep_alive_client_timeout"]
+
+[[known]]
+reason = "Compares the Expires header with a time the test took before the request: a second can pass in between (with Sanic itself too)"
+sometimes = true
+tests = ["tests/test_response.py::test_file_response_headers[*"]
