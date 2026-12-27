@@ -114,8 +114,8 @@ class Constructor:
                 f"'{self.func.__name__}'. Could not find the following "
                 f"dependencies:\n{dependencies}.\nMake sure the dependencies "
                 "are declared using ext.injection. See "
-                "https://sanicframework.org/en/plugins/sanic-ext/injection."
-                "html#injecting-services for more details."
+                "https://oldman-sanic.go5.si/docs/sanic-ext/injection#services "
+                "for more details."
             )
 
         checked: set[type[object]] = set()

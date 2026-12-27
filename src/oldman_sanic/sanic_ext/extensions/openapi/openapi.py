@@ -538,8 +538,8 @@ def definition(
                     "multiple responses like openapi.definition(response=["
                     "MyModel1, MyModel2]). Instead, you should wrap them in a "
                     "dict or a Response object. See "
-                    "https://sanic.dev/en/plugins/sanic-ext/openapi/decorators"
-                    ".html#response for more details."
+                    "https://oldman-sanic.go5.si/docs/sanic-ext/"
+                    "openapi-decorators#response for more details."
                 )
 
             for resp in resplist:
