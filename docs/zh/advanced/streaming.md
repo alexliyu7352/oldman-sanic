@@ -47,6 +47,10 @@ bp.add_route(
 > [!TIP]
 > 所有方法装饰器，例如 `post`、`get` 和 `delete`，都带有 `stream` 参数。
 
+> [!NOTE]
+> **与 Sanic 不同**
+> `@stream` 作用于它所装饰的方法，`stream=True` 作用于它所传入的路由。在 Sanic 中，视图里的一个流式方法会让该视图的每个方法都变成流式，这些方法的 `request.body` 为空。这里，其他方法从 `request.body` 中取得正文，而在这些方法中 `request.stream.read()` 返回 `None`。
+
 ## 响应流式传输
 
 你可以向客户端流式发送内容。
@@ -114,5 +118,5 @@ async def index(request):
     )
 ```
 
-<!-- source: en/advanced/streaming.md @ 3a2477c6 -->
+<!-- source: en/advanced/streaming.md @ 6a93353b -->
 <!-- from: guide/content/en/guide/advanced/streaming.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

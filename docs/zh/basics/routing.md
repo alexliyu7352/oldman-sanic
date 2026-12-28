@@ -431,6 +431,10 @@ assert app.url_for(
 ) == "/posts/5?arg_one=one&arg_one=two"
 ```
 
+> [!NOTE]
+> **与 Sanic 不同**
+> 路径参数的值中的 `?` 或 `#` 会变成 `%3F` 或 `%23`，使它仍是路径的一部分。在 Sanic 中，路径会在那里截断。查询字符串请以关键字参数传入，片段请用 `_anchor`。
+
 ### 特殊的关键字参数
 
 ```python
@@ -665,5 +669,5 @@ async def do_something(request):
 
 未带该关键字参数声明的路由没有这个属性；没有路由匹配时，`request.route` 为 `None`。
 
-<!-- source: en/basics/routing.md @ dc027618 -->
+<!-- source: en/basics/routing.md @ 6a93353b -->
 <!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

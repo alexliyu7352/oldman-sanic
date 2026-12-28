@@ -175,7 +175,7 @@ if __name__ == "__main__":
 | 参数 | 默认值 | 说明 |
 | :-------------------: | :--------------: | :---------------------------------------------------------------------------------------- |
 | **host** | `"127.0.0.1"` | 服务的地址。 |
-| **port** | `8000` | 服务的端口。 |
+| **port** | `8000` | 服务的端口。`0` 表示由系统挑选一个空闲端口；日志会写出实际端口。 |
 | **unix** | `None` | 服务所用的 unix socket 路径，代替地址与端口。 |
 | **sock** | `None` | 用于接受连接的 socket。 |
 | **backlog** | `2048` | 最多有多少连接可以排队等待接受。 |
@@ -190,8 +190,13 @@ if __name__ == "__main__":
 | **noisy_exceptions** | `None` | 记录所有异常，包括平时不记录的。`None` 时由 `NOISY_EXCEPTIONS` 决定。 |
 | **verbosity** | `0` | 日志的详细程度，最高为 2。 |
 | **protocol** | `None` | 你自己的协议类。应用随后由用 Python 编写的、较慢的服务器提供服务。 |
+| **register_sys_signals** | `True` | 收到 SIGINT 与 SIGTERM 时停止。设为 `False` 时（需要 `single_process=True`），服务器把这两个信号交给程序自行处理。 |
 
 `motd`、`motd_display` 与 `coffee` 会被接受，但不起作用。`ssl`、`auto_tls` 与 `version=3` 会引发异常。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> 在 Sanic 中，端口 `0` 就是端口 8000，`--port 0` 也一样。设置 `register_sys_signals=False` 时，Sanic 会忽略这两个信号。这里，两个信号按程序为它们设置的方式处理。如果程序什么都没有设置，SIGTERM 会立即结束进程，关闭时的监听器不会运行；Ctrl+C 则会运行这些监听器，之后 `app.run()` 引发 `KeyboardInterrupt`。
 
 例如，在所有地址上运行，并开启访问日志：
 
@@ -300,5 +305,5 @@ Gunicorn 通过 uvicorn 的工作进程类运行 Sanic，因此它不能运行 o
 
 oldman-sanic 下服务器的设置列在 [oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)中。它们可以作为 `SANIC_NATIVE_...` 环境变量给出，也可以写在 `app.config` 中。
 
-<!-- source: en/running/running.md @ 659c8cf9 -->
+<!-- source: en/running/running.md @ 6a93353b -->
 <!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->

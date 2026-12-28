@@ -189,7 +189,7 @@ from sanic import json
 resp = json(...)
 ```
 
-- `resp.set_body(<raw_body>)` - 把 JSON 对象的正文设为传入的值
+- `resp.set_body(<raw_body>)` - 把 JSON 对象的正文设为传入的值；`indent=2` 等关键字参数会传给负责编码的函数
 - `resp.append(<value>)` - 像 `list.append` 一样向正文追加一个值（仅当根 JSON 是数组时可用）
 - `resp.extend(<value>)` - 像 `list.extend` 一样把一个值扩展进正文（仅当根 JSON 是数组时可用）
 - `resp.update(<value>)` - 像 `dict.update` 一样用一个值更新正文（仅当根 JSON 是对象时可用）
@@ -197,6 +197,10 @@ resp = json(...)
 
 > [!WARNING]
 > 原始的 Python 对象以 `raw_body` 的形式保存在 `JSONResponse` 对象上。用新的值覆盖它是安全的，但你**不应**试图修改它。应当改用上面列出的方法。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> Sanic 忽略 `set_body()` 的关键字参数。这里它们会生效；编码函数不认识的参数会引发 `TypeError`。
 
 ```python
 resp = json({"foo": "bar"})
@@ -232,5 +236,5 @@ resp.append("else")
 resp.raw_body.append("something")
 ```
 
-<!-- source: en/basics/response.md @ 52344407 -->
+<!-- source: en/basics/response.md @ 6a93353b -->
 <!-- from: guide/content/en/guide/basics/response.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
