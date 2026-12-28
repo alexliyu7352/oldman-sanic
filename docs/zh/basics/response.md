@@ -236,5 +236,5 @@ resp.append("else")
 resp.raw_body.append("something")
 ```
 
-<!-- source: en/basics/response.md @ 6a93353b -->
-<!-- from: guide/content/en/guide/basics/response.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/basics/response.md @ 1e06aefa -->
+<!-- from: guide/content/en/guide/basics/response.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->

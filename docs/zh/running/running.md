@@ -305,5 +305,5 @@ Gunicorn 通过 uvicorn 的工作进程类运行 Sanic，因此它不能运行 o
 
 oldman-sanic 下服务器的设置列在 [oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)中。它们可以作为 `SANIC_NATIVE_...` 环境变量给出，也可以写在 `app.config` 中。
 
-<!-- source: en/running/running.md @ 6a93353b -->
-<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/running/running.md @ 1e06aefa -->
+<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->

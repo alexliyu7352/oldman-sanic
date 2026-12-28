@@ -118,5 +118,5 @@ async def index(request):
     )
 ```
 
-<!-- source: en/advanced/streaming.md @ 6a93353b -->
-<!-- from: guide/content/en/guide/advanced/streaming.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/advanced/streaming.md @ 1e06aefa -->
+<!-- from: guide/content/en/guide/advanced/streaming.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->

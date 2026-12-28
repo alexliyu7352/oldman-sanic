@@ -669,5 +669,5 @@ async def do_something(request):
 
 未带该关键字参数声明的路由没有这个属性；没有路由匹配时，`request.route` 为 `None`。
 
-<!-- source: en/basics/routing.md @ 6a93353b -->
-<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/basics/routing.md @ 1e06aefa -->
+<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->
