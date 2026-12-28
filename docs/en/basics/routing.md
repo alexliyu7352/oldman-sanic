@@ -669,4 +669,4 @@ async def do_something(request):
 
 A route declared without the keyword argument does not have the attribute, and `request.route` is `None` when no route matches.
 
-<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->

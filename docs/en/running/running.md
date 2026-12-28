@@ -305,4 +305,4 @@ Gunicorn runs Sanic through uvicorn's worker class, so it cannot run oldman-sani
 
 The settings of the server under oldman-sanic are listed in [oldman-server's documentation](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings). They can be given as `SANIC_NATIVE_...` environment variables or in `app.config`.
 
-<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->
