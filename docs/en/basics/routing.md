@@ -431,6 +431,10 @@ assert app.url_for(
 ) == "/posts/5?arg_one=one&arg_one=two"
 ```
 
+> [!NOTE]
+> **Different from Sanic**
+> A `?` or `#` in the value of a path parameter becomes `%3F` or `%23`, so that it stays a part of the path. In Sanic the path ends there. Pass a query string as keyword arguments, and a fragment as `_anchor`.
+
 ### Special keyword arguments
 
 ```python

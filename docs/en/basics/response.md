@@ -188,7 +188,7 @@ from sanic import json
 resp = json(...)
 ```
 
-- `resp.set_body(<raw_body>)` - Set the body of the JSON object to the value passed
+- `resp.set_body(<raw_body>)` - Set the body of the JSON object to the value passed; keyword arguments, such as `indent=2`, go to the function that encodes it
 - `resp.append(<value>)` - Append a value to the body like `list.append` (only works if the root JSON is an array)
 - `resp.extend(<value>)` - Extend a value to the body like `list.extend` (only works if the root JSON is an array)
 - `resp.update(<value>)` - Update the body with a value like `dict.update` (only works if the root JSON is an object)
@@ -196,6 +196,10 @@ resp = json(...)
 
 > [!WARNING]
 > The raw Python object is stored on the `JSONResponse` object as `raw_body`. While it is safe to overwrite this value with a new one, you should **not** attempt to mutate it. You should instead use the methods listed above.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic ignores the keyword arguments of `set_body()`. Here they take effect, and one that the encoding function does not know raises `TypeError`.
 
 ```python
 resp = json({"foo": "bar"})

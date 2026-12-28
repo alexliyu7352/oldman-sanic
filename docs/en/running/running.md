@@ -175,7 +175,7 @@ if __name__ == "__main__":
 |       Parameter       |     Default      |                                           Description                                     |
 | :-------------------: | :--------------: | :---------------------------------------------------------------------------------------- |
 |  **host**             | `"127.0.0.1"`    | Address to serve on.                                                                      |
-|  **port**             | `8000`           | Port to serve on.                                                                         |
+|  **port**             | `8000`           | Port to serve on. `0` is a free port that the system picks; the log names it.             |
 |  **unix**             | `None`           | Path of a unix socket to serve on, instead of an address and a port.                      |
 |  **sock**             | `None`           | A socket to accept connections from.                                                      |
 |  **backlog**          | `2048`           | How many connections may wait to be accepted.                                             |
@@ -190,8 +190,13 @@ if __name__ == "__main__":
 |  **noisy_exceptions** | `None`           | Log all exceptions, also those that are quiet. `None` leaves it to `NOISY_EXCEPTIONS`.    |
 |  **verbosity**        | `0`              | Level of detail of the log, at most 2.                                                    |
 |  **protocol**         | `None`           | A protocol class of your own. The application is then served by the slower server that is written in Python. |
+|  **register_sys_signals** | `True`       | Stop on SIGINT and SIGTERM. With `False`, which needs `single_process=True`, the server leaves both to the program. |
 
 `motd`, `motd_display` and `coffee` are accepted and do nothing. `ssl`, `auto_tls` and `version=3` raise an exception.
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, port `0` is port 8000, also as `--port 0`. And with `register_sys_signals=False` the server ignores both signals there. Here they do what the program has set up for them. If it has set up nothing, SIGTERM ends the process at once, without the listeners of the shutdown; Ctrl+C runs them, and `app.run()` then raises `KeyboardInterrupt`.
 
 For example, on all addresses and with an access log:
 

@@ -47,6 +47,10 @@ bp.add_route(
 > [!TIP]
 > All the method decorators, such as `post`, `get` and `delete`, have the `stream` argument.
 
+> [!NOTE]
+> **Different from Sanic**
+> `@stream` concerns the method it is written on, and `stream=True` the route it is given to. In Sanic, one streaming method turns every method of its view into one, and their `request.body` is empty. Here the other methods find the body in `request.body`, and `request.stream.read()` returns `None` in them.
+
 ## Response streaming
 
 You can stream content to the client.

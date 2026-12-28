@@ -154,6 +154,11 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - `file_stream()` with a `Range` could send more bytes than the `Content-Range` declared.
 - `unquote=True` of one route also decoded the parameters of other routes.
 - `priority=` raised a `TypeError` with every listener decorator but `before_server_start`.
+- A client that read a large response slowly was cut off before its end.
+- With several applications and worker processes, only the first application had its debug mode and its `shared_ctx` in the workers.
+- `redirect()` wrote a space in a path as `+`, which leads to another URL.
+- The `index` file of a static directory was sent even if it was a link to a file outside of the directory.
+- Workers that `app.m.restart()` had replaced stayed as zombie processes.
 
 And of Sanic Extensions 25.12.0:
 
