@@ -142,6 +142,9 @@ tests = [
     "tests/worker/test_multiplexer.py::test_properties",
     "tests/worker/test_multiplexer.py::test_reload_alias",
     "tests/worker/test_multiplexer.py::test_restart_*",
+    # A zero downtime restart has no thread that waits for the new process.
+    "tests/worker/test_reloader.py::test_default_reload_shutdown_order[STARTUP_FIRST-expected1]",
+    "tests/worker/test_reloader.py::test_reload_delayed",
     "tests/worker/test_reloader.py::test_triggered",
     "tests/worker/test_runner.py::test_run_server_forever[*",
     "tests/worker/test_worker_serve.py::*",
