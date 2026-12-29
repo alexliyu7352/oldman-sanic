@@ -42,6 +42,8 @@ SETTINGS = {
     "MOTD": True,
     "MOTD_DISPLAY": {},
     "TLS_CERT_PASSWORD": "",
+    # Of this package's own: Sanic.signalize() in _app.py.
+    "WEBSOCKET_EXCEPTION_HANDLERS": False,
 }
 
 

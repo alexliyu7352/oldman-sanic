@@ -4,6 +4,7 @@ overridden here, so the native host serves the application as fast as one
 written for oldman-server."""
 
 import os
+import sys
 from contextlib import nullcontext
 from functools import cache, partial, wraps
 from importlib import import_module
@@ -168,6 +169,17 @@ class _Meta(type(OldmanServer)):
             setattr(OldmanServer, name, _switches[name].pop())
         else:
             super().__delattr__(name)
+
+
+async def _call_error_handler(request, exception, **_):
+    """The handler of @app.exception for what a WebSocket handler has raised.
+    What it returns is dropped, for the connection is no longer HTTP's; what
+    it raises is logged by the server."""
+    handler = request.app.error_handler.lookup(exception, request.name)
+    if handler:
+        response = handler(request, exception)
+        if isawaitable(response):
+            await response
 
 
 class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
@@ -351,6 +363,25 @@ class Sanic(OldmanServer[config_type, ctx_type], metaclass=_Meta):
         if getattr(self, "_ext", None) and not self.state.is_running:
             return self.amend()
         return nullcontext()
+
+    def signalize(self, *args, **kwargs):
+        """At the start and after each app.amend(): the first WebSocket route
+        may come from a listener. (Whether there are exception handlers is not
+        asked here: they can be added later, without app.amend().)"""
+        if (
+            self.websocket_enabled
+            and self.config.WEBSOCKET_EXCEPTION_HANDLERS
+            and all(
+                signal.handler is not _call_error_handler
+                for signal in self.signal_router.routes
+            )
+        ):
+            # This signal goes to the highest priority last: the application's
+            # own handlers of it come first, also those added later.
+            self.signal("websocket.handler.exception", priority=sys.maxsize)(
+                _call_error_handler
+            )
+        super().signalize(*args, **kwargs)
 
     def finalize(self):
         try:

@@ -322,6 +322,69 @@ def test_the_client_for_async_tests(app):
     assert (request.path, response.json) == ("/b", ["b", 2])
 
 
+FAILED_WEBSOCKETS = """
+import asyncio
+from sanic import Blueprint, Sanic
+from sanic.response import text
+from websockets.asyncio.client import connect
+
+def make(name, setting):
+    app = Sanic(name)
+    if setting:
+        app.config.WEBSOCKET_EXCEPTION_HANDLERS = True
+    app.ctx.seen = []
+
+    async def fails(request, ws):
+        raise ValueError("the WebSocket handler")
+
+    def handles(name):
+        async def handle(request, exception):
+            app.ctx.seen.append(f"{name} {type(exception).__name__}")
+            if name == "answers":
+                await request.respond(text("not HTTP any more"))
+            return text("dropped", 500)
+        return handle
+
+    @app.before_server_start
+    async def at_the_start(app):
+        app.exception(ValueError)(handles("app"))
+        with app.amend():  # after the package's own of this signal
+            app.signal("websocket.handler.exception")(own)
+
+    async def own(**_):
+        app.ctx.seen.append("signal")
+
+    app.websocket("/app")(fails)
+    for name in ("blueprint", "answers"):
+        bp = Blueprint(name, url_prefix=f"/{name}")
+        bp.websocket("/")(fails)
+        bp.exception(ValueError)(handles(name))
+        app.blueprint(bp)
+    return app
+
+async def main():
+    on, off = make("on", True), make("off", False)
+    async with on.async_test_client as one, off.async_test_client as other:
+        for app, client in ((on, one), (off, other)):
+            for path in ("app", "blueprint", "answers"):
+                ws = await connect(f"ws://127.0.0.1:{client.port}/{path}")
+                await asyncio.wait_for(ws.wait_closed(), 5)
+                assert (ws.close_code, ws.close_reason) == (1011, "")
+    print("SEEN", on.ctx.seen, off.ctx.seen)
+
+asyncio.run(main())
+"""
+
+
+@pytest.mark.parametrize("mode", SERVERS if NATIVE else ["asyncio"])
+def test_exception_handlers_are_for_websockets_with_a_setting(run, mode):
+    result = run(FAILED_WEBSOCKETS, env=SERVERS[mode])
+    on = ["signal", "app ValueError", "signal", "blueprint ValueError", "signal", "answers ValueError"]
+    assert f"SEEN {on} {['signal'] * 3}" in result.stdout, result.stderr
+    # What the handler itself raises is in the log.
+    assert result.stderr.count("RuntimeError: Response already started") == 1, result.stderr
+
+
 @pytest.mark.parametrize("server", SERVERS)
 def test_a_request_class_with_sanics_arguments(run, server):
     result = run(

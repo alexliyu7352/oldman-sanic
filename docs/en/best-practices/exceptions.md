@@ -160,6 +160,33 @@ async def server_error_handler(request, exception):
 app.error_handler.add(Exception, server_error_handler)
 ```
 
+### WebSocket handlers
+
+An exception of a [WebSocket handler](../advanced/websockets.md) is logged and sent to the [signal](../advanced/signals.md) `websocket.handler.exception`. Exception handlers are not called for it by default. Set `WEBSOCKET_EXCEPTION_HANDLERS` before the application starts to have them called too.
+
+```python
+app.config.WEBSOCKET_EXCEPTION_HANDLERS = True
+
+@app.exception(Exception)
+async def report(request, exception):
+    print(f"{request.path}: {exception!r}")
+    return text("Oops, server error", status=500)
+
+@app.websocket("/feed")
+async def feed(request, ws):
+    raise ValueError("no data")
+```
+
+- The handler is chosen as for any other request: by the class of the exception, and that of a blueprint before that of the application.
+- The connection no longer carries HTTP. The response that the handler returns is dropped, and `request.respond()` raises a `RuntimeError`. The client sees that the connection is closed with the code 1011.
+- The application's own handlers of `websocket.handler.exception` run first. If one of them returns a true value or raises an exception, the exception handler is not called.
+
+An exception that is raised before the WebSocket is open, for example by middleware, is handled like that of any other request, whatever the setting.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic never calls exception handlers for WebSocket handlers. An application that already reports these exceptions from the signal would report them twice, so this is off by default.
+
 ## Built-in error handling
 
 There are three built-in formats for error responses: HTML, JSON, and text. Examples of them are in the [Fallback handler](#fallback-handler) section below.
