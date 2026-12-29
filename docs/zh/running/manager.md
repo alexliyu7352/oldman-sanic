@@ -269,6 +269,28 @@ async def start_handler(request: Request):
     return json({"foo": request.app.m.name})
 ```
 
+### 不经进程管理器的进程
+
+你自己用 `multiprocessing` 启动的进程，不在进程管理器的列表中，进程管理器也不会结束它。服务停止后，Python 会结束仍在运行的守护进程（daemon，即 `daemon=True` 的进程），并等待其他所有进程结束。若守护进程还有工作没完成，就在监听器中等它：
+
+```python
+import asyncio
+from multiprocessing import Process
+
+@app.main_process_ready
+async def start_export(app: Sanic, _):
+    app.ctx.export = Process(target=export, daemon=True)
+    app.ctx.export.start()
+
+@app.main_process_stop
+async def wait_for_export(app: Sanic, _):
+    await asyncio.to_thread(app.ctx.export.join)
+```
+
+> [!NOTE]
+> **与 Sanic 不同**
+> 在 Sanic 中，以 `fork` [方式](#python-中的启动方式)启动的守护进程不会被结束：服务会等它完成工作；若工作没有终点，服务便永远不会停止。这也涉及[单进程模式](#单进程模式)，在 Python 3.14 之前的 Linux 上，`fork` 是它的默认方式。在 Alpine Linux 和 macOS 上服务没有编译好的扩展模块，这样的进程仍可能拖住停止。
+
 ## 单进程模式
 
 使用 `--single-process` 时，服务在一个进程中运行，没有进程管理器。这时没有自动重新加载，不能添加自己的进程，也没有 `app.m`。
@@ -304,6 +326,10 @@ from sanic import Sanic
 Sanic.start_method = "fork"
 ```
 
+> [!NOTE]
+> **与 Sanic 不同**
+> 在 `fork` 方式下，[自己的进程](#运行自定义进程)同样会收到 `KeyboardInterrupt`。在 Sanic 中它们收不到，而是由进程管理器直接终止。
+
 ### 解决 `RuntimeError`
 
 ```text
@@ -335,5 +361,5 @@ RuntimeError: Start method 'spawn' was requested, but 'fork' was already set.
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- source: en/running/manager.md @ 66eb9726 -->
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/running/manager.md @ 35148f89 -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.2 -->
