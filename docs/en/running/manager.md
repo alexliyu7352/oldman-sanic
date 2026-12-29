@@ -269,6 +269,28 @@ async def start_handler(request: Request):
     return json({"foo": request.app.m.name})
 ```
 
+### Processes without the manager
+
+A process that you start with `multiprocessing` yourself is not in the manager's list, and the manager does not end it. Python does so when the server has stopped: it ends the daemon processes (`daemon=True`) that still run, and waits for all others. If a daemon process has work to finish, wait for it in a listener:
+
+```python
+import asyncio
+from multiprocessing import Process
+
+@app.main_process_ready
+async def start_export(app: Sanic, _):
+    app.ctx.export = Process(target=export, daemon=True)
+    app.ctx.export.start()
+
+@app.main_process_stop
+async def wait_for_export(app: Sanic, _):
+    await asyncio.to_thread(app.ctx.export.join)
+```
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, a daemon process with the [start method](#start-methods-in-python) `fork` is not ended. The server waits until its work is done, and never stops if the work has no end. This also concerns [single process mode](#single-process-mode), where `fork` is the default on Linux before Python 3.14. On Alpine Linux and macOS, where the server has no compiled extension, such a process can still hold up the stop.
+
 ## Single process mode
 
 With `--single-process` the server runs in one process, without the manager. Automatic reload, processes of your own and `app.m` do not exist then.
@@ -304,6 +326,10 @@ from sanic import Sanic
 Sanic.start_method = "fork"
 ```
 
+> [!NOTE]
+> **Different from Sanic**
+> [Processes of your own](#running-custom-processes) get the `KeyboardInterrupt` with `fork` too. In Sanic they do not get it, and the manager kills them.
+
 ### Overcoming a `RuntimeError`
 
 ```text
@@ -335,4 +361,4 @@ This message means that something in your program has called `multiprocessing.se
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.2 -->

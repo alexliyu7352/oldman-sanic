@@ -159,6 +159,7 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - `redirect()` wrote a space in a path as `+`, which leads to another URL.
 - The `index` file of a static directory was sent even if it was a link to a file outside of the directory.
 - Workers that `app.m.restart()` had replaced stayed as zombie processes.
+- A server whose application had started a daemon process with the start method `fork` did not stop before that process had done its work, or never.
 
 And of Sanic Extensions 25.12.0:
 
