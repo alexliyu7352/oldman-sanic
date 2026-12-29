@@ -53,11 +53,17 @@ Set it at the top level of your application. Once the main process has started i
 
 ### Zero downtime restarts
 
-When a worker is restarted, its process is stopped first and a new one is started after it. With `zero_downtime`, the new process starts first. The old one is stopped when the new one has [reported](#worker-ack).
+When a worker is restarted, its process is stopped first and a new one is started after it. With `zero_downtime`, the new process starts first. The old one is stopped when the new one has [reported](#worker-ack). A process that you have added with `app.manager.manage()` does not report, so it is still stopped first.
 
 ```python
 app.m.restart(zero_downtime=True)
 ```
+
+If the new process does not report within the time for a [start](#worker-ack), an ERROR says so and the old one goes on serving. It is stopped if the report comes later. If the new process hangs or has failed, solve the problem and restart again. With `zero_downtime` this stops the process that hangs, and the old one serves until the next one has started. Without it, both are stopped first; the new process may be waiting for something that the old one holds. A process that blocks its event loop, in a call without `await` that does not return, cannot stop: it ends when that call returns, or with the server.
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic, the old process stays for good if the report comes too late: it goes on answering, with the old code, beside the new processes of this and of later restarts.
 
 ### Workers that end by themselves
 
@@ -68,6 +74,7 @@ Sanic-Server-1-0 [99999] ended unexpectedly (SIGKILL): its replacement starts in
 ```
 
 - The first replacement starts at once. If it ends too, or fails as it starts, the next one follows after 1 second, then after 2, 4 and so on up to 30 seconds. The other workers go on serving meanwhile.
+- A replacement that hangs as it starts, for example because a database does not answer, is killed after the time for a [start](#worker-ack), without running its listeners for the stop, and counts as one that has failed. Each further one is given more time, up to 30 seconds more.
 - `app.stop(terminate=False)` stops only the worker that calls it. That worker is replaced too. To run fewer workers, use `app.m.scale()`.
 - In [single process mode](#single-process-mode) there is no main process that could do this. Let systemd or your container manager start the server again.
 
