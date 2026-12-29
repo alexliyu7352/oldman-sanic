@@ -54,11 +54,25 @@ async def feed(request: Request, ws: Websocket):
         await ws.send(msg)
 ```
 
-When the client closes the connection, the loop ends and the code after it runs.
+When the client closes the connection, the loop ends and the code after it runs. If the connection is lost without being closed, the loop raises `WebsocketClosed`. `recv()` and `send()` raise it in both cases. A handler does not have to catch it, but can:
+
+```python
+from sanic.exceptions import WebsocketClosed
+
+@app.websocket("/feed")
+async def feed(request: Request, ws: Websocket):
+    try:
+        while True:
+            await ws.send(await ws.recv())
+    except WebsocketClosed:
+        print("the client is gone")
+```
+
+`WebsocketClosed` is a `SanicException`. If a loop catches `SanicException` around `recv()`, to go on after a message that it cannot use, catch `WebsocketClosed` before it and leave the loop there. Otherwise the loop never ends and takes up most of a CPU core.
 
 > [!NOTE]
 > **Different from Sanic**
-> In Sanic, the closing of the connection cancels the handler while it waits in the loop, so the code after the loop does not run.
+> In Sanic, the closing of the connection cancels the handler while it waits for a message: neither the code after the loop nor `except WebsocketClosed` runs.
 
 ## Closing
 

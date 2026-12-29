@@ -235,6 +235,12 @@ await app.dispatch(
 > [!TIP]
 > `app.dispatch` is a coroutine and has to be awaited. Awaiting it starts the handlers in a background task and does not wait for them to finish.
 
+When the server stops, the handlers that are still running may finish within `GRACEFUL_SHUTDOWN_TIMEOUT` (15 seconds by default). Those that take longer are cancelled, and the log names them. A handler that never ends by itself therefore holds every stop for that time: run such work with [`app.add_task()`](../basics/tasks.md), whose tasks are cancelled at once.
+
+> [!NOTE]
+> **Different from Sanic**
+> In Sanic these handlers end where they have got to when the server stops, without a line in the log.
+
 ### Blueprints
 
 Dispatching blueprint signals is similar in concept to [middleware](../basics/middleware.md). Anything that is done from the app level, will trickle down to the blueprints. However, dispatching on a blueprint, will only execute the signals that are defined on that blueprint.
