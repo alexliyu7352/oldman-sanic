@@ -53,11 +53,17 @@ WorkerManager.THRESHOLD = 600
 
 ### 零停机重启
 
-重启工作进程时，先停止旧进程，再启动新进程。使用 `zero_downtime` 时，新进程先启动，等新进程[完成报告](#工作进程确认ack)后，才停止旧进程。
+重启工作进程时，先停止旧进程，再启动新进程。使用 `zero_downtime` 时，新进程先启动，等新进程[完成报告](#工作进程确认ack)后，才停止旧进程。用 `app.manager.manage()` 添加的进程不会报告，所以仍然先停止旧的。
 
 ```python
 app.m.restart(zero_downtime=True)
 ```
+
+如果新进程在[启动](#工作进程确认ack)的时限内没有报告，会记录一条 ERROR 日志，旧进程继续服务。之后收到报告时，旧进程随即停止。新进程挂起或启动失败时，请先解决问题，再重启一次。使用 `zero_downtime` 时，这会停止挂起的那个进程，旧进程在下一个新进程启动之前继续服务。不使用它时，两个进程会先都被停止，因为新进程可能在等待旧进程持有的东西。事件循环被阻塞的进程（卡在一个不带 `await` 且迟迟不返回的调用中）无法停止：要等该调用返回，或服务器结束，它才会结束。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> 在 Sanic 中，如果报告来得太晚，旧进程会永久保留：它继续用旧代码回应请求，与本次及之后重启出来的新进程并存。
 
 ### 自行结束的工作进程
 
@@ -68,6 +74,7 @@ Sanic-Server-1-0 [99999] ended unexpectedly (SIGKILL): its replacement starts in
 ```
 
 - 第一个替代进程立即启动。如果它也结束，或在启动时失败，下一个会在 1 秒后启动，再之后是 2、4 秒，依此类推，最长间隔 30 秒。其间其他工作进程照常服务。
+- 启动时挂起的替代进程（例如数据库没有回应），会在[启动](#工作进程确认ack)的时限之后被强制结束，不会执行停止时的监听器，并计为一次失败。之后每一个的时限都会延长，最多延长 30 秒。
 - `app.stop(terminate=False)` 只停止调用它的那个工作进程，该进程同样会被替换。要减少工作进程，请使用 `app.m.scale()`。
 - 在[单进程模式](#单进程模式)中没有可以做这件事的主进程。请让 systemd 或容器管理器重新启动服务器。
 
@@ -379,5 +386,5 @@ RuntimeError: Start method 'spawn' was requested, but 'fork' was already set.
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- source: en/running/manager.md @ fe58b37b -->
+<!-- source: en/running/manager.md @ ef6447ec -->
 <!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

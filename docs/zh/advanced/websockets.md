@@ -54,11 +54,25 @@ async def feed(request: Request, ws: Websocket):
         await ws.send(msg)
 ```
 
-客户端关闭连接时，循环结束，循环之后的代码随即运行。
+客户端关闭连接时，循环结束，循环之后的代码随即运行。如果连接未经关闭就断开，循环会引发 `WebsocketClosed`。两种情况下，`recv()` 与 `send()` 都会引发它。处理函数不必捕获它，但也可以捕获：
+
+```python
+from sanic.exceptions import WebsocketClosed
+
+@app.websocket("/feed")
+async def feed(request: Request, ws: Websocket):
+    try:
+        while True:
+            await ws.send(await ws.recv())
+    except WebsocketClosed:
+        print("the client is gone")
+```
+
+`WebsocketClosed` 是 `SanicException` 的一种。如果循环为了在无法处理的消息之后继续运行，在 `recv()` 外面捕获了 `SanicException`，就应当先捕获 `WebsocketClosed`，并在那里结束循环。否则循环永远不会结束，并一直占用将近一个 CPU 核心。
 
 > [!NOTE]
 > **与 Sanic 不同**
-> 在 Sanic 中，连接关闭会取消正在循环中等待的处理函数，因此循环之后的代码不会运行。
+> 在 Sanic 中，连接关闭会在处理函数等待消息时取消它：循环之后的代码和 `except WebsocketClosed` 都不会运行。
 
 ## 关闭
 
@@ -93,5 +107,5 @@ app.config.WEBSOCKET_PING_INTERVAL = 20
 app.config.WEBSOCKET_PING_TIMEOUT = 20
 ```
 
-<!-- source: en/advanced/websockets.md @ fe58b37b -->
+<!-- source: en/advanced/websockets.md @ 5b16cca1 -->
 <!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

@@ -235,6 +235,12 @@ await app.dispatch(
 > [!TIP]
 > `app.dispatch` 是协程，必须等待。等待它会在后台任务中启动各处理函数，但不会等待它们执行完毕。
 
+服务器停止时，仍在运行的处理函数可以在 `GRACEFUL_SHUTDOWN_TIMEOUT`（默认 15 秒）内结束。超过这段时间的会被取消，日志会列出它们。因此，永远不会自行结束的处理函数，每次停止都会占满这段时间。这类工作请用 [`app.add_task()`](../basics/tasks.md) 运行，它的任务会立即被取消。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> 在 Sanic 中，服务器停止时，这些处理函数停在哪里就在哪里结束，日志中没有任何记录。
+
 ### 蓝图
 
 分发蓝图的信号，概念上与[中间件](../basics/middleware.md)相似：应用级别做的事情会向下传递到蓝图。但在蓝图上分发时，只会执行该蓝图上定义的信号。
@@ -274,5 +280,5 @@ assert app_counter == 1
 assert bp_counter == 2
 ```
 
-<!-- source: en/advanced/signals.md @ 13e4319e -->
+<!-- source: en/advanced/signals.md @ 5b16cca1 -->
 <!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->

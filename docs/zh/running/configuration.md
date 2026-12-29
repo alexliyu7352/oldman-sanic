@@ -178,6 +178,7 @@ class ValidationConverter(DetailedConverter):
 | `AUTO_RELOAD` | `False` | 文件变化时重新启动应用 |
 | `EVENT_AUTOREGISTER` | `False` | `app.event()` 遇到不存在的信号时创建它，而不是引发异常 |
 | `FALLBACK_ERROR_FORMAT` | `"auto"` | [错误页面的格式](../best-practices/exceptions.md)：`"auto"`、`"html"`、`"text"` 或 `"json"` |
+| `FORM_KEEP_BLANK_VALUES` | `False` | `request.form` 也包含表单中的空字段，参见[表单](../basics/request.md#表单) |
 | `FORWARDED_FOR_HEADER` | `"X-Forwarded-For"` | 标头的名称，其中是客户端与代理的地址 |
 | `FORWARDED_SECRET` | `None` | 标识可以信任的代理；参见[代理标头](../advanced/proxy-headers.md) |
 | `GRACEFUL_SHUTDOWN_TIMEOUT` | `15.0` | 服务器停止时，进行中的请求最多可以用的时间，单位为秒 |
@@ -207,7 +208,7 @@ class ValidationConverter(DetailedConverter):
 
 > [!NOTE]
 > **与 Sanic 不同**
-> `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE`、`WEBSOCKET_EXCEPTION_HANDLERS`、`WEBSOCKET_HANDLER_GRACE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
+> `FORM_KEEP_BLANK_VALUES`、`HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE`、`WEBSOCKET_EXCEPTION_HANDLERS`、`WEBSOCKET_HANDLER_GRACE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
 
 oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：线程数、所用的 CPU、各项限制，以及 io_uring。[oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)列出了它们。它们的设置方式与其他设置相同，例如用环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`。
 
@@ -235,5 +236,5 @@ HTTP/1.1 在响应之后保持连接打开，这样客户端无需重新连接�
 
 参见[代理标头](../advanced/proxy-headers.md)。
 
-<!-- source: en/running/configuration.md @ fe58b37b -->
+<!-- source: en/running/configuration.md @ 50601dc3 -->
 <!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

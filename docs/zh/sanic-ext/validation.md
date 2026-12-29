@@ -99,9 +99,45 @@ async def handler(request, n: int):
     return json(n)
 ```
 
+## 自定义错误信息
+
+为 `ValidationError` 写的[异常处理函数](../best-practices/exceptions.md)，可以针对不符合要求的数据给出回答，例如使用用户的语言。`exception.original` 是模型所用的库引发的异常。pydantic 的异常带有所有错误的列表，每项都包含字段、错误种类与值：
+
+```python
+import pydantic
+from sanic_ext.exceptions import ValidationError
+
+MESSAGES = {"missing": "Please fill in this field.", "int_parsing": "Please enter a number."}
+
+@app.exception(ValidationError)
+async def refused(request, exception):
+    if not isinstance(exception.original, pydantic.ValidationError):
+        return json({"": str(exception)}, status=400)
+    return json(
+        {
+            ".".join(map(str, error["loc"])): MESSAGES.get(error["type"], error["msg"])
+            for error in exception.original.errors()
+        },
+        status=400,
+    )
+```
+
+```
+$ curl localhost:8000/person -d '{"age": "young"}'
+{"name":"Please fill in this field.","age":"Please enter a number."}
+```
+
+整体上的数据错误，例如用列表代替对象，没有字段：它的 `loc` 为空，上面例子中的名称也是空的。
+
+对于 msgspec 的模型，`original` 是 `msgspec.ValidationError`；对于 dataclass 或 attrs 类，是 `TypeError`。两者都只有一条消息，没有列表。如果是函数引发的 `ValidationError`，它为 `None`。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> Sanic Extensions 没有 `original`。两边的错误文字都在 `exception.extra["exception"]` 中。
+
 ## 与文档一起使用
 
 [`openapi.body(..., validate=True)`](openapi-decorators.md#正文的校验) 既描述正文，也校验它。
 
-<!-- source: en/sanic-ext/validation.md @ 13e4319e -->
+<!-- source: en/sanic-ext/validation.md @ 0ade132c -->
 <!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
