@@ -178,6 +178,7 @@ class ValidationConverter(DetailedConverter):
 | `AUTO_RELOAD` | `False` | Restart the application when a file changes |
 | `EVENT_AUTOREGISTER` | `False` | `app.event()` creates a signal that does not exist, instead of raising an exception |
 | `FALLBACK_ERROR_FORMAT` | `"auto"` | [Format of error pages](../best-practices/exceptions.md): `"auto"`, `"html"`, `"text"` or `"json"` |
+| `FORM_KEEP_BLANK_VALUES` | `False` | `request.form` has the empty fields of a form too, see [Form](../basics/request.md#form) |
 | `FORWARDED_FOR_HEADER` | `"X-Forwarded-For"` | Name of the header with the addresses of the client and the proxies |
 | `FORWARDED_SECRET` | `None` | Identifies a proxy that may be trusted; see [Proxy headers](../advanced/proxy-headers.md) |
 | `GRACEFUL_SHUTDOWN_TIMEOUT` | `15.0` | How long requests in progress may take when the server stops, in seconds |
@@ -207,7 +208,7 @@ class ValidationConverter(DetailedConverter):
 
 > [!NOTE]
 > **Different from Sanic**
-> `HTTP_AUTO_HEAD`, `HTTP_AUTO_OPTIONS`, `UNIX_SOCKET_MODE`, `WEBSOCKET_EXCEPTION_HANDLERS`, `WEBSOCKET_HANDLER_GRACE` and `WORKER_HEALTH_TIMEOUT` exist in oldman-sanic only. The settings of the startup banner (`MOTD`, `MOTD_DISPLAY`), the inspector (`INSPECTOR` and those that begin with `INSPECTOR_`) and TLS (`LOCALHOST`, `TLS_CERT_PASSWORD` and those that begin with `LOCAL_`) are accepted and do nothing.
+> `FORM_KEEP_BLANK_VALUES`, `HTTP_AUTO_HEAD`, `HTTP_AUTO_OPTIONS`, `UNIX_SOCKET_MODE`, `WEBSOCKET_EXCEPTION_HANDLERS`, `WEBSOCKET_HANDLER_GRACE` and `WORKER_HEALTH_TIMEOUT` exist in oldman-sanic only. The settings of the startup banner (`MOTD`, `MOTD_DISPLAY`), the inspector (`INSPECTOR` and those that begin with `INSPECTOR_`) and TLS (`LOCALHOST`, `TLS_CERT_PASSWORD` and those that begin with `LOCAL_`) are accepted and do nothing.
 
 The server under oldman-sanic has more settings, whose names begin with `NATIVE_`: the number of its threads, the CPUs that it uses, its limits, and io_uring. [oldman-server's documentation](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/configuration.md#native-host-settings) lists them. They are set like the others, for example with the environment variable `SANIC_NATIVE_REACTOR_BACKEND=io_uring`.
 

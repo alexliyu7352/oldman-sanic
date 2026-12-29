@@ -96,6 +96,12 @@ bar
 ['bar']
 ```
 
+A field that is sent empty, as in `foo=bar&name=`, is left out, unless the form is sent as `multipart/form-data`. With `app.config.FORM_KEEP_BLANK_VALUES = True` it is there, as an empty text: a field that the user has cleared can then be told from one that the form does not have. `request.get_form(keep_blank_values=True)` does it for one request.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic has `get_form(keep_blank_values=True)` only, and not the setting.
+
 ### Uploaded
 
 **Parameter**: `request.files`<br>

@@ -275,6 +275,21 @@ def test_defaults_that_a_program_changes(run):
     assert result.stdout == "json False\n77\n", result.stderr
 
 
+def test_the_empty_fields_of_a_form(app):
+    """Dropped as in Sanic; oldman-server keeps them by default."""
+
+    @app.post("/")
+    async def handler(request):
+        return json(request.form)
+
+    form = {"name": "", "city": "Oslo"}
+    _, response = app.test_client.post("/", data=form)
+    assert response.json == {"city": ["Oslo"]}
+    app.config.FORM_KEEP_BLANK_VALUES = True
+    _, response = app.test_client.post("/", data=form)
+    assert response.json == {"name": [""], "city": ["Oslo"]}
+
+
 def test_what_the_server_does_not_have_is_refused(app):
     for method in (app.run, app.prepare, app.create_server):
         with pytest.raises(SanicException, match="does not serve TLS"):

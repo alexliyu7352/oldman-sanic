@@ -42,6 +42,8 @@ SETTINGS = {
     "MOTD": True,
     "MOTD_DISPLAY": {},
     "TLS_CERT_PASSWORD": "",
+    # oldman-server's, which keeps the empty fields of a form by default.
+    "FORM_KEEP_BLANK_VALUES": False,
     # Of this package's own: Sanic.signalize() in _app.py.
     "WEBSOCKET_EXCEPTION_HANDLERS": False,
 }
