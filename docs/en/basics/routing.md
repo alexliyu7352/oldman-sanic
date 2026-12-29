@@ -610,9 +610,11 @@ app.static("/foo/", "/path/to/foo/", index="index.html")
 
 A request for a directory without an index file is answered with 404.
 
+A client that already has the index file gets `304 Not Modified`, as for any other file. `use_modified_since=False` switches this off.
+
 > [!NOTE]
 > **Different from Sanic**
-> Sanic answers such a request with 500.
+> Sanic answers a request for a directory without an index file with 500. For `304 Not Modified` it looks at the time of the directory and not of the file, so a client does not notice that the index file was edited in place.
 
 #### File browser
 
@@ -669,4 +671,4 @@ async def do_something(request):
 
 A route declared without the keyword argument does not have the attribute, and `request.route` is `None` when no route matches.
 
-<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->
+<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

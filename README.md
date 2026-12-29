@@ -160,6 +160,12 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - The `index` file of a static directory was sent even if it was a link to a file outside of the directory.
 - Workers that `app.m.restart()` had replaced stayed as zombie processes.
 - A server whose application had started a daemon process with the start method `fork` did not stop before that process had done its work, or never.
+- A worker process that had crashed or been killed was not replaced, and the log did not mention it.
+- On Windows, a server with worker processes cut off the requests in progress when it stopped, and did not run its stop listeners.
+- A WebSocket handler that raised an exception closed the connection with 1000, the code for a normal end.
+- `RESPONSE_TIMEOUT = 0` ended each handler that took more than a tenth of a second, instead of setting no limit.
+- Each request for a file of `app.static()` was answered with 500 if its path, or the `url_prefix` of its blueprint, had a parameter.
+- Clients kept an old copy of the `index` file of a static directory after it had been edited.
 
 And of Sanic Extensions 25.12.0:
 

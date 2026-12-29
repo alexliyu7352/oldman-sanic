@@ -515,4 +515,4 @@ async def catch_any_exception(app: Sanic, exception: Exception):
 > [!NOTE]
 > This handler will be dispatched into a background task and is not intended for use to manipulate any response data. It is intended to be used for logging or reporting purposes only, and should not impact the ability of your application to return the error response to the client.
 
-<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

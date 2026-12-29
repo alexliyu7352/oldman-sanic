@@ -59,6 +59,24 @@ When a worker is restarted, its process is stopped first and a new one is starte
 app.m.restart(zero_downtime=True)
 ```
 
+### Workers that end by themselves
+
+The main process replaces a worker that ends without having been told to: the system has killed it for lack of memory, it has crashed, the application has called `os._exit()`, or a stop signal was sent to this one process. The new worker has the same name, and the log says how the old one ended:
+
+```text
+Sanic-Server-1-0 [99999] ended unexpectedly (SIGKILL): its replacement starts in 0s
+```
+
+- The first replacement starts at once. If it ends too, or fails as it starts, the next one follows after 1 second, then after 2, 4 and so on up to 30 seconds. The other workers go on serving meanwhile.
+- `app.stop(terminate=False)` stops only the worker that calls it. That worker is replaced too. To run fewer workers, use `app.m.scale()`.
+- In [single process mode](#single-process-mode) there is no main process that could do this. Let systemd or your container manager start the server again.
+
+A worker that still runs but no longer answers is replaced if you switch on the [health monitor](../sanic-ext/health-monitor.md).
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic does not replace such a worker and does not log that it has ended. The server goes on with one worker less. If it was the only one, requests get no answer.
+
 ## Using shared context between worker processes
 
 Workers are separate processes, and a change of a variable in one is not seen in the others. Python has objects that processes can share, such as queues, locks and shared memory: see [exchanging objects](https://docs.python.org/3/library/multiprocessing.html#exchanging-objects-between-processes), [synchronization](https://docs.python.org/3/library/multiprocessing.html#synchronization-between-processes) and [sharing state](https://docs.python.org/3/library/multiprocessing.html#sharing-state-between-processes) in its documentation. `app.shared_ctx` is the place to put them, as `app.ctx` is for [everything else](../basics/app.md#application-context).
@@ -361,4 +379,4 @@ This message means that something in your program has called `multiprocessing.se
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.2 -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
