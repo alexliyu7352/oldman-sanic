@@ -59,6 +59,24 @@ WorkerManager.THRESHOLD = 600
 app.m.restart(zero_downtime=True)
 ```
 
+### 自行结束的工作进程
+
+没有人要求工作进程停止，它却结束了，主进程就会替换它：例如系统因内存不足把它杀掉、它自己崩溃、应用调用了 `os._exit()`，或停止信号只发给了这一个进程。新进程与旧进程同名，日志会写明旧进程如何结束：
+
+```text
+Sanic-Server-1-0 [99999] ended unexpectedly (SIGKILL): its replacement starts in 0s
+```
+
+- 第一个替代进程立即启动。如果它也结束，或在启动时失败，下一个会在 1 秒后启动，再之后是 2、4 秒，依此类推，最长间隔 30 秒。其间其他工作进程照常服务。
+- `app.stop(terminate=False)` 只停止调用它的那个工作进程，该进程同样会被替换。要减少工作进程，请使用 `app.m.scale()`。
+- 在[单进程模式](#单进程模式)中没有可以做这件事的主进程。请让 systemd 或容器管理器重新启动服务器。
+
+仍在运行但不再回应的工作进程，若开启了[健康监视](../sanic-ext/health-monitor.md)，也会被替换。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> Sanic 不替换这类工作进程，也不记录它已经结束。服务器会少一个工作进程继续运行；如果它是唯一的一个，请求将得不到回应。
+
 ## 工作进程之间共享上下文
 
 工作进程是独立的进程，一个进程中修改的变量，其他进程看不到。Python 提供了可供进程共享的对象，例如队列、锁和共享内存，参见 Python 文档中的 [交换对象](https://docs.python.org/3/library/multiprocessing.html#exchanging-objects-between-processes)、[同步](https://docs.python.org/3/library/multiprocessing.html#synchronization-between-processes)和[共享状态](https://docs.python.org/3/library/multiprocessing.html#sharing-state-between-processes)。`app.shared_ctx` 用来放这类对象，`app.ctx` 则用来放[其他所有内容](../basics/app.md#应用上下文)。
@@ -361,5 +379,5 @@ RuntimeError: Start method 'spawn' was requested, but 'fork' was already set.
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- source: en/running/manager.md @ 35148f89 -->
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.2 -->
+<!-- source: en/running/manager.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

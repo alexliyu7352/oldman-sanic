@@ -60,6 +60,29 @@ async def feed(request: Request, ws: Websocket):
 > **与 Sanic 不同**
 > 在 Sanic 中，连接关闭会取消正在循环中等待的处理函数，因此循环之后的代码不会运行。
 
+## 关闭
+
+处理函数返回时，连接以代码 1000 关闭，表示正常关闭。处理函数引发异常时，代码为 1011，表示内部错误，客户端借此可以分辨两者。客户端收不到异常的文本，文本记录在日志中。
+
+要以其他代码关闭连接，请调用 `close()`。
+
+```python
+from sanic import Request, Websocket
+
+@app.websocket("/feed")
+async def feed(request: Request, ws: Websocket):
+    if "token" not in request.args:
+        await ws.close(4001, "token is missing")
+        return
+    await ws.send("hello!")
+```
+
+只有应用在配置中作了设定，才会为 WebSocket 处理函数调用[异常处理函数](../best-practices/exceptions.md#websocket-处理函数)。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> Sanic 在处理函数引发异常时，同样以 1000 关闭连接。
+
 ## 配置
 
 详见[配置一节](../running/configuration.md)。默认值如下所示。
@@ -70,5 +93,5 @@ app.config.WEBSOCKET_PING_INTERVAL = 20
 app.config.WEBSOCKET_PING_TIMEOUT = 20
 ```
 
-<!-- source: en/advanced/websockets.md @ dc027618 -->
-<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/advanced/websockets.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

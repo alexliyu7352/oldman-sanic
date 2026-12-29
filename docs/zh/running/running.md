@@ -271,6 +271,8 @@ systemctl restart myapp
 systemctl stop myapp
 ```
 
+`ExecStart` 应填写虚拟环境中的程序，与上面一样，不要填 `uv run sanic …`。`uv run` 会留作父进程，并转发停止信号。systemd 默认也会把信号发给服务的每个进程，因此一次停止时主进程会收到两次信号，并可能把第二次当成要求立即结束：它会杀掉工作进程，进行中的请求被切断，停止监听器也不会运行。
+
 `systemctl stop` 发送 SIGTERM。服务器随后不再接受新连接，在至多 `GRACEFUL_SHUTDOWN_TIMEOUT`（默认 15 秒）内完成进行中的请求，然后结束。[Docker](../deployment/docker.md) 这类容器管理器也起同样的作用。
 
 ### HTTP/3
@@ -305,5 +307,5 @@ Gunicorn 通过 uvicorn 的工作进程类运行 Sanic，因此它不能运行 o
 
 oldman-sanic 下服务器的设置列在 [oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)中。它们可以作为 `SANIC_NATIVE_...` 环境变量给出，也可以写在 `app.config` 中。
 
-<!-- source: en/running/running.md @ 1e06aefa -->
-<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->
+<!-- source: en/running/running.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/running/running.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

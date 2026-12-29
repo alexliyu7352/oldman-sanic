@@ -198,6 +198,7 @@ class ValidationConverter(DetailedConverter):
 | `RESPONSE_TIMEOUT` | `60` | 处理函数在开始响应之前所用的最长时间，单位为秒 |
 | `UNIX_SOCKET_MODE` | `0o666` | 服务器创建的 unix socket 的权限 |
 | `USE_UVLOOP` | 默认开启，Windows 除外 | 使用 `uvloop` 作为事件循环 |
+| `WEBSOCKET_EXCEPTION_HANDLERS` | `False` | 为 WebSocket 处理函数引发的异常也调用[异常处理函数](../best-practices/exceptions.md#websocket-处理函数) |
 | `WEBSOCKET_HANDLER_GRACE` | `10` | 让另一个任务读取消息的 WebSocket 处理函数，会在连接结束且该任务完成之后的这么多秒被取消；`0`：从不取消 |
 | `WEBSOCKET_MAX_SIZE` | `1048576` | WebSocket 消息的最大大小，单位为字节 |
 | `WEBSOCKET_PING_INTERVAL` | `20` | 每隔这么多秒向客户端发送一次 ping |
@@ -206,7 +207,7 @@ class ValidationConverter(DetailedConverter):
 
 > [!NOTE]
 > **与 Sanic 不同**
-> `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE`、`WEBSOCKET_HANDLER_GRACE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
+> `HTTP_AUTO_HEAD`、`HTTP_AUTO_OPTIONS`、`UNIX_SOCKET_MODE`、`WEBSOCKET_EXCEPTION_HANDLERS`、`WEBSOCKET_HANDLER_GRACE` 与 `WORKER_HEALTH_TIMEOUT` 只存在于 oldman-sanic 中。启动横幅（`MOTD`、`MOTD_DISPLAY`）、检查器（`INSPECTOR` 以及以 `INSPECTOR_` 开头的设置）与 TLS（`LOCALHOST`、`TLS_CERT_PASSWORD` 以及以 `LOCAL_` 开头的设置）的设置会被接受，但不起作用。
 
 oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：线程数、所用的 CPU、各项限制，以及 io_uring。[oldman-server 的文档](https://github.com/alexliyu7352/oldman-server/blob/main/docs/zh/configuration.md#原生主机的设置)列出了它们。它们的设置方式与其他设置相同，例如用环境变量 `SANIC_NATIVE_REACTOR_BACKEND=io_uring`。
 
@@ -218,11 +219,11 @@ oldman-sanic 下的服务器还有更多设置，名称以 `NATIVE_` 开头：�
 
 ### RESPONSE_TIMEOUT
 
-从请求到达，到处理函数开始响应为止的时间。超过这个时间的处理函数会被取消，客户端收到 `503 Service Unavailable`。如果处理函数要等待较慢的工作，就调高它。这个时间在响应开始时结束：[流式响应](../advanced/streaming.md)可以持续任意长的时间。
+从请求到达，到处理函数开始响应为止的时间。超过这个时间的处理函数会被取消，客户端收到 `503 Service Unavailable`。如果处理函数要等待较慢的工作，就调高它；`0` 或 `None` 表示不限时。这个时间在响应开始时结束：[流式响应](../advanced/streaming.md)可以持续任意长的时间。
 
 > [!NOTE]
 > **与 Sanic 不同**
-> 在 Sanic 中，这个限制也适用于流式响应中的停顿：超过时间不发送任何内容的响应会被结束。
+> 在 Sanic 中，这个限制也适用于流式响应中的停顿：超过时间不发送任何内容的响应会被结束。设为 `0` 时，Sanic 会对每个没有立即得到响应的请求回答 503。
 
 ### KEEP_ALIVE_TIMEOUT
 
@@ -234,5 +235,5 @@ HTTP/1.1 在响应之后保持连接打开，这样客户端无需重新连接�
 
 参见[代理标头](../advanced/proxy-headers.md)。
 
-<!-- source: en/running/configuration.md @ 13e4319e -->
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
+<!-- source: en/running/configuration.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

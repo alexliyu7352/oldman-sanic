@@ -160,6 +160,33 @@ async def server_error_handler(request, exception):
 app.error_handler.add(Exception, server_error_handler)
 ```
 
+### WebSocket 处理函数
+
+[WebSocket 处理函数](../advanced/websockets.md)引发的异常会被记录到日志，并发送给[信号](../advanced/signals.md) `websocket.handler.exception`。默认不会为此调用异常处理函数。要让它们也被调用，请在应用启动之前设置 `WEBSOCKET_EXCEPTION_HANDLERS`。
+
+```python
+app.config.WEBSOCKET_EXCEPTION_HANDLERS = True
+
+@app.exception(Exception)
+async def report(request, exception):
+    print(f"{request.path}: {exception!r}")
+    return text("Oops, server error", status=500)
+
+@app.websocket("/feed")
+async def feed(request, ws):
+    raise ValueError("no data")
+```
+
+- 处理函数的选择方式与其他请求相同：按异常的类匹配，蓝图的处理函数先于应用的处理函数。
+- 这条连接已不再承载 HTTP。处理函数返回的响应会被丢弃，`request.respond()` 会引发 `RuntimeError`。客户端看到的是连接以代码 1011 关闭。
+- 应用为 `websocket.handler.exception` 信号添加的处理函数先运行。其中一个返回真值或引发异常时，不再调用异常处理函数。
+
+在 WebSocket 打开之前引发的异常（例如中间件引发的），无论这项设置如何，都与其他请求的异常一样处理。
+
+> [!NOTE]
+> **与 Sanic 不同**
+> Sanic 从不为 WebSocket 处理函数调用异常处理函数。已经从信号中报告这些异常的应用会报告两次，因此这一项默认关闭。
+
 ## 内置错误处理
 
 错误响应有三种内置格式：HTML、JSON 和文本。它们的示例见下方的[后备处理函数](#后备处理函数)一节。
@@ -488,5 +515,5 @@ async def catch_any_exception(app: Sanic, exception: Exception):
 > [!NOTE]
 > 这个处理函数会被派发到后台任务中运行，不用于修改任何响应数据。它只用于记录日志或报告，不应影响应用把错误响应返回给客户端的能力。
 
-<!-- source: en/best-practices/exceptions.md @ dc027618 -->
-<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/best-practices/exceptions.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/best-practices/exceptions.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->

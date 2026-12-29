@@ -610,9 +610,11 @@ app.static("/foo/", "/path/to/foo/", index="index.html")
 
 对没有索引文件的目录的请求，会返回 404。
 
+客户端若已有索引文件，会收到 `304 Not Modified`，与其他任何文件一样。`use_modified_since=False` 可以关闭这一行为。
+
 > [!NOTE]
 > **与 Sanic 不同**
-> Sanic 对这类请求返回 500。
+> Sanic 对没有索引文件的目录的请求返回 500。对于 `304 Not Modified`，它看的是目录的时间而不是文件的时间，因此客户端不会察觉索引文件被原地修改。
 
 #### 文件浏览
 
@@ -669,5 +671,5 @@ async def do_something(request):
 
 未带该关键字参数声明的路由没有这个属性；没有路由匹配时，`request.route` 为 `None`。
 
-<!-- source: en/basics/routing.md @ 1e06aefa -->
-<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.1 -->
+<!-- source: en/basics/routing.md @ fe58b37b -->
+<!-- from: guide/content/en/guide/basics/routing.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
