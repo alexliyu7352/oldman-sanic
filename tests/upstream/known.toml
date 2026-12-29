@@ -131,6 +131,7 @@ tests = [
     # `sanic path.to.server` works: ../test_command.py
     "tests/worker/test_loader.py::test_input_is_module",
     "tests/worker/test_manager.py::test_monitor_*",
+    "tests/worker/test_manager.py::test_restart_all",
     "tests/worker/test_manager.py::test_shutdown_signal",
     "tests/worker/test_manager.py::test_shutdown_signal_send_kill",
     # Read the worker's name from a variable that only oldman-server sets.
