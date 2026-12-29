@@ -25,6 +25,8 @@ files = [
 [edits]
 # A name of TLS, imported by a file that mostly tests other things.
 "tests/worker/test_loader.py" = [", CertLoader"]
+# Private to the server, which no longer needs it.
+"tests/test_signal_handlers.py" = ["from sanic.compat import ctrlc_workaround_for_windows\n"]
 
 [[known]]
 reason = "Fails with Sanic itself on Python 3.14 or with this set of packages"
@@ -127,6 +129,7 @@ tests = [
     "tests/test_requests.py::test_conflicting_body_methods_overload",
     "tests/test_server_loop.py::test_logs_when_install_and_runtime_config_mismatch",
     "tests/test_signal_handlers.py::test_register_system_signals",
+    "tests/test_signal_handlers.py::test_windows_workaround",
     "tests/test_timeout_logic.py::test_check_timeouts_response_timeout",
     # `sanic path.to.server` works: ../test_command.py
     "tests/worker/test_loader.py::test_input_is_module",
