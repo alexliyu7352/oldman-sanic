@@ -43,7 +43,7 @@ async def do_validation(
                 if isawaitable(validation):
                     await validation
     except TypeError as e:
-        raise ValidationError(e)
+        raise ValidationError(e, original=e)
 
 
 def generate_schema(param):

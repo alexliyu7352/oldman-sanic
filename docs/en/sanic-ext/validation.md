@@ -99,6 +99,42 @@ async def handler(request, n: int):
     return json(n)
 ```
 
+## An error message of your own
+
+An [exception handler](../best-practices/exceptions.md) for `ValidationError` writes the answer to data that do not fit, for example in the language of the user. `exception.original` is what the library of the model has raised. That of pydantic has a list of all errors, each with the field, the kind of the error and the value:
+
+```python
+import pydantic
+from sanic_ext.exceptions import ValidationError
+
+MESSAGES = {"missing": "Please fill in this field.", "int_parsing": "Please enter a number."}
+
+@app.exception(ValidationError)
+async def refused(request, exception):
+    if not isinstance(exception.original, pydantic.ValidationError):
+        return json({"": str(exception)}, status=400)
+    return json(
+        {
+            ".".join(map(str, error["loc"])): MESSAGES.get(error["type"], error["msg"])
+            for error in exception.original.errors()
+        },
+        status=400,
+    )
+```
+
+```
+$ curl localhost:8000/person -d '{"age": "young"}'
+{"name":"Please fill in this field.","age":"Please enter a number."}
+```
+
+An error of the data as a whole, such as a list in place of an object, has no field: its `loc` is empty, and so is the name above.
+
+For a model of msgspec `original` is a `msgspec.ValidationError`, for a dataclass or an attrs class a `TypeError`. Both have one message and no list. It is `None` if a function has raised the `ValidationError`.
+
+> [!NOTE]
+> **Different from Sanic**
+> Sanic Extensions have no `original`. The text of the error is in `exception.extra["exception"]` in both.
+
 ## Together with the documentation
 
 [`openapi.body(..., validate=True)`](openapi-decorators.md#validation-of-the-body) describes the body and validates it.

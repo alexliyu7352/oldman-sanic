@@ -17,6 +17,13 @@ try:
 except ImportError:
     VALIDATION_ERROR = (TypeError,)
 
+try:
+    from msgspec import ValidationError as MsgspecValidationError
+
+    VALIDATION_ERROR += (MsgspecValidationError,)
+except ImportError:
+    pass
+
 # What pydantic says of a text where a type takes many values
 NOT_MANY = {
     "deque_type",
@@ -39,6 +46,7 @@ def validate_body(
         raise ValidationError(
             f"Invalid request body: {model.__name__}. Error: {e}",
             extra={"exception": str(e)},
+            original=e,
         ) from None
 
 
@@ -55,22 +63,28 @@ def _validate_lists(
         return validate(cleaned)
     except PydanticValidationError as error:
         refused = error
-    kinds: dict[Any, set[str]] = {}
-    for each in refused.errors():
-        name = each["loc"][0] if each["loc"] else None
-        # The text itself, not what a validator has made of it. pydantic 1
-        # does not say what it was.
-        same = name in cleaned and each.get("input") == cleaned[name]
-        kinds.setdefault(name, set()).add(each["type"] if same else "")
-    lists = {name: body[name] for name in kinds if kinds[name] <= NOT_MANY}
-    if not lists:
-        raise refused
+    each = None
     try:
-        return validate({**cleaned, **lists})
-    except PydanticValidationError:
-        raise
-    except Exception:  # of a validator that takes a text only
-        raise refused from None
+        kinds: dict[Any, set[str]] = {}
+        for each in refused.errors():
+            name = each["loc"][0] if each["loc"] else None
+            # The text itself, not what a validator has made of it. pydantic 1
+            # does not say what it was.
+            same = name in cleaned and each.get("input") == cleaned[name]
+            kinds.setdefault(name, set()).add(each["type"] if same else "")
+        lists = {name: body[name] for name in kinds if kinds[name] <= NOT_MANY}
+        if not lists:
+            raise refused
+        try:
+            return validate({**cleaned, **lists})
+        except PydanticValidationError:
+            raise
+        except Exception:  # of a validator that takes a text only
+            raise refused from None
+    finally:
+        # Their tracebacks have this frame, which would keep them, and the data
+        # with them, until the garbage collector runs.
+        del refused, each
 
 
 def _msgspec_validate_instance(model, body, allow_coerce, strict=None):
@@ -79,12 +93,7 @@ def _msgspec_validate_instance(model, body, allow_coerce, strict=None):
     strict = True if strict is None else strict
     validate = partial(msgspec.convert, type=model, strict=strict)
 
-    try:
-        return validate(keep_lists(model, body) if allow_coerce else body)
-    except msgspec.ValidationError as e:
-        # Convert msgspec.ValidationError into TypeError for consistent
-        # behaviour with _validate_instance
-        raise TypeError(str(e))
+    return validate(keep_lists(model, body) if allow_coerce else body)
 
 
 def _validate_instance(model, body, allow_coerce, strict=None):
