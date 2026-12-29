@@ -271,6 +271,8 @@ systemctl restart myapp
 systemctl stop myapp
 ```
 
+Give `ExecStart` the program in the virtual environment, as above, and not `uv run sanic …`. `uv run` stays as the parent process and passes the stop signal on. systemd by default sends the signal to every process of the service as well, so the main process gets it twice for one stop and may take the second for a request to end at once: it kills the workers, requests in progress are cut off and stop listeners do not run.
+
 `systemctl stop` sends SIGTERM. The server then takes no new connections, finishes the requests in progress for at most `GRACEFUL_SHUTDOWN_TIMEOUT` (15 seconds by default), and ends. A container manager such as [Docker](../deployment/docker.md) serves the same purpose.
 
 ### HTTP/3
