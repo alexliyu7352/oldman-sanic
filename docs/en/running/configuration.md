@@ -219,11 +219,11 @@ The time from the first byte of a request until its headers have arrived. A requ
 
 ### RESPONSE_TIMEOUT
 
-The time from the arrival of the request until the handler's response starts. A handler that takes longer is cancelled, and the client gets `503 Service Unavailable`. Raise it if handlers wait for slow work. The time ends with the start of the response: a [streamed response](../advanced/streaming.md) may go on for as long as it takes.
+The time from the arrival of the request until the handler's response starts. A handler that takes longer is cancelled, and the client gets `503 Service Unavailable`. Raise it if handlers wait for slow work; `0` or `None` is no limit. The time ends with the start of the response: a [streamed response](../advanced/streaming.md) may go on for as long as it takes.
 
 > [!NOTE]
 > **Different from Sanic**
-> In Sanic the limit also applies to the pauses within a streamed response, and ends one that sends nothing for so long.
+> In Sanic the limit also applies to the pauses within a streamed response, and ends one that sends nothing for so long. With `0` Sanic answers 503 to every request that is not answered at once.
 
 ### KEEP_ALIVE_TIMEOUT
 
