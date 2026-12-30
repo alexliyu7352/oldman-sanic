@@ -239,7 +239,7 @@ When the server stops, the handlers that are still running may finish within `GR
 
 > [!NOTE]
 > **Different from Sanic**
-> In Sanic these handlers end where they have got to when the server stops, without a line in the log.
+> In Sanic these handlers end where they have got to when the server stops. The only trace is the line `Task was destroyed but it is pending!` of asyncio, which does not name them.
 
 ### Blueprints
 
