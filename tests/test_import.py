@@ -68,6 +68,14 @@ def test_what_is_missing_says_why():
     assert not hasattr(sanic.response, "no_such_name")
 
 
+def test_a_name_that_oldman_server_has_elsewhere():
+    from sanic.cookies.request import parse_cookie
+    from sanic.request import types
+
+    assert types.parse_cookie is parse_cookie
+    assert types.parse_cookie("a=1; a=2; b=3") == {"a": ["1", "2"], "b": ["3"]}
+
+
 def test_a_replaced_attribute_reaches_the_server():
     # Otherwise a program's tests would run what they mean to replace.
     real = oldman_server.worker.process

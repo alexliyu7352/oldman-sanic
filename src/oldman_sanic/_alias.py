@@ -22,6 +22,8 @@ NAMES = {
 
 def _replaced(name: str) -> dict:
     """The attributes of the module `name` that are this package's."""
+    from oldman_server.cookies.request import parse_cookie
+
     from oldman_sanic import _app, _json, _logs, _removed
 
     if name in ("sanic_testing", "sanic_testing.testing"):
@@ -59,6 +61,8 @@ def _replaced(name: str) -> dict:
         "sanic.logging.default": logs,
         "sanic.models.futures": {"FutureCommand": _removed.FutureCommand},
         "sanic.helpers": dumps,
+        # Sanic's module uses it and so has it; oldman-server's no longer does.
+        "sanic.request.types": {"parse_cookie": parse_cookie},
         "sanic.response": {**json, **dumps},
         "sanic.response.convenience": json,
         "sanic.response.types": dumps,
