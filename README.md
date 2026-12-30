@@ -168,6 +168,7 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - Clients kept an old copy of the `index` file of a static directory after it had been edited.
 - After a restart with `zero_downtime=True` whose new worker took more than 30 seconds to start, the old worker went on answering, with the old code, until the server stopped.
 - The handlers of a signal that `await app.dispatch(...)` runs could disappear while they waited, collected by Python's garbage collector, and were cut off when the server stopped.
+- A `Cookie` header of 8 KB full of backslashes held a worker for more than a tenth of a second, since the time to read it grew with the square of its length.
 
 And of Sanic Extensions 25.12.0:
 
