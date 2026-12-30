@@ -386,4 +386,4 @@ This message means that something in your program has called `multiprocessing.se
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

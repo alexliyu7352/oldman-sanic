@@ -77,9 +77,9 @@ async def handler(request, body: ModelA, query: ModelB):
 
 Forms and query arguments consist of text. If a field has another type, the text is converted: `?n=3` for an `int`, `?flag=false` for a `bool`, and `?tag=a&tag=b`, or `?tag=a` alone, for a list. Text that cannot be converted is answered with 400.
 
-For a `bool` in a dataclass or an attrs class, `false`, `no`, `off`, `0` and the empty text are false. Any other text is true, such as the value of a checkbox. Pydantic has its own rules for this.
+For a `bool` in a dataclass or an attrs class, `false`, `no`, `off`, `0` and the empty text are false. Any other text is true, such as the value of a checkbox. Pydantic and msgspec have rules of their own: `on`, which a checkbox sends, is true for pydantic, and is refused by msgspec.
 
-JSON has types of its own, and `"21"` is not accepted for an `int`. For models of pydantic and msgspec, `validate(json=Person, strict=False)` allows it.
+JSON has types of its own, and `"21"` is not accepted for an `int`, except by pydantic, which converts it. `validate(json=Person, strict=True)` stops pydantic from doing so. For a model of msgspec, `strict=False` allows it.
 
 ## With a function
 
@@ -139,4 +139,4 @@ For a model of msgspec `original` is a `msgspec.ValidationError`, for a dataclas
 
 [`openapi.body(..., validate=True)`](openapi-decorators.md#validation-of-the-body) describes the body and validates it.
 
-<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
+<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

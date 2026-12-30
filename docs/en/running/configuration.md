@@ -236,4 +236,4 @@ If a proxy stands in front of the application, let the server wait longer than t
 
 See [Proxy headers](../advanced/proxy-headers.md).
 
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

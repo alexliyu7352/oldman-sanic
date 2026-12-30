@@ -372,4 +372,4 @@ app = Sanic("Example", log_config=LOGGING_CONFIG_DEFAULTS)
 
 This example adds `request.id` to every access log message. The access log is off by default; turn it on with `--access-log` or `app.run(access_log=True)`.
 
-<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->
