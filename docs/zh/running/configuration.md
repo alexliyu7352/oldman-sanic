@@ -236,5 +236,5 @@ HTTP/1.1 在响应之后保持连接打开，这样客户端无需重新连接�
 
 参见[代理标头](../advanced/proxy-headers.md)。
 
-<!-- source: en/running/configuration.md @ 50601dc3 -->
-<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
+<!-- source: en/running/configuration.md @ 0bff670a -->
+<!-- from: guide/content/en/guide/running/configuration.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

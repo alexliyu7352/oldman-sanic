@@ -372,5 +372,5 @@ app = Sanic("Example", log_config=LOGGING_CONFIG_DEFAULTS)
 
 这个例子会把 `request.id` 加入每条访问日志。访问日志默认关闭，可以用 `--access-log` 或 `app.run(access_log=True)` 打开。
 
-<!-- source: en/basics/request.md @ 50601dc3 -->
-<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; verified with oldman-sanic 0.1.0 -->
+<!-- source: en/basics/request.md @ 0bff670a -->
+<!-- from: guide/content/en/guide/basics/request.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

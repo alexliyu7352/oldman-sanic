@@ -280,5 +280,5 @@ assert app_counter == 1
 assert bp_counter == 2
 ```
 
-<!-- source: en/advanced/signals.md @ 1a71b725 -->
-<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
+<!-- source: en/advanced/signals.md @ 0bff670a -->
+<!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

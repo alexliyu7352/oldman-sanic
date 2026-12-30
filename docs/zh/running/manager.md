@@ -386,5 +386,5 @@ RuntimeError: Start method 'spawn' was requested, but 'fork' was already set.
 >     app.shared_ctx.q = Queue()
 > ```
 
-<!-- source: en/running/manager.md @ ef6447ec -->
-<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
+<!-- source: en/running/manager.md @ 0bff670a -->
+<!-- from: guide/content/en/guide/running/manager.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

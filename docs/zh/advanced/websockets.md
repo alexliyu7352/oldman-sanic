@@ -107,5 +107,5 @@ app.config.WEBSOCKET_PING_INTERVAL = 20
 app.config.WEBSOCKET_PING_TIMEOUT = 20
 ```
 
-<!-- source: en/advanced/websockets.md @ 5b16cca1 -->
-<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.2.3 -->
+<!-- source: en/advanced/websockets.md @ 0bff670a -->
+<!-- from: guide/content/en/guide/advanced/websockets.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->

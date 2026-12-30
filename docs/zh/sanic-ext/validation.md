@@ -77,9 +77,9 @@ async def handler(request, body: ModelA, query: ModelB):
 
 表单与查询参数都是文字。如果字段是其他类型，文字会被转换：`int` 对应 `?n=3`，`bool` 对应 `?flag=false`，列表对应 `?tag=a&tag=b`，或只有 `?tag=a`。无法转换的文字会得到 400。
 
-对于 dataclass 或 attrs 类中的 `bool`，`false`、`no`、`off`、`0` 和空文字为假，其他文字都为真，例如复选框的值。pydantic 有自己的规则。
+对于 dataclass 或 attrs 类中的 `bool`，`false`、`no`、`off`、`0` 和空文字为假，其他文字都为真，例如复选框的值。pydantic 与 msgspec 各有自己的规则：复选框发送的 `on`，pydantic 视为真，msgspec 则拒绝。
 
-JSON 有自己的类型，`int` 不接受 `"21"`。对于 pydantic 与 msgspec 的模型，`validate(json=Person, strict=False)` 允许这样做。
+JSON 有自己的类型：`int` 不接受 `"21"`，pydantic 除外，它会把这个值转换过来。`validate(json=Person, strict=True)` 会阻止 pydantic 这样做。对于 msgspec 的模型，`strict=False` 允许这样做。
 
 ## 使用函数
 
@@ -139,5 +139,5 @@ $ curl localhost:8000/person -d '{"age": "young"}'
 
 [`openapi.body(..., validate=True)`](openapi-decorators.md#正文的校验) 既描述正文，也校验它。
 
-<!-- source: en/sanic-ext/validation.md @ 0ade132c -->
-<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
+<!-- source: en/sanic-ext/validation.md @ 0bff670a -->
+<!-- from: guide/content/en/plugins/sanic-ext/validation.md, Sanic 25.12.1; verified with oldman-sanic 0.2.4 -->
