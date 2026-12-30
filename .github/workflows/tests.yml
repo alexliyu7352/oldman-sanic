@@ -74,9 +74,17 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
           python-version: ${{ matrix.python }}
+      # Each by its name: all of them at once get a directory each only when
+      # there are several, and a release has one.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          path: built
+          name: dist-${{ inputs.server }}
+          path: built/dist-${{ inputs.server }}
+      - if: inputs.server == 'latest'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: oldman-server
+          path: built/oldman-server
       - run: bash scripts/ci_install.sh ${{ inputs.server }} ${{ matrix.with }}
       - run: python -m pytest -q -n 4 -p no:cacheprovider tests
 
@@ -112,7 +120,13 @@ jobs:
           python-version: "3.14"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          path: built
+          name: dist-${{ inputs.server }}
+          path: built/dist-${{ inputs.server }}
+      - if: inputs.server == 'latest'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: oldman-server
+          path: built/oldman-server
       - run: bash scripts/ci_install.sh ${{ inputs.server }} upstream
       - run: python tests/upstream/run.py --mode ${{ matrix.mode }} --out upstream
       - if: failure()
