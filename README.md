@@ -166,6 +166,8 @@ Some of the problems of Sanic 25.12.1 that are fixed here:
 - `RESPONSE_TIMEOUT = 0` ended each handler that took more than a tenth of a second, instead of setting no limit.
 - Each request for a file of `app.static()` was answered with 500 if its path, or the `url_prefix` of its blueprint, had a parameter.
 - Clients kept an old copy of the `index` file of a static directory after it had been edited.
+- After a restart with `zero_downtime=True` whose new worker took more than 30 seconds to start, the old worker went on answering, with the old code, until the server stopped.
+- The handlers of a signal that `await app.dispatch(...)` runs could disappear while they waited, collected by Python's garbage collector, and were cut off when the server stopped, both without a line in the log.
 
 And of Sanic Extensions 25.12.0:
 
