@@ -239,7 +239,7 @@ await app.dispatch(
 
 > [!NOTE]
 > **与 Sanic 不同**
-> 在 Sanic 中，服务器停止时，这些处理函数停在哪里就在哪里结束，日志中没有任何记录。
+> 在 Sanic 中，服务器停止时，这些处理函数停在哪里就在哪里结束。唯一的痕迹是 asyncio 的一行 `Task was destroyed but it is pending!`，它不会指出是哪些处理函数。
 
 ### 蓝图
 
@@ -280,5 +280,5 @@ assert app_counter == 1
 assert bp_counter == 2
 ```
 
-<!-- source: en/advanced/signals.md @ 5b16cca1 -->
+<!-- source: en/advanced/signals.md @ 1a71b725 -->
 <!-- from: guide/content/en/guide/advanced/signals.md, Sanic 25.12.1; verified with oldman-sanic 0.2.0 -->
