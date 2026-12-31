@@ -249,11 +249,11 @@ app.blueprint(bp)
 
 ## When a listener fails
 
-The listeners of the server run in pairs. If a `before_server_start` listener raises, the server does not start, but the `after_server_stop` listeners still run. If an `after_server_start` listener raises, the server stops as usual, with the `before_server_stop` and `after_server_stop` listeners. What was opened at the start can therefore be closed reliably at the stop.
+The listeners of the server run in pairs. If a `before_server_start` listener raises, the server does not start, but the `after_server_stop` listeners still run. If an `after_server_start` listener raises, the server stops as usual, with the `before_server_stop` and `after_server_stop` listeners. If a listener of a stop event raises, the other listeners of that event still run, and so do the later steps of the stop (with oldman-server 0.2.4 or later); each failure is logged, and the first one is raised in the end. What was opened at the start can therefore be closed reliably at the stop.
 
 > [!NOTE]
 > **Different from Sanic**
-> Sanic runs none of the stop listeners after a failed start. It also runs `main_process_stop` listeners in the order of declaration, not in reverse.
+> Sanic runs none of the stop listeners after a failed start. When a stop listener fails, it skips the remaining listeners of that event and, after a failed `before_server_stop` listener, those of `after_server_stop`. It also runs `main_process_stop` listeners in the order of declaration, not in reverse.
 
 ## ASGI
 
