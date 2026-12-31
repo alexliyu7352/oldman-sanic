@@ -273,7 +273,9 @@ systemctl stop myapp
 
 Give `ExecStart` the program in the virtual environment, as above, and not `uv run sanic …`. `uv run` stays as the parent process and passes the stop signal on. systemd by default sends the signal to every process of the service as well, so the main process gets it twice for one stop and may take the second for a request to end at once: it kills the workers, requests in progress are cut off and stop listeners do not run.
 
-`systemctl stop` sends SIGTERM. The server then takes no new connections, finishes the requests in progress for at most `GRACEFUL_SHUTDOWN_TIMEOUT` (15 seconds by default), and ends. A container manager such as [Docker](../deployment/docker.md) serves the same purpose.
+`systemctl stop` sends SIGTERM. The server then takes no new connections, finishes the requests in progress for at most `GRACEFUL_SHUTDOWN_TIMEOUT` (15 seconds by default), and ends. A connection that was opened or used within the last second stays open until it has been idle for a second, since a request may be on its way: a stop can take about a second longer because of it (oldman-server 0.2.3 or later). A container manager such as [Docker](../deployment/docker.md) serves the same purpose.
+
+> In Sanic, these connections are closed at once, and a request on its way there gets no answer.
 
 ### HTTP/3
 
