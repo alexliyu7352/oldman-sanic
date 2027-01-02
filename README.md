@@ -2,7 +2,7 @@ English | [简体中文](https://github.com/alexliyu7352/oldman-sanic/blob/main/
 
 # oldman-sanic
 
-**Compatible with Sanic 25.12, at nearly 4 times the throughput. The same imports, the same API, no code changes.**
+**Compatible with Sanic 25.12, at 3 to 4.5 times the throughput. The same imports, the same API, no code changes.**
 
 | | |
 |---|---|
@@ -20,28 +20,31 @@ It is maintained continuously, and problems that are still open in Sanic are fix
 
 ## Performance
 
-- **Nearly 4 times the throughput of Sanic**: on the same CPU cores, 3.8 times on average over the 12 cases measured on a server with two Intel Xeon Gold 6138, from 3.2 to 4.5 times.
-- **More than a million requests per second**: 36 workers on 18 cores answer 1.29 million small JSON requests per second, against 0.41 million for Sanic.
-- **Low latency**: at full load the p99 latency is 1.0 to 1.8 ms, against 4.7 to 10.3 ms for Sanic.
+- **3 to 4.5 times the throughput of Sanic** on the same CPU cores, when the handler returns JSON or a page, echoes a body or takes parameters from the URL. Static files reach up to 4.8 times.
+- **More than a million requests per second**: 36 workers on 18 cores answer 1.27 million small JSON requests per second, against 0.41 million for Sanic.
+- **Low latency**: at full load the p99 latency of small JSON is 0.9 to 1.2 ms, against 4.1 to 5.7 ms for Sanic.
 - **C++ core**: network I/O, HTTP parsing, route lookup, multipart form parsing and file reads are done in C++. In Sanic, HTTP parsing and route lookup run in Python.
 - **epoll and io_uring**: epoll is the default. `OLDMAN_SERVER_NATIVE_REACTOR_BACKEND=io_uring` in the environment selects io_uring. Where the system does not allow it, epoll is used and a warning is logged.
 
-| Scenario | Workers | oldman-server RPS | Sanic 25.12.1 RPS | Ratio |
-|---|---:|---:|---:|---:|
-| Small JSON | 1 | 54,023 | 13,607 | **3.97** |
-| Small JSON | 2 | 107,512 | 27,531 | **3.91** |
-| Small JSON | 18 | 834,561 | 245,323 | **3.40** |
-| Small JSON | 36 | 1,287,701 | 406,630 | **3.17** |
-| Echo of a 1 KiB body | 1 | 55,771 | 12,418 | **4.49** |
-| Echo of a 1 KiB body | 2 | 112,095 | 25,611 | **4.38** |
-| Echo of a 1 KiB body | 18 | 855,444 | 226,202 | **3.78** |
-| Echo of a 1 KiB body | 36 | 1,247,443 | 367,880 | **3.39** |
-| A different URL in every request | 1 | 55,941 | 13,325 | **4.20** |
-| A different URL in every request | 2 | 112,966 | 27,112 | **4.17** |
-| A different URL in every request | 18 | 869,089 | 240,643 | **3.61** |
-| A different URL in every request | 36 | 1,270,356 | 392,569 | **3.24** |
+Requests per second of oldman-sanic, and in brackets how many times those of Sanic 25.12.1. The same program ran on both, on the same CPUs:
 
-The numbers were measured with oldman-server 0.1.3, the server under this package. For these requests the package adds less than 3% to the instructions the server runs, and about 10% when the body of the request is JSON as well. The time an application spends in its own code stays the same, so the ratio is lower where that is the larger part: 1.6 with a handler that computes for 25 µs. The method, the other scenarios and the results with io_uring are in [Benchmarks](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md).
+| Request | Ryzen 7 3800X: 4 workers, 4 cores | Two Xeon Gold 6138: 36 workers, 18 cores | Xeon E5-1650 v4: 4 workers, 2 cores |
+|---|---:|---:|---:|
+| Small JSON | 343,593 (**3.09×**) | 1,268,395 (**3.10×**) | 210,893 (**4.00×**) |
+| Echo of a 1 KiB body | 336,130 (**3.34×**) | 1,250,727 (**3.36×**) | 218,292 (**4.53×**) |
+| A different URL in every request | 356,514 (**3.37×**) | 1,267,357 (**3.18×**) | 223,891 (**4.35×**) |
+| Chinese page, 3 KB | 298,239 (**3.33×**) | 980,472 (**3.24×**) | 175,140 (**4.18×**) |
+| Static file, 4 KiB | 35,585 (**4.77×**) | 114,638 (**4.31×**) | 16,057 (**2.88×**) |
+| Signed-in visitor, JSON | 226,848 (**3.44×**) | 706,124 (**2.98×**) | 104,477 (**3.36×**) |
+| Handler waits 1 ms | 225,096 (**1.99×**) | 717,951 (**2.05×**) | 140,169 (**2.84×**) |
+| Signed-in visitor, page of orders | 78,147 (**1.60×**) | 234,368 (**1.51×**) | 35,702 (**1.71×**) |
+
+- The requests of the signed-in visitor have a browser's headers and cookies and pass through two middleware.
+- The event loop's timers and the application's own code cost the same under both servers, so the ratio is lower where they are the larger part. The page of orders waits twice for 1 ms, as for two database queries, and builds a table of 20 rows in Python.
+- Throughput grows with the number of workers. On the Xeon Gold, small JSON goes from 46,053 requests per second with 1 worker to 841,913 with 18.
+- Going through this package costs little: [oldman-server](https://github.com/alexliyu7352/oldman-server) used directly differs by less than 4% in all these tests. If the body of the request is JSON, the package adds about 10% to the instructions that the server runs.
+
+Measured on 2027-01-01 with oldman-sanic 0.2.6 and oldman-server 0.2.4. The method, more layouts and the results with io_uring are in [Benchmarks](https://github.com/alexliyu7352/oldman-server/blob/main/docs/en/benchmarks.md#024-on-three-machines).
 
 The server in C++ runs on Linux; see [Installation](https://github.com/alexliyu7352/oldman-sanic/blob/main/README.md#installation) for other systems.
 
